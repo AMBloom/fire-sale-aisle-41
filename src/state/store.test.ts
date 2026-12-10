@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GameStore, type StorageLike } from './store.ts';
+
+function createMemoryStorage(initial: Record<string, string> = {}): StorageLike {
+  const map = new Map<string, string>(Object.entries(initial));
+  return {
+    getItem(key: string): string | null {
+      return map.get(key) ?? null;
+    },
+    setItem(key: string, value: string): void {
+      map.set(key, value);
+    },
+  };
+}
+
+describe('GameStore', () => {
+  it('initializes safely in Node without localStorage', () => {
+    const gameStore = new GameStore();
+    expect(gameStore.highestUnlockedLevel).toBe(1);
+    expect(gameStore.personalBests).toEqual({});
+    expect(gameStore.levelIndex).toBe(1);
+    expect(gameStore.catsRescued).toBe(0);
+    expect(gameStore.isEffectivelyPaused).toBe(false);
+  });
+
+  it('loads and persists highestUnlockedLevel and personalBests via StorageLike', () => {
+    const storage = createMemoryStorage();
+    const first = new GameStore(storage);
+
+    expect(first.unlockLevel(3)).toBe(3);
+    expect(first.recordPersonalBest(1, 1500)).toBe(true);
+    expect(first.recordPersonalBest(1, 900)).toBe(false);
+    expect(first.completeLevel(3, 4100)).toEqual({
+      isNewBest: true,
+      highestUnlockedLevel: 4,
+    });
+
+    const reloaded = new GameStore(storage);
+    expect(reloaded.highestUnlockedLevel).toBe(4);
+    expect(reloaded.getPersonalBest(1)).toBe(1500);
+    expect(reloaded.getPersonalBest(3)).toBe(4100);
+  });
+
+  it('handles corrupt JSON and throwing storage safely', () => {
+    const corrupt = createMemoryStorage({ 'fire-sale-aisle-41:progress:v1': '{not-json' });
+    const storeA = new GameStore(corrupt);
+    expect(storeA.highestUnlockedLevel).toBe(1);
+
+    const broken: StorageLike = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    const storeB = new GameStore(broken);
+    expect(() => storeB.unlockLevel(5)).not.toThrow();
+    expect(storeB.highestUnlockedLevel).toBe(5);
+  });
+
+  it('clamps levels to 1..7 and catsRescued to 0..3', () => {
+    const gameStore = new GameStore(null);
+    gameStore.startRun(99, 41);
+    expect(gameStore.levelIndex).toBe(7);
+
+    gameStore.rescueCat();
+    gameStore.rescueCat();
+    gameStore.rescueCat();
+    gameStore.rescueCat();
+    expect(gameStore.catsRescued).toBe(3);
+
+    gameStore.setCatsRescued(-2);
+    expect(gameStore.catsRescued).toBe(0);
+  });
+
+  it('manages sample modifiers, shopping list items, telemetry, and pause states', () => {
+    const gameStore = new GameStore(null);
+    const listener = vi.fn();
+    const unsub = gameStore.subscribe(listener);
+
+    gameStore.startRun(2, 1234, ['left-scissors', 'beige-sauce']);
+    gameStore.addScore(500);
+    expect(gameStore.collectShoppingItem('left-scissors')).toBe(true);
+    expect(gameStore.collectShoppingItem('left-scissors')).toBe(false);
+    expect(gameStore.shoppingListCollectedIds).toEqual(['left-scissors']);
+
+    gameStore.addSampleModifier({
+      effectId: 'espresso-bite',
+      kind: 'buff',
+      durationSec: 7,
+      remainingSec: 7,
+    });
+    const expired = gameStore.tickSampleModifiers(8);
+    expect(expired).toHaveLength(1);
+    expect(gameStore.activeSampleModifiers).toHaveLength(0);
+
+    gameStore.incrementSamplesSurvived(2);
+    gameStore.addFootageDrifted(41.5);
+    gameStore.addElapsedSec(12.25);
+    gameStore.addFireDamageLiability(4100000);
+    expect(gameStore.receiptTelemetry).toEqual({
+      samplesSurvived: 2,
+      footageDrifted: 41.5,
+      elapsedSec: 12.25,
+      fireDamageLiability: 4100000,
+    });
+
+    gameStore.setPaused(true);
+    expect(gameStore.isEffectivelyPaused).toBe(true);
+    gameStore.setPaused(false);
+    gameStore.setDialoguePaused(true);
+    expect(gameStore.isEffectivelyPaused).toBe(true);
+    gameStore.setDialoguePaused(false);
+    expect(gameStore.isEffectivelyPaused).toBe(false);
+
+    unsub();
+    const countBefore = listener.mock.calls.length;
+    gameStore.addScore(100);
+    expect(listener.mock.calls.length).toBe(countBefore);
+  });
+});

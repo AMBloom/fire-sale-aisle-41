@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+
+interface FireSaleSnapshot {
+  activeScene: string | null;
+  audio: {
+    state: string;
+    masterMuted: boolean;
+  };
+  canvas: {
+    width: number;
+    height: number;
+  };
+}
+
+test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on('pageerror', (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto('/?test=1');
+
+  const canvas = page.locator('#game-container canvas');
+  await expect(canvas).toBeVisible();
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.activeScene === 'TitleScene';
+  });
+
+  const logical = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    const canvasInfo = win.__fireSale?.canvas;
+    return canvasInfo ? { width: canvasInfo.width, height: canvasInfo.height } : null;
+  });
+  expect(logical).toEqual({ width: 960, height: 540 });
+
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  if (box) {
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.height).toBeGreaterThan(0);
+    const aspect = box.width / box.height;
+    expect(Math.abs(aspect - 960 / 540)).toBeLessThan(0.02);
+  }
+
+  // Verify the rendered canvas screenshot is non-empty and contains multiple colors (non-blank).
+  const screenshotBuffer = await canvas.screenshot();
+  expect(screenshotBuffer.byteLength).toBeGreaterThan(2000);
+
+  const distinctSampleColors = await page.evaluate(async (base64Png: string) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${base64Png}`;
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Failed to decode canvas screenshot'));
+    });
+
+    const probe = document.createElement('canvas');
+    probe.width = img.width;
+    probe.height = img.height;
+    const ctx = probe.getContext('2d');
+    if (!ctx) {
+      return 0;
+    }
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, probe.width, probe.height);
+    const seen = new Set<string>();
+    for (let i = 0; i < data.length; i += 4 * 17) {
+      seen.add(`${data[i]},${data[i + 1]},${data[i + 2]}`);
+      if (seen.size >= 8) {
+        break;
+      }
+    }
+    return seen.size;
+  }, screenshotBuffer.toString('base64'));
+  expect(distinctSampleColors).toBeGreaterThanOrEqual(4);
+
+  // Press Space to trigger gesture-gated Web Audio unlock.
+  await page.keyboard.press('Space');
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.audio.state === 'running';
+  });
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});

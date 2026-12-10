@@ -1,0 +1,176 @@
+import * as Tone from 'tone';
+import type { AudioEngineListener, AudioEngineState } from './types.ts';
+
+const MIN_BPM = 40;
+const MAX_BPM = 240;
+const MIN_DB = -60;
+const MAX_DB = 6;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function mapContextState(rawState: AudioContextState): AudioEngineState {
+  if (rawState === 'running') {
+    return 'running';
+  }
+  if (rawState === 'closed') {
+    return 'closed';
+  }
+  return 'suspended';
+}
+
+/**
+ * Lazy-initialized Tone.js master audio engine singleton.
+ * Allocates zero Web Audio / Tone.js nodes until `init()` is invoked by a user gesture.
+ */
+export class AudioEngine {
+  private static instance: AudioEngine | null = null;
+
+  private _state: AudioEngineState = 'uninitialized';
+  private masterGain: Tone.Gain | null = null;
+  private masterVolume: Tone.Volume | null = null;
+  private masterLimiter: Tone.Limiter | null = null;
+  private initPromise: Promise<void> | null = null;
+  private currentBpm = 88;
+  private currentMasterDb = 0;
+  private readonly listeners = new Set<AudioEngineListener>();
+
+  private constructor() {}
+
+  static getInstance(): AudioEngine {
+    if (!AudioEngine.instance) {
+      AudioEngine.instance = new AudioEngine();
+    }
+    return AudioEngine.instance;
+  }
+
+  get state(): AudioEngineState {
+    return this._state;
+  }
+
+  get isReady(): boolean {
+    return this._state === 'running' && this.masterGain !== null;
+  }
+
+  /**
+   * Unlocks the browser AudioContext on user gesture and lazily builds the master limiter bus.
+   */
+  async init(): Promise<void> {
+    if (this._state === 'running' && this.masterGain !== null) {
+      return;
+    }
+
+    if (this.initPromise) {
+      return this.initPromise;
+    }
+
+    this.initPromise = (async () => {
+      try {
+        await Tone.start();
+
+        if (this.masterGain === null) {
+          this.masterGain = new Tone.Gain(1);
+          this.masterVolume = new Tone.Volume(this.currentMasterDb);
+          this.masterLimiter = new Tone.Limiter(-1);
+          this.masterGain.chain(this.masterVolume, this.masterLimiter, Tone.getDestination());
+        }
+
+        const transport = Tone.getTransport();
+        transport.bpm.value = this.currentBpm;
+
+        const nextState = mapContextState(Tone.getContext().state);
+        this.setState(nextState);
+      } finally {
+        this.initPromise = null;
+      }
+    })();
+
+    return this.initPromise;
+  }
+
+  getMasterBus(): Tone.ToneAudioNode | null {
+    return this.masterGain;
+  }
+
+  startTransport(): void {
+    if (this._state !== 'running') {
+      return;
+    }
+    const transport = Tone.getTransport();
+    if (transport.state !== 'started') {
+      transport.start();
+    }
+  }
+
+  pauseTransport(): void {
+    if (this._state === 'uninitialized' || this._state === 'closed') {
+      return;
+    }
+    Tone.getTransport().pause();
+  }
+
+  stopTransport(): void {
+    if (this._state === 'uninitialized' || this._state === 'closed') {
+      return;
+    }
+    Tone.getTransport().stop();
+  }
+
+  setBpm(bpm: number, rampTime?: number): void {
+    const nextBpm = clamp(bpm, MIN_BPM, MAX_BPM);
+    this.currentBpm = nextBpm;
+
+    if (this._state === 'uninitialized' || this._state === 'closed') {
+      return;
+    }
+
+    const transport = Tone.getTransport();
+    if (rampTime !== undefined && rampTime > 0) {
+      transport.bpm.rampTo(nextBpm, rampTime);
+    } else {
+      transport.bpm.value = nextBpm;
+    }
+  }
+
+  getBpm(): number {
+    if (this._state !== 'uninitialized' && this._state !== 'closed') {
+      return Tone.getTransport().bpm.value;
+    }
+    return this.currentBpm;
+  }
+
+  setMasterVolume(db: number, rampTime?: number): void {
+    const clampedDb = clamp(db, MIN_DB, MAX_DB);
+    this.currentMasterDb = clampedDb;
+
+    if (!this.masterVolume) {
+      return;
+    }
+
+    if (rampTime !== undefined && rampTime > 0) {
+      this.masterVolume.volume.rampTo(clampedDb, rampTime);
+    } else {
+      this.masterVolume.volume.value = clampedDb;
+    }
+  }
+
+  subscribe(listener: AudioEngineListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private setState(nextState: AudioEngineState): void {
+    if (this._state === nextState) {
+      return;
+    }
+    this._state = nextState;
+    for (const listener of [...this.listeners]) {
+      listener(nextState);
+    }
+  }
+}
+
+export const audioEngine = AudioEngine.getInstance();

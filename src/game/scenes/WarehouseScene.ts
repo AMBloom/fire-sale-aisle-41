@@ -110,6 +110,8 @@ export class WarehouseScene extends Phaser.Scene {
   private floatingQuips: FloatingQuipVisual[] = [];
   private readonly visitedCells = new Set<number>();
   private readonly shownLevelIntros = new Set<number>();
+  private readonly dialogueQueue: DialogueRequest[] = [];
+  private dialogueLaunchPending = false;
   private readonly cameraTarget = { x: 0, y: 0 };
 
   private debugBackdrop: Phaser.GameObjects.Rectangle | null = null;
@@ -170,6 +172,21 @@ export class WarehouseScene extends Phaser.Scene {
     if (!this.initialHudSynced && this.scene.isActive(SCENE_KEYS.HUD)) {
       this.initialHudSynced = true;
       this.emitHudMinimapSync();
+    }
+
+    if (this.dialogueLaunchPending && this.scene.isActive(SCENE_KEYS.DIALOGUE)) {
+      this.dialogueLaunchPending = false;
+    }
+
+    if (
+      this.dialogueQueue.length > 0 &&
+      !this.dialogueLaunchPending &&
+      !this.scene.isActive(SCENE_KEYS.DIALOGUE)
+    ) {
+      const nextDialogue = this.dialogueQueue.shift();
+      if (nextDialogue) {
+        this.startDialogueNow(nextDialogue);
+      }
     }
 
     if (store.isEffectivelyPaused) {
@@ -337,6 +354,10 @@ export class WarehouseScene extends Phaser.Scene {
         this.launchDialogueModal(req);
       }),
       eventBus.on('DIALOGUE_RESUME', () => {
+        this.dialogueLaunchPending = false;
+        if (this.dialogueQueue.length > 0) {
+          store.setDialoguePaused(true);
+        }
         this.brandon?.clearPendingInputs();
         this.syncKeyEdgesWithoutFiring();
       }),
@@ -371,10 +392,17 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private launchDialogueModal(req: DialogueRequest): void {
-    store.setDialoguePaused(true);
-    if (this.scene.isActive(SCENE_KEYS.DIALOGUE)) {
-      this.scene.stop(SCENE_KEYS.DIALOGUE);
+    if (this.dialogueLaunchPending || this.scene.isActive(SCENE_KEYS.DIALOGUE)) {
+      this.dialogueQueue.push(req);
+      store.setDialoguePaused(true);
+      return;
     }
+    this.startDialogueNow(req);
+  }
+
+  private startDialogueNow(req: DialogueRequest): void {
+    this.dialogueLaunchPending = true;
+    store.setDialoguePaused(true);
     this.scene.launch(SCENE_KEYS.DIALOGUE, req);
     this.scene.bringToTop(SCENE_KEYS.DIALOGUE);
   }
@@ -487,7 +515,6 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private spawnLevelEntities(maze: MazeData, rootRng: Rng): void {
-    const itemsRng = rootRng.fork('items');
     const catsRng = rootRng.fork('cats');
     const samplesRng = rootRng.fork('samples');
 
@@ -530,7 +557,7 @@ export class WarehouseScene extends Phaser.Scene {
         cursor += 1;
         const coat = shuffledCoats[i % shuffledCoats.length];
         this.strayCats.push(
-          new StrayCat(this, anchor, trackCanvas, itemsRng.fork(`cat-${i}`), {
+          new StrayCat(this, anchor, trackCanvas, catsRng.fork(`cat-${i}`), {
             catId: `lvl${this.currentLevel}-cat-${i + 1}`,
             coat,
             reducedMotion: this.flags.reducedMotion,
@@ -714,7 +741,7 @@ export class WarehouseScene extends Phaser.Scene {
       cakeCol: this.maze.cake.col,
       cakeRow: this.maze.cake.row,
       catPings,
-      visitedColsRows: Array.from(this.visitedCells),
+      visitedTileIndices: Array.from(this.visitedCells),
       department: this.blueprint.department,
       shoppingTargets,
       actionSnapshot: this.brandon.getActionSnapshot(),
@@ -897,6 +924,9 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private teardownLevel(): void {
+    this.dialogueQueue.length = 0;
+    this.dialogueLaunchPending = false;
+
     this.bannerContainer?.destroy();
     this.bannerContainer = null;
 
@@ -944,6 +974,9 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private teardownAll(): void {
+    this.dialogueQueue.length = 0;
+    this.dialogueLaunchPending = false;
+
     for (const unsub of this.unsubscribers) {
       unsub();
     }

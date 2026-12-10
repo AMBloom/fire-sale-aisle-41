@@ -158,4 +158,34 @@ describe('GameStore', () => {
     expect(gameStore.receiptTelemetry.totalCatsRescued).toBe(0);
     expect(gameStore.receiptTelemetry.retriesUsed).toBe(0);
   });
+
+  it('does not spam subscribers on addElapsedSec, addFootageDrifted, or non-expiring modifier ticks', () => {
+    const gameStore = new GameStore(null);
+    gameStore.startRun(1, 41);
+    gameStore.addSampleModifier({
+      effectId: 'espresso_bite',
+      kind: 'buff',
+      durationSec: 5,
+      remainingSec: 5,
+    });
+
+    const listener = vi.fn();
+    const unsub = gameStore.subscribe(listener);
+
+    gameStore.addElapsedSec(0.016);
+    gameStore.addFootageDrifted(1.25);
+    const notExpired = gameStore.tickSampleModifiers(0.5);
+
+    expect(notExpired).toHaveLength(0);
+    expect(listener).not.toHaveBeenCalled();
+    expect(gameStore.receiptTelemetry.elapsedSec).toBeCloseTo(0.016, 6);
+    expect(gameStore.receiptTelemetry.footageDrifted).toBeCloseTo(1.25, 6);
+    expect(gameStore.activeSampleModifiers[0]?.remainingSec).toBeCloseTo(4.5, 6);
+
+    const expired = gameStore.tickSampleModifiers(5);
+    expect(expired).toHaveLength(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsub();
+  });
 });

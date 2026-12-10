@@ -311,7 +311,9 @@ export class GameStore {
     }
 
     this.ledger.activeSampleModifiers = remaining;
-    this.notify();
+    if (expired.length > 0) {
+      this.notify();
+    }
     return expired;
   }
 
@@ -360,14 +362,12 @@ export class GameStore {
   addFootageDrifted(feet: number): void {
     if (Number.isFinite(feet) && feet > 0) {
       this.ledger.receiptTelemetry.footageDrifted += feet;
-      this.notify();
     }
   }
 
   addElapsedSec(dtSec: number): void {
     if (Number.isFinite(dtSec) && dtSec > 0) {
       this.ledger.receiptTelemetry.elapsedSec += dtSec;
-      this.notify();
     }
   }
 

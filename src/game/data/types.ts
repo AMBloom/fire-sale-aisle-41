@@ -68,7 +68,8 @@ export interface MinimapSnapshot {
   readonly cakeCol: number;
   readonly cakeRow: number;
   readonly catPings: ReadonlyArray<MinimapCatPing>;
-  readonly visitedColsRows?: ReadonlyArray<number>;
+  /** Flat tile indices (`row * cols + col`) visited by the player. */
+  readonly visitedTileIndices?: ReadonlyArray<number>;
   readonly department?: string;
   readonly shoppingTargets?: ReadonlyArray<HudShoppingTargetView>;
   readonly actionSnapshot?: PlayerActionSnapshot;

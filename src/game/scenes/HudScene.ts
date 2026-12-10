@@ -12,6 +12,7 @@ const MONO_FONT = '"Courier New", Courier, monospace';
 const PANEL_ALPHA = 0.9;
 const STRIKE_DURATION_SEC = 0.3;
 const MINIMAP_PULSE_INTERVAL_SEC = 0.2;
+const SAMPLE_PILL_UPDATE_INTERVAL_SEC = 0.1;
 const MAX_SAMPLE_PILLS = 6;
 
 // Region 1: Top-Left Member Panel
@@ -118,7 +119,15 @@ export class HudScene extends Phaser.Scene {
 
   private elapsedSec = 0;
   private minimapPulseAccumSec = 0;
+  private samplePillThrottleAccumSec = 0;
+  private lastLevelDeptLabel = '';
+  private lastScore = -1;
   private lastDrawnCats = -1;
+
+  // Cached static minimap geometry
+  private cachedStaticTiles: Uint8Array | null = null;
+  private cachedStaticCols = -1;
+  private cachedStaticRows = -1;
 
   private readonly strikeProgressById = new Map<string, number>();
 
@@ -135,8 +144,9 @@ export class HudScene extends Phaser.Scene {
   private samplePillsGfx: Phaser.GameObjects.Graphics | null = null;
   private readonly samplePillTexts: Phaser.GameObjects.Text[] = [];
 
-  // Top-Right Minimap objects
-  private minimapGfx: Phaser.GameObjects.Graphics | null = null;
+  // Top-Right Minimap objects (static walls/shelves vs dynamic entities/fire)
+  private minimapStaticGfx: Phaser.GameObjects.Graphics | null = null;
+  private minimapDynamicGfx: Phaser.GameObjects.Graphics | null = null;
 
   // Bottom-Left Cooldown objects
   private cooldownBarsGfx: Phaser.GameObjects.Graphics | null = null;
@@ -157,7 +167,13 @@ export class HudScene extends Phaser.Scene {
     this.flags = (this.registry.get('appFlags') as AppFlags | undefined) ?? readFlags();
     this.elapsedSec = 0;
     this.minimapPulseAccumSec = 0;
+    this.samplePillThrottleAccumSec = 0;
+    this.lastLevelDeptLabel = '';
+    this.lastScore = -1;
     this.lastDrawnCats = -1;
+    this.cachedStaticTiles = null;
+    this.cachedStaticCols = -1;
+    this.cachedStaticRows = -1;
     this.latestSnapshot = null;
     this.latestActionSnapshot = DEFAULT_ACTION_SNAPSHOT;
     this.strikeProgressById.clear();
@@ -196,12 +212,24 @@ export class HudScene extends Phaser.Scene {
       this.redrawNotepadStrikethroughs(this.resolveShoppingTargets());
     }
 
+    // Throttle active sample pill countdown redraws to ~10 Hz while modifiers are active.
+    const activeModifiers = store.activeSampleModifiers;
+    if (activeModifiers.length > 0) {
+      this.samplePillThrottleAccumSec += dtSec;
+      if (this.samplePillThrottleAccumSec >= SAMPLE_PILL_UPDATE_INTERVAL_SEC) {
+        this.samplePillThrottleAccumSec = 0;
+        this.redrawSamplePills(activeModifiers);
+      }
+    } else {
+      this.samplePillThrottleAccumSec = 0;
+    }
+
     // Pulse minimap flames & cake beacon smoothly when motion is enabled.
     if (this.latestSnapshot && !this.flags.reducedMotion) {
       this.minimapPulseAccumSec += dtSec;
       if (this.minimapPulseAccumSec >= MINIMAP_PULSE_INTERVAL_SEC) {
         this.minimapPulseAccumSec = 0;
-        this.redrawMinimap(this.latestSnapshot);
+        this.redrawMinimapDynamic(this.latestSnapshot);
       }
     }
   }
@@ -351,7 +379,8 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setDepth(51);
 
-    this.minimapGfx = this.add.graphics().setDepth(51);
+    this.minimapStaticGfx = this.add.graphics().setDepth(51);
+    this.minimapDynamicGfx = this.add.graphics().setDepth(52);
   }
 
   private buildCooldownPanel(): void {
@@ -413,22 +442,29 @@ export class HudScene extends Phaser.Scene {
       this.departmentName =
         department.trim().length > 0 ? department.trim() : (DEFAULT_DEPARTMENTS[level] ?? `Sector ${level}`);
       this.strikeProgressById.clear();
+      this.resetStaticMinimapCache();
       this.syncFromStore();
     });
   }
 
   private syncFromStore(): void {
     this.updateLevelDeptLabel();
-    this.scoreText?.setText(`SCORE: ${store.score}`);
+
+    const score = store.score;
+    if (score !== this.lastScore) {
+      this.lastScore = score;
+      this.scoreText?.setText(`SCORE: ${score}`);
+    }
 
     const cats = store.catsRescued;
-    this.catsLabelText?.setText(`CATS: [${cats}/3]`);
     if (cats !== this.lastDrawnCats) {
       this.lastDrawnCats = cats;
+      this.catsLabelText?.setText(`CATS: [${cats}/3]`);
       this.redrawCatIcons(cats);
     }
 
     this.refreshShoppingNotepad();
+    this.samplePillThrottleAccumSec = 0;
     this.redrawSamplePills(store.activeSampleModifiers);
   }
 
@@ -436,7 +472,10 @@ export class HudScene extends Phaser.Scene {
     const level = store.levelIndex;
     const dept = this.departmentName || DEFAULT_DEPARTMENTS[level] || `Sector ${level}`;
     const label = truncateText(`LVL ${level}: ${dept.toUpperCase()}`, 28);
-    this.levelDeptText?.setText(label);
+    if (label !== this.lastLevelDeptLabel) {
+      this.lastLevelDeptLabel = label;
+      this.levelDeptText?.setText(label);
+    }
   }
 
   private redrawCatIcons(catsRescued: number): void {
@@ -619,8 +658,82 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  private resetStaticMinimapCache(): void {
+    this.cachedStaticTiles = null;
+    this.cachedStaticCols = -1;
+    this.cachedStaticRows = -1;
+    this.minimapStaticGfx?.clear();
+  }
+
+  private computeMinimapLayout(
+    cols: number,
+    rows: number,
+  ): { cellPx: number; originX: number; originY: number } {
+    const cellPx = Math.max(
+      1,
+      Math.min(Math.floor(MINIMAP_VIEW_W / cols), Math.floor(MINIMAP_VIEW_H / rows)),
+    );
+    const mapW = cols * cellPx;
+    const mapH = rows * cellPx;
+    const originX = MINIMAP_VIEW_X + Math.floor((MINIMAP_VIEW_W - mapW) / 2);
+    const originY = MINIMAP_VIEW_Y + Math.floor((MINIMAP_VIEW_H - mapH) / 2);
+    return { cellPx, originX, originY };
+  }
+
   private redrawMinimap(snapshot: MinimapSnapshot): void {
-    const gfx = this.minimapGfx;
+    const { cols, rows } = snapshot;
+    if (cols <= 0 || rows <= 0) {
+      return;
+    }
+
+    if (
+      snapshot.tiles !== this.cachedStaticTiles ||
+      cols !== this.cachedStaticCols ||
+      rows !== this.cachedStaticRows
+    ) {
+      this.redrawMinimapStatic(snapshot);
+    }
+
+    this.redrawMinimapDynamic(snapshot);
+  }
+
+  private redrawMinimapStatic(snapshot: MinimapSnapshot): void {
+    const gfx = this.minimapStaticGfx;
+    if (!gfx) {
+      return;
+    }
+    gfx.clear();
+
+    const { cols, rows, tiles } = snapshot;
+    if (cols <= 0 || rows <= 0) {
+      return;
+    }
+
+    this.cachedStaticTiles = tiles;
+    this.cachedStaticCols = cols;
+    this.cachedStaticRows = rows;
+
+    const { cellPx, originX, originY } = this.computeMinimapLayout(cols, rows);
+    const wallColor = toColorNumber(PALETTE.rackHighlight);
+    const shelfColor = toColorNumber(PALETTE.rackBase);
+
+    const cellCount = cols * rows;
+    for (let idx = 0; idx < cellCount; idx += 1) {
+      const tile = tiles[idx] ?? TILE_CODE.FLOOR;
+      if (tile !== TILE_CODE.WALL && tile !== TILE_CODE.SHELF) {
+        continue;
+      }
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const px = originX + col * cellPx;
+      const py = originY + row * cellPx;
+      gfx.fillStyle(tile === TILE_CODE.WALL ? wallColor : shelfColor, 1);
+      gfx.fillRect(px, py, cellPx, cellPx);
+    }
+  }
+
+  private redrawMinimapDynamic(snapshot: MinimapSnapshot): void {
+    const gfx = this.minimapDynamicGfx;
     if (!gfx) {
       return;
     }
@@ -631,23 +744,14 @@ export class HudScene extends Phaser.Scene {
       return;
     }
 
-    const cellPx = Math.max(
-      1,
-      Math.min(Math.floor(MINIMAP_VIEW_W / cols), Math.floor(MINIMAP_VIEW_H / rows)),
-    );
-    const mapW = cols * cellPx;
-    const mapH = rows * cellPx;
-    const originX = MINIMAP_VIEW_X + Math.floor((MINIMAP_VIEW_W - mapW) / 2);
-    const originY = MINIMAP_VIEW_Y + Math.floor((MINIMAP_VIEW_H - mapH) / 2);
+    const { cellPx, originX, originY } = this.computeMinimapLayout(cols, rows);
 
-    // 1. Subtle visited floor cells if provided.
-    if (snapshot.visitedColsRows && snapshot.visitedColsRows.length > 0) {
-      this.drawVisitedCells(gfx, snapshot.visitedColsRows, cols, rows, originX, originY, cellPx);
+    // 1. Subtle visited floor cells decoded strictly as flat `row * cols + col` indices.
+    if (snapshot.visitedTileIndices && snapshot.visitedTileIndices.length > 0) {
+      this.drawVisitedCells(gfx, snapshot.visitedTileIndices, cols, rows, originX, originY, cellPx);
     }
 
-    // 2. Static WALL / SHELF silhouettes & Fire / Wet states.
-    const wallColor = toColorNumber(PALETTE.rackHighlight);
-    const shelfColor = toColorNumber(PALETTE.rackBase);
+    // 2. Non-clear Fire / Wet states.
     const wetColor = toColorNumber(PALETTE.crtTeal);
     const smolderColor = toColorNumber(PALETTE.amberGold);
     const pulseAlt = !this.flags.reducedMotion && Math.floor(this.elapsedSec * 5) % 2 === 1;
@@ -655,21 +759,15 @@ export class HudScene extends Phaser.Scene {
 
     const cellCount = cols * rows;
     for (let idx = 0; idx < cellCount; idx += 1) {
+      const fire = snapshot.fireCodes[idx] ?? FIRE_CODE.CLEAR;
+      if (fire === FIRE_CODE.CLEAR) {
+        continue;
+      }
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const px = originX + col * cellPx;
       const py = originY + row * cellPx;
 
-      const tile = snapshot.tiles[idx] ?? TILE_CODE.FLOOR;
-      if (tile === TILE_CODE.WALL) {
-        gfx.fillStyle(wallColor, 1);
-        gfx.fillRect(px, py, cellPx, cellPx);
-      } else if (tile === TILE_CODE.SHELF) {
-        gfx.fillStyle(shelfColor, 1);
-        gfx.fillRect(px, py, cellPx, cellPx);
-      }
-
-      const fire = snapshot.fireCodes[idx] ?? FIRE_CODE.CLEAR;
       if (fire === FIRE_CODE.WET) {
         gfx.fillStyle(wetColor, 0.9);
         gfx.fillRect(px, py, cellPx, cellPx);
@@ -739,7 +837,7 @@ export class HudScene extends Phaser.Scene {
 
   private drawVisitedCells(
     gfx: Phaser.GameObjects.Graphics,
-    arr: ReadonlyArray<number>,
+    indices: ReadonlyArray<number>,
     cols: number,
     rows: number,
     originX: number,
@@ -748,30 +846,10 @@ export class HudScene extends Phaser.Scene {
   ): void {
     const visitedColor = toColorNumber(PALETTE.concreteShadow);
     gfx.fillStyle(visitedColor, 0.45);
+    const total = cols * rows;
 
-    let isPairs = arr.length % 2 === 0;
-    if (isPairs) {
-      for (let i = 0; i < arr.length; i += 2) {
-        const c = arr[i] ?? -1;
-        const r = arr[i + 1] ?? -1;
-        if (c < 0 || c >= cols || r < 0 || r >= rows) {
-          isPairs = false;
-          break;
-        }
-      }
-    }
-
-    if (isPairs) {
-      for (let i = 0; i < arr.length; i += 2) {
-        const c = arr[i] ?? 0;
-        const r = arr[i + 1] ?? 0;
-        gfx.fillRect(originX + c * cellPx, originY + r * cellPx, cellPx, cellPx);
-      }
-      return;
-    }
-
-    for (const flatIdx of arr) {
-      if (flatIdx < 0 || flatIdx >= cols * rows) {
+    for (const flatIdx of indices) {
+      if (flatIdx < 0 || flatIdx >= total) {
         continue;
       }
       const c = flatIdx % cols;
@@ -860,7 +938,9 @@ export class HudScene extends Phaser.Scene {
     this.samplePillsGfx = null;
     this.samplePillTexts.length = 0;
 
-    this.minimapGfx = null;
+    this.resetStaticMinimapCache();
+    this.minimapStaticGfx = null;
+    this.minimapDynamicGfx = null;
 
     this.cooldownBarsGfx = null;
     this.driftLabelText = null;

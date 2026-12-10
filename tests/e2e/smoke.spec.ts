@@ -10,6 +10,20 @@ interface FireSaleSnapshot {
     width: number;
     height: number;
   };
+  level: number;
+  status: 'title' | 'playing' | 'cleared' | 'failed';
+  player: {
+    x: number;
+    y: number;
+    col: number;
+    row: number;
+  };
+  fire: {
+    smolderCount: number;
+    flameCount: number;
+  };
+  driftCount: number;
+  pspspsCount: number;
 }
 
 test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
@@ -90,6 +104,83 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
     const win = window as unknown as { __fireSale?: FireSaleSnapshot };
     return win.__fireSale?.audio.state === 'running';
   });
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test('enters WarehouseScene, moves Brandon smoothly, and triggers Drift and Pspsps cleanly', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on('pageerror', (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto('/?test=1&seed=41');
+
+  const canvas = page.locator('#game-container canvas');
+  await expect(canvas).toBeVisible();
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.activeScene === 'TitleScene';
+  });
+
+  await page.keyboard.press('Enter');
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.activeScene === 'WarehouseScene' && win.__fireSale?.status === 'playing';
+  });
+
+  const startPos = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
+  });
+
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('ArrowRight');
+
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('ArrowDown');
+
+  const movedPos = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
+  });
+
+  const movedDistance = Math.hypot(movedPos.x - startPos.x, movedPos.y - startPos.y);
+  expect(movedDistance).toBeGreaterThan(10);
+
+  await page.keyboard.press('Space');
+  await page.keyboard.press('KeyE');
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return (win.__fireSale?.driftCount ?? 0) >= 1 && (win.__fireSale?.pspspsCount ?? 0) >= 1;
+  });
+
+  const telemetry = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale;
+  });
+
+  expect(telemetry?.level).toBe(1);
+  expect(telemetry?.driftCount).toBe(1);
+  expect(telemetry?.pspspsCount).toBe(1);
+
+  const warehouseScreenshot = await canvas.screenshot();
+  expect(warehouseScreenshot.byteLength).toBeGreaterThan(2000);
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

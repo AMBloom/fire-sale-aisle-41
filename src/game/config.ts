@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { PALETTE } from './art/palette.ts';
 import { BootScene } from './scenes/BootScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
+import { WarehouseScene } from './scenes/WarehouseScene.ts';
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
@@ -33,6 +34,6 @@ export function createGameConfig(
       noAudio: true,
     },
     callbacks: preBoot ? { preBoot } : undefined,
-    scene: [BootScene, TitleScene],
+    scene: [BootScene, TitleScene, WarehouseScene],
   };
 }

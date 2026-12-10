@@ -11,6 +11,8 @@ export interface GameEventMap {
   SAMPLE_PICKED_UP: { effectId: string; kind: SampleEffectKind; isFirstOfRun: boolean; durationSec: number };
   SHOPPING_ITEM_COLLECTED: { itemId: string; label: string; totalCollected: number };
   FIRE_PROXIMITY: { minTileDistance: number; urgency: number };
+  CART_DRIFT: { x: number; y: number; dirX: number; dirY: number };
+  PSPSPS_PULSE: { x: number; y: number; radiusPx: number };
   DIALOGUE_PAUSE: { speaker: string };
   DIALOGUE_RESUME: { speaker: string };
   GAME_PAUSE: { isPaused: boolean };

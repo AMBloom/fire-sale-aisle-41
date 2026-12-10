@@ -104,6 +104,8 @@ describe('GameStore', () => {
       footageDrifted: 41.5,
       elapsedSec: 12.25,
       fireDamageLiability: 4100000,
+      totalCatsRescued: 0,
+      retriesUsed: 0,
     });
 
     gameStore.setPaused(true);
@@ -118,5 +120,42 @@ describe('GameStore', () => {
     const countBefore = listener.mock.calls.length;
     gameStore.addScore(100);
     expect(listener.mock.calls.length).toBe(countBefore);
+  });
+
+  it('tracks cumulative totalCatsRescued and retriesUsed across level transitions and retries', () => {
+    const gameStore = new GameStore(null);
+    gameStore.startRun(1, 101);
+
+    // Rescue 3 cats on Level 1; 4th rescue hits cap and must not inflate totalCatsRescued.
+    expect(gameStore.rescueCat()).toBe(1);
+    expect(gameStore.rescueCat()).toBe(2);
+    expect(gameStore.rescueCat()).toBe(3);
+    expect(gameStore.rescueCat()).toBe(3);
+    expect(gameStore.receiptTelemetry.totalCatsRescued).toBe(3);
+
+    // Retry Level 1: per-level catsRescued resets, cumulative telemetry persists.
+    gameStore.incrementRetriesUsed();
+    gameStore.startLevel(1, 101);
+    expect(gameStore.catsRescued).toBe(0);
+    expect(gameStore.receiptTelemetry.retriesUsed).toBe(1);
+    expect(gameStore.receiptTelemetry.totalCatsRescued).toBe(3);
+
+    // Advance to Level 2 and rescue 2 more cats.
+    gameStore.startLevel(2, 202);
+    expect(gameStore.rescueCat()).toBe(1);
+    expect(gameStore.rescueCat()).toBe(2);
+    expect(gameStore.receiptTelemetry.totalCatsRescued).toBe(5);
+    expect(gameStore.receiptTelemetry.retriesUsed).toBe(1);
+
+    // Starting or resetting a run clears cumulative receipt telemetry.
+    gameStore.startRun(1, 303);
+    expect(gameStore.receiptTelemetry.totalCatsRescued).toBe(0);
+    expect(gameStore.receiptTelemetry.retriesUsed).toBe(0);
+
+    gameStore.rescueCat();
+    gameStore.incrementRetriesUsed(2);
+    gameStore.resetRun();
+    expect(gameStore.receiptTelemetry.totalCatsRescued).toBe(0);
+    expect(gameStore.receiptTelemetry.retriesUsed).toBe(0);
   });
 });

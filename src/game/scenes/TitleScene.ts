@@ -71,7 +71,7 @@ export class TitleScene extends Phaser.Scene {
         color: PALETTE.brandonHenleyHighlight,
       })
       .setOrigin(0.5);
-    this.add.image(centerX, 294, BOOT_TEXTURES.brandonSwatchCard).setScale(1.5);
+    this.add.image(centerX, 294, BOOT_TEXTURES.brandonSwatchCard).setScale(2);
 
     // Current URL flag readout (?level / ?debug / ?seed).
     const flagSummary = [
@@ -105,15 +105,6 @@ export class TitleScene extends Phaser.Scene {
         this.setAudioUnlockedVisual();
       }
     });
-
-    const handleGestureUnlock = (): void => {
-      if (audioBridge && !audioBridge.isUnlocked()) {
-        void audioBridge.unlock();
-      }
-    };
-
-    this.input.keyboard?.once('keydown', handleGestureUnlock);
-    this.input.once('pointerdown', handleGestureUnlock);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeAudio?.();

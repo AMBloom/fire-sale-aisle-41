@@ -28,7 +28,6 @@ repomix-output.txt
 repomix-output.json
 repomix-output.md
 repomix-output.*
-repomix*
 
 # Tooling & Test Artifacts
 .env*

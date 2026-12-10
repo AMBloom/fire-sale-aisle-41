@@ -37,6 +37,7 @@ export class BarScheduler {
   private currentBarIndex = 0;
   private currentStepIndex = 0;
   private totalStepsCount = 0;
+  private nextStepIndex = 0;
 
   constructor(stepsPerBar: number = 16, beatsPerBar: number = 4) {
     this.stepsPerBar = Math.max(1, Math.trunc(stepsPerBar));
@@ -89,13 +90,14 @@ export class BarScheduler {
     this.currentBarIndex = 0;
     this.currentStepIndex = 0;
     this.totalStepsCount = 0;
+    this.nextStepIndex = 0;
 
     this.repeatEventId = transport.scheduleRepeat(
       (time: number) => {
-        const currentTicks = Math.max(0, transport.ticks);
-        const totalSteps = Math.round(currentTicks / ticksPerStep);
+        const totalSteps = this.nextStepIndex;
         const bar = Math.floor(totalSteps / this.stepsPerBar);
         const step = totalSteps % this.stepsPerBar;
+        this.nextStepIndex += 1;
 
         this.currentBarIndex = bar;
         this.currentStepIndex = step;
@@ -161,6 +163,7 @@ export class BarScheduler {
     this.currentBarIndex = 0;
     this.currentStepIndex = 0;
     this.totalStepsCount = 0;
+    this.nextStepIndex = 0;
   }
 
   dispose(): void {

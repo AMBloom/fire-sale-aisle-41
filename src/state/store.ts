@@ -17,6 +17,8 @@ export interface ReceiptTelemetry {
   footageDrifted: number;
   elapsedSec: number;
   fireDamageLiability: number;
+  totalCatsRescued: number;
+  retriesUsed: number;
 }
 
 export interface PersistedProgress {
@@ -64,6 +66,8 @@ function createEmptyTelemetry(): ReceiptTelemetry {
     footageDrifted: 0,
     elapsedSec: 0,
     fireDamageLiability: 0,
+    totalCatsRescued: 0,
+    retriesUsed: 0,
   };
 }
 
@@ -256,8 +260,13 @@ export class GameStore {
   }
 
   rescueCat(): number {
-    this.ledger.catsRescued = clampCats(this.ledger.catsRescued + 1);
-    this.notify();
+    const prev = this.ledger.catsRescued;
+    const next = clampCats(prev + 1);
+    if (next > prev) {
+      this.ledger.catsRescued = next;
+      this.ledger.receiptTelemetry.totalCatsRescued += 1;
+      this.notify();
+    }
     return this.ledger.catsRescued;
   }
 
@@ -337,6 +346,14 @@ export class GameStore {
   incrementSamplesSurvived(count: number = 1): void {
     this.ledger.receiptTelemetry.samplesSurvived += Math.max(0, Math.trunc(count));
     this.notify();
+  }
+
+  incrementRetriesUsed(count: number = 1): void {
+    const increment = Math.max(0, Math.trunc(count));
+    if (increment > 0) {
+      this.ledger.receiptTelemetry.retriesUsed += increment;
+      this.notify();
+    }
   }
 
   addFootageDrifted(feet: number): void {

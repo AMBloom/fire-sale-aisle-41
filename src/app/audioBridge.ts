@@ -16,6 +16,7 @@ export interface AudioBridge {
 export function createAudioBridge(): AudioBridge {
   const mixer = new StemMixer();
   let mixerInitialized = false;
+  let unlockedEmitted = false;
   let unlockInFlight: Promise<void> | null = null;
 
   const unlock = async (): Promise<void> => {
@@ -30,7 +31,10 @@ export function createAudioBridge(): AudioBridge {
         mixer.init(masterBus);
         mixerInitialized = true;
       }
-      eventBus.emit('AUDIO_UNLOCKED', { state: audioEngine.state });
+      if (!unlockedEmitted && audioEngine.state === 'running') {
+        unlockedEmitted = true;
+        eventBus.emit('AUDIO_UNLOCKED', { state: audioEngine.state });
+      }
     })();
 
     try {

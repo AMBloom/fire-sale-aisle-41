@@ -5,7 +5,7 @@ These rules are non-negotiable across all sprints and subagent lanes.
 1. **Pixel Grid Lock & Nearest-Neighbor Scaling**
    - World tile grid is locked to `32×32` px (`32×48` px for Brandon's character frames).
    - Render exclusively with `pixelArt: true` (`antialias: false`, `antialiasGL: false`, `roundPixels: true`) and CSS `image-rendering: pixelated`.
-   - Never mix pixel densities or apply bilinear smoothing to sprites, tiles, or UI pixel art.
+   - Use integer-only sprite and UI scales (`1`, `2`, `3`, …)—never apply fractional scaling (e.g., `1.5`), mixed pixel densities, or bilinear smoothing.
 
 2. **Logical Canvas Resolution**
    - Logical game viewport is locked to `960×540` (16:9), scaling via `Phaser.Scale.FIT` + `Phaser.Scale.CENTER_BOTH`.

@@ -35,9 +35,13 @@ function bootstrap(): void {
   const game = createGame(container, { appFlags: flags, audioBridge });
 
   const handleFirstGesture = (): void => {
-    window.removeEventListener('keydown', handleFirstGesture);
-    window.removeEventListener('pointerdown', handleFirstGesture);
-    void audioBridge.unlock();
+    void (async (): Promise<void> => {
+      await audioBridge.unlock();
+      if (audioBridge.isUnlocked()) {
+        window.removeEventListener('keydown', handleFirstGesture);
+        window.removeEventListener('pointerdown', handleFirstGesture);
+      }
+    })();
   };
 
   window.addEventListener('keydown', handleFirstGesture, { passive: true });

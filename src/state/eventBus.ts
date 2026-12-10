@@ -1,3 +1,5 @@
+import type { DialogueRequest, FloatingQuipPayload, MinimapSnapshot } from '../game/data/types.ts';
+
 export type SampleEffectKind = 'buff' | 'nerf';
 
 export type CatCoat = 'tuxedo' | 'tabby' | 'calico' | 'void';
@@ -15,6 +17,9 @@ export interface GameEventMap {
   PSPSPS_PULSE: { x: number; y: number; radiusPx: number };
   DIALOGUE_PAUSE: { speaker: string };
   DIALOGUE_RESUME: { speaker: string };
+  DIALOGUE_REQUEST: DialogueRequest;
+  HUD_MINIMAP_SYNC: MinimapSnapshot;
+  FLOATING_QUIP: FloatingQuipPayload;
   GAME_PAUSE: { isPaused: boolean };
   AUDIO_UNLOCKED: { state: string };
 }

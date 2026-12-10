@@ -1,0 +1,872 @@
+import Phaser from 'phaser';
+import { readFlags, type AppFlags } from '../../app/flags.ts';
+import { eventBus } from '../../state/eventBus.ts';
+import { store, type ActiveSampleModifier } from '../../state/store.ts';
+import { PALETTE, toColorNumber } from '../art/palette.ts';
+import type { HudShoppingTargetView, MinimapSnapshot } from '../data/types.ts';
+import { FIRE_CODE, GREYBOX_TEXTURES, TILE_CODE, type PlayerActionSnapshot } from '../world/types.ts';
+import { SCENE_KEYS } from './keys.ts';
+
+const MONO_FONT = '"Courier New", Courier, monospace';
+
+const PANEL_ALPHA = 0.9;
+const STRIKE_DURATION_SEC = 0.3;
+const MINIMAP_PULSE_INTERVAL_SEC = 0.2;
+const MAX_SAMPLE_PILLS = 6;
+
+// Region 1: Top-Left Member Panel
+const MEMBER_X = 10;
+const MEMBER_Y = 8;
+const MEMBER_W = 274;
+const MEMBER_H = 80;
+
+// Region 2: Top-Center Legal Notepad & Active Sample Pills
+const NOTEPAD_CX = 492;
+const NOTEPAD_W = 290;
+const NOTEPAD_H = 52;
+const NOTEPAD_X = Math.round(NOTEPAD_CX - NOTEPAD_W / 2); // 347
+const NOTEPAD_Y = 8;
+const SAMPLE_AREA_MIN_X = 294;
+const SAMPLE_AREA_MAX_X = 758;
+const SAMPLE_PILLS_Y = 66;
+const SAMPLE_PILL_W = 144;
+const SAMPLE_PILL_H = 24;
+const SAMPLE_PILL_GAP = 8;
+
+// Region 3: Top-Right Store Directory Minimap
+const MINIMAP_PANEL_X = 766;
+const MINIMAP_PANEL_Y = 8;
+const MINIMAP_PANEL_W = 184;
+const MINIMAP_PANEL_H = 156;
+const MINIMAP_VIEW_X = 770;
+const MINIMAP_VIEW_Y = 28;
+const MINIMAP_VIEW_W = 176;
+const MINIMAP_VIEW_H = 132;
+
+// Region 4: Bottom-Left Cooldown Bars
+const COOLDOWN_X = 10;
+const COOLDOWN_Y = 486;
+const COOLDOWN_W = 236;
+const COOLDOWN_H = 46;
+const COOLDOWN_BAR_X = 112;
+const COOLDOWN_BAR_W = 124;
+const COOLDOWN_BAR_H = 10;
+
+const DEFAULT_DEPARTMENTS: Readonly<Record<number, string>> = {
+  1: 'Produce & Entry',
+  2: 'Bakery & Rotisserie',
+  3: 'Tech & TV Wall',
+  4: 'Apparel & Home',
+  5: 'Pet Supplies & Paper',
+  6: 'Butcher & Cold Storage',
+  7: 'Aisle 41 — Full Complex Meltdown',
+};
+
+const DEFAULT_ACTION_SNAPSHOT: PlayerActionSnapshot = {
+  driftCooldownRemaining: 0,
+  driftCooldownTotal: 1,
+  isDrifting: false,
+  pspspsCooldownRemaining: 0,
+  pspspsCooldownTotal: 1,
+};
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, value));
+}
+
+function truncateText(text: string, maxChars: number): string {
+  if (text.length <= maxChars) {
+    return text;
+  }
+  return `${text.slice(0, Math.max(1, maxChars - 1))}…`;
+}
+
+function formatFallbackItemLabel(itemId: string): string {
+  return itemId.replace(/[_-]+/g, ' ').toUpperCase();
+}
+
+function drawPanelFrame(
+  gfx: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  bezelHex: string = PALETTE.rackHighlight,
+  fillHex: string = PALETTE.rackDeep,
+  fillAlpha: number = PANEL_ALPHA,
+): void {
+  gfx.fillStyle(toColorNumber(PALETTE.outline), fillAlpha);
+  gfx.fillRect(x, y, w, h);
+  gfx.fillStyle(toColorNumber(bezelHex), fillAlpha);
+  gfx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  gfx.fillStyle(toColorNumber(fillHex), fillAlpha);
+  gfx.fillRect(x + 4, y + 4, w - 8, h - 8);
+}
+
+/**
+ * Fixed 960x540 retro HUD overlay: member badge, yellow legal shopping notepad,
+ * active free sample pills, store directory minimap, and Drift/Pspsps cooldown bars.
+ */
+export class HudScene extends Phaser.Scene {
+  private flags: AppFlags = readFlags('');
+  private departmentName = DEFAULT_DEPARTMENTS[1] ?? 'Produce & Entry';
+  private latestSnapshot: MinimapSnapshot | null = null;
+  private latestActionSnapshot: PlayerActionSnapshot = DEFAULT_ACTION_SNAPSHOT;
+
+  private elapsedSec = 0;
+  private minimapPulseAccumSec = 0;
+  private lastDrawnCats = -1;
+
+  private readonly strikeProgressById = new Map<string, number>();
+
+  // Top-Left Member Panel objects
+  private levelDeptText: Phaser.GameObjects.Text | null = null;
+  private scoreText: Phaser.GameObjects.Text | null = null;
+  private catsLabelText: Phaser.GameObjects.Text | null = null;
+  private catIconsGfx: Phaser.GameObjects.Graphics | null = null;
+
+  // Top-Center Notepad & Sample Pills objects
+  private notepadStrikeGfx: Phaser.GameObjects.Graphics | null = null;
+  private readonly notepadLineTexts: Phaser.GameObjects.Text[] = [];
+  private notepadEmptyText: Phaser.GameObjects.Text | null = null;
+  private samplePillsGfx: Phaser.GameObjects.Graphics | null = null;
+  private readonly samplePillTexts: Phaser.GameObjects.Text[] = [];
+
+  // Top-Right Minimap objects
+  private minimapGfx: Phaser.GameObjects.Graphics | null = null;
+
+  // Bottom-Left Cooldown objects
+  private cooldownBarsGfx: Phaser.GameObjects.Graphics | null = null;
+  private driftLabelText: Phaser.GameObjects.Text | null = null;
+  private pspspsLabelText: Phaser.GameObjects.Text | null = null;
+
+  // Subscriptions
+  private unsubStore: (() => void) | null = null;
+  private unsubMinimap: (() => void) | null = null;
+  private unsubShopping: (() => void) | null = null;
+  private unsubLevelStart: (() => void) | null = null;
+
+  constructor() {
+    super({ key: SCENE_KEYS.HUD });
+  }
+
+  create(): void {
+    this.flags = (this.registry.get('appFlags') as AppFlags | undefined) ?? readFlags();
+    this.elapsedSec = 0;
+    this.minimapPulseAccumSec = 0;
+    this.lastDrawnCats = -1;
+    this.latestSnapshot = null;
+    this.latestActionSnapshot = DEFAULT_ACTION_SNAPSHOT;
+    this.strikeProgressById.clear();
+
+    const currentLevel = store.levelIndex;
+    this.departmentName = DEFAULT_DEPARTMENTS[currentLevel] ?? `Sector ${currentLevel}`;
+
+    this.buildMemberPanel();
+    this.buildNotepadAndSamples();
+    this.buildMinimapPanel();
+    this.buildCooldownPanel();
+
+    this.bindSubscriptions();
+    this.syncFromStore();
+    this.redrawCooldownBars(this.latestActionSnapshot);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.teardownScene();
+    });
+  }
+
+  update(_time: number, delta: number): void {
+    const dtSec = Math.min(0.1, Math.max(0, delta / 1000));
+    this.elapsedSec += dtSec;
+
+    // Advance notepad strikethrough animations.
+    let strikeDirty = false;
+    for (const [itemId, progress] of this.strikeProgressById.entries()) {
+      if (progress < 1) {
+        const next = this.flags.reducedMotion ? 1 : Math.min(1, progress + dtSec / STRIKE_DURATION_SEC);
+        this.strikeProgressById.set(itemId, next);
+        strikeDirty = true;
+      }
+    }
+    if (strikeDirty) {
+      this.redrawNotepadStrikethroughs(this.resolveShoppingTargets());
+    }
+
+    // Pulse minimap flames & cake beacon smoothly when motion is enabled.
+    if (this.latestSnapshot && !this.flags.reducedMotion) {
+      this.minimapPulseAccumSec += dtSec;
+      if (this.minimapPulseAccumSec >= MINIMAP_PULSE_INTERVAL_SEC) {
+        this.minimapPulseAccumSec = 0;
+        this.redrawMinimap(this.latestSnapshot);
+      }
+    }
+  }
+
+  private buildMemberPanel(): void {
+    const gfx = this.add.graphics().setDepth(50);
+    drawPanelFrame(gfx, MEMBER_X, MEMBER_Y, MEMBER_W, MEMBER_H);
+
+    // Portrait inset (48x48 texture at integer scale 1).
+    const frameX = MEMBER_X + 8;
+    const frameY = MEMBER_Y + 15;
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    gfx.fillRect(frameX, frameY, 50, 50);
+    gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
+    gfx.fillRect(frameX + 1, frameY + 1, 48, 48);
+
+    if (this.textures.exists(GREYBOX_TEXTURES.portraitBrandon)) {
+      this.add
+        .image(frameX + 25, frameY + 25, GREYBOX_TEXTURES.portraitBrandon)
+        .setScale(1)
+        .setDepth(51);
+    }
+
+    const textX = MEMBER_X + 66;
+    this.add
+      .text(textX, MEMBER_Y + 8, 'BRANDON // LEGAL-ADJACENT', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: PALETTE.crtMint,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
+    this.levelDeptText = this.add
+      .text(textX, MEMBER_Y + 24, '', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: PALETTE.flameGold,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
+    this.scoreText = this.add
+      .text(textX, MEMBER_Y + 40, 'SCORE: 0', {
+        fontFamily: MONO_FONT,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: PALETTE.paperWhite,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
+    this.catsLabelText = this.add
+      .text(textX, MEMBER_Y + 58, 'CATS: [0/3]', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: PALETTE.steelLight,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
+    this.catIconsGfx = this.add.graphics().setDepth(51);
+  }
+
+  private buildNotepadAndSamples(): void {
+    const padGfx = this.add.graphics().setDepth(50);
+
+    // Yellow legal notepad card centered at x=492.
+    padGfx.fillStyle(toColorNumber(PALETTE.outline), 0.94);
+    padGfx.fillRect(NOTEPAD_X, NOTEPAD_Y, NOTEPAD_W, NOTEPAD_H);
+    padGfx.fillStyle(toColorNumber(PALETTE.flameGold), 0.96);
+    padGfx.fillRect(NOTEPAD_X + 2, NOTEPAD_Y + 2, NOTEPAD_W - 4, NOTEPAD_H - 4);
+    padGfx.fillStyle(toColorNumber(PALETTE.flameCore), 0.96);
+    padGfx.fillRect(NOTEPAD_X + 4, NOTEPAD_Y + 8, NOTEPAD_W - 8, NOTEPAD_H - 12);
+
+    // Legal pad top header strip + ruled lines + margin rule.
+    padGfx.fillStyle(toColorNumber(PALETTE.flameCrimson), 0.92);
+    padGfx.fillRect(NOTEPAD_X + 4, NOTEPAD_Y + 4, NOTEPAD_W - 8, 5);
+    padGfx.fillStyle(toColorNumber(PALETTE.hazardRed), 0.45);
+    padGfx.fillRect(NOTEPAD_X + 18, NOTEPAD_Y + 9, 1, NOTEPAD_H - 13);
+    padGfx.fillStyle(toColorNumber(PALETTE.cardboardWarm), 0.5);
+    padGfx.fillRect(NOTEPAD_X + 6, NOTEPAD_Y + 29, NOTEPAD_W - 12, 1);
+    padGfx.fillRect(NOTEPAD_X + 6, NOTEPAD_Y + 45, NOTEPAD_W - 12, 1);
+
+    for (let i = 0; i < 2; i += 1) {
+      const lineText = this.add
+        .text(NOTEPAD_X + 24, NOTEPAD_Y + 14 + i * 17, '', {
+          fontFamily: MONO_FONT,
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: PALETTE.outline,
+        })
+        .setOrigin(0, 0)
+        .setDepth(51);
+      this.notepadLineTexts.push(lineText);
+    }
+
+    this.notepadEmptyText = this.add
+      .text(NOTEPAD_CX, NOTEPAD_Y + 29, 'SHOPPING LIST CLEAR', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: PALETTE.concreteShadow,
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(51)
+      .setVisible(false);
+
+    this.notepadStrikeGfx = this.add.graphics().setDepth(52);
+    this.samplePillsGfx = this.add.graphics().setDepth(50);
+
+    for (let i = 0; i < MAX_SAMPLE_PILLS; i += 1) {
+      const pillText = this.add
+        .text(0, 0, '', {
+          fontFamily: MONO_FONT,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: PALETTE.paperWhite,
+        })
+        .setOrigin(0, 0)
+        .setDepth(51)
+        .setVisible(false);
+      this.samplePillTexts.push(pillText);
+    }
+  }
+
+  private buildMinimapPanel(): void {
+    const frameGfx = this.add.graphics().setDepth(50);
+    drawPanelFrame(frameGfx, MINIMAP_PANEL_X, MINIMAP_PANEL_Y, MINIMAP_PANEL_W, MINIMAP_PANEL_H);
+
+    // Viewport backing box (176x132 at x=770, y=28).
+    frameGfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    frameGfx.fillRect(MINIMAP_VIEW_X - 1, MINIMAP_VIEW_Y - 1, MINIMAP_VIEW_W + 2, MINIMAP_VIEW_H + 2);
+    frameGfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
+    frameGfx.fillRect(MINIMAP_VIEW_X, MINIMAP_VIEW_Y, MINIMAP_VIEW_W, MINIMAP_VIEW_H);
+
+    this.add
+      .text(Math.round(MINIMAP_PANEL_X + MINIMAP_PANEL_W / 2), MINIMAP_PANEL_Y + 10, 'AISLE DIRECTORY', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: PALETTE.crtMint,
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(51);
+
+    this.minimapGfx = this.add.graphics().setDepth(51);
+  }
+
+  private buildCooldownPanel(): void {
+    const frameGfx = this.add.graphics().setDepth(50);
+    drawPanelFrame(frameGfx, COOLDOWN_X, COOLDOWN_Y, COOLDOWN_W, COOLDOWN_H);
+
+    this.driftLabelText = this.add
+      .text(COOLDOWN_X + 10, COOLDOWN_Y + 9, 'SPACE: DRIFT', {
+        fontFamily: MONO_FONT,
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: PALETTE.flameGold,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
+    this.pspspsLabelText = this.add
+      .text(COOLDOWN_X + 10, COOLDOWN_Y + 27, 'E: PSPSPS', {
+        fontFamily: MONO_FONT,
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: PALETTE.crtMint,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
+    this.cooldownBarsGfx = this.add.graphics().setDepth(51);
+  }
+
+  private bindSubscriptions(): void {
+    this.unsubStore = store.subscribe(() => {
+      this.syncFromStore();
+    });
+
+    this.unsubMinimap = eventBus.on('HUD_MINIMAP_SYNC', (snapshot) => {
+      this.latestSnapshot = snapshot;
+      if (snapshot.department && snapshot.department.trim().length > 0) {
+        this.departmentName = snapshot.department.trim();
+        this.updateLevelDeptLabel();
+      }
+      if (snapshot.actionSnapshot) {
+        this.latestActionSnapshot = snapshot.actionSnapshot;
+        this.redrawCooldownBars(snapshot.actionSnapshot);
+      }
+      if (snapshot.shoppingTargets) {
+        this.refreshShoppingNotepad();
+      }
+      this.redrawMinimap(snapshot);
+    });
+
+    this.unsubShopping = eventBus.on('SHOPPING_ITEM_COLLECTED', ({ itemId }) => {
+      if (!this.strikeProgressById.has(itemId)) {
+        this.strikeProgressById.set(itemId, this.flags.reducedMotion ? 1 : 0);
+      }
+      this.refreshShoppingNotepad();
+    });
+
+    this.unsubLevelStart = eventBus.on('LEVEL_START', ({ level, department }) => {
+      this.departmentName =
+        department.trim().length > 0 ? department.trim() : (DEFAULT_DEPARTMENTS[level] ?? `Sector ${level}`);
+      this.strikeProgressById.clear();
+      this.syncFromStore();
+    });
+  }
+
+  private syncFromStore(): void {
+    this.updateLevelDeptLabel();
+    this.scoreText?.setText(`SCORE: ${store.score}`);
+
+    const cats = store.catsRescued;
+    this.catsLabelText?.setText(`CATS: [${cats}/3]`);
+    if (cats !== this.lastDrawnCats) {
+      this.lastDrawnCats = cats;
+      this.redrawCatIcons(cats);
+    }
+
+    this.refreshShoppingNotepad();
+    this.redrawSamplePills(store.activeSampleModifiers);
+  }
+
+  private updateLevelDeptLabel(): void {
+    const level = store.levelIndex;
+    const dept = this.departmentName || DEFAULT_DEPARTMENTS[level] || `Sector ${level}`;
+    const label = truncateText(`LVL ${level}: ${dept.toUpperCase()}`, 28);
+    this.levelDeptText?.setText(label);
+  }
+
+  private redrawCatIcons(catsRescued: number): void {
+    const gfx = this.catIconsGfx;
+    if (!gfx) {
+      return;
+    }
+    gfx.clear();
+
+    const startX = MEMBER_X + 154;
+    const iconY = MEMBER_Y + 57;
+    const stepX = 22;
+
+    for (let i = 0; i < 3; i += 1) {
+      const ix = startX + i * stepX;
+      const rescued = i < catsRescued;
+
+      const outlineColor = toColorNumber(PALETTE.outline);
+      const bodyColor = toColorNumber(rescued ? PALETTE.crtMint : PALETTE.rackBase);
+      const earInnerColor = toColorNumber(rescued ? PALETTE.amberGold : PALETTE.concreteShadow);
+      const eyeColor = toColorNumber(rescued ? PALETTE.flameGold : PALETTE.concreteCrease);
+
+      // Pixel cat head silhouette (14x11).
+      gfx.fillStyle(outlineColor, 1);
+      gfx.fillRect(ix, iconY, 4, 4);
+      gfx.fillRect(ix + 10, iconY, 4, 4);
+      gfx.fillRect(ix, iconY + 2, 14, 9);
+
+      gfx.fillStyle(bodyColor, 1);
+      gfx.fillRect(ix + 1, iconY + 1, 2, 3);
+      gfx.fillRect(ix + 11, iconY + 1, 2, 3);
+      gfx.fillRect(ix + 1, iconY + 3, 12, 7);
+
+      gfx.fillStyle(earInnerColor, 1);
+      gfx.fillRect(ix + 2, iconY + 2, 1, 2);
+      gfx.fillRect(ix + 11, iconY + 2, 1, 2);
+
+      gfx.fillStyle(eyeColor, 1);
+      gfx.fillRect(ix + 3, iconY + 5, 2, 2);
+      gfx.fillRect(ix + 9, iconY + 5, 2, 2);
+    }
+  }
+
+  private resolveShoppingTargets(): readonly HudShoppingTargetView[] {
+    const collectedIds = store.shoppingListCollectedIds;
+    const snapshotTargets = this.latestSnapshot?.shoppingTargets;
+
+    if (snapshotTargets && snapshotTargets.length > 0) {
+      return snapshotTargets.slice(0, 2).map((item) => ({
+        id: item.id,
+        shortLabel: item.shortLabel,
+        collected: item.collected || collectedIds.includes(item.id),
+      }));
+    }
+
+    return store.shoppingListTargetIds.slice(0, 2).map((id) => ({
+      id,
+      shortLabel: formatFallbackItemLabel(id),
+      collected: collectedIds.includes(id),
+    }));
+  }
+
+  private refreshShoppingNotepad(): void {
+    const targets = this.resolveShoppingTargets();
+
+    for (let i = 0; i < this.notepadLineTexts.length; i += 1) {
+      const textObj = this.notepadLineTexts[i];
+      if (!textObj) {
+        continue;
+      }
+      const target = targets[i];
+      if (!target) {
+        textObj.setVisible(false);
+        continue;
+      }
+
+      if (target.collected && !this.strikeProgressById.has(target.id)) {
+        this.strikeProgressById.set(target.id, this.flags.reducedMotion ? 1 : 0);
+      }
+
+      const prefix = target.collected ? '[X]' : '[ ]';
+      const label = truncateText(`${prefix} ${target.shortLabel.toUpperCase()}`, 34);
+      textObj.setText(label);
+      textObj.setColor(target.collected ? PALETTE.concreteCrease : PALETTE.outline);
+      textObj.setVisible(true);
+    }
+
+    this.notepadEmptyText?.setVisible(targets.length === 0);
+    this.redrawNotepadStrikethroughs(targets);
+  }
+
+  private redrawNotepadStrikethroughs(targets: readonly HudShoppingTargetView[]): void {
+    const gfx = this.notepadStrikeGfx;
+    if (!gfx) {
+      return;
+    }
+    gfx.clear();
+
+    const strikeColor = toColorNumber(PALETTE.hazardRed);
+    for (let i = 0; i < 2; i += 1) {
+      const target = targets[i];
+      const textObj = this.notepadLineTexts[i];
+      if (!target || !target.collected || !textObj || !textObj.visible) {
+        continue;
+      }
+
+      const progress = clamp01(this.strikeProgressById.get(target.id) ?? 1);
+      if (progress <= 0) {
+        continue;
+      }
+
+      const lineX = Math.round(textObj.x);
+      const lineY = Math.round(textObj.y + 6);
+      const lineW = Math.max(1, Math.round(textObj.width * progress));
+      gfx.fillStyle(strikeColor, 0.95);
+      gfx.fillRect(lineX, lineY, lineW, 2);
+    }
+  }
+
+  private redrawSamplePills(modifiers: readonly ActiveSampleModifier[]): void {
+    const gfx = this.samplePillsGfx;
+    if (!gfx) {
+      return;
+    }
+    gfx.clear();
+
+    const visibleCount = Math.min(MAX_SAMPLE_PILLS, modifiers.length);
+    const maxPerRow = 3;
+
+    for (let i = 0; i < this.samplePillTexts.length; i += 1) {
+      const textObj = this.samplePillTexts[i];
+      if (!textObj) {
+        continue;
+      }
+      if (i >= visibleCount) {
+        textObj.setVisible(false);
+        continue;
+      }
+
+      const mod = modifiers[i];
+      if (!mod) {
+        textObj.setVisible(false);
+        continue;
+      }
+
+      const row = Math.floor(i / maxPerRow);
+      const col = i % maxPerRow;
+      const itemsInRow = Math.min(maxPerRow, visibleCount - row * maxPerRow);
+      const rowWidth = itemsInRow * SAMPLE_PILL_W + (itemsInRow - 1) * SAMPLE_PILL_GAP;
+      const unclampedStartX = Math.round(NOTEPAD_CX - rowWidth / 2);
+      const rowStartX = Math.max(SAMPLE_AREA_MIN_X, Math.min(SAMPLE_AREA_MAX_X - rowWidth, unclampedStartX));
+
+      const px = rowStartX + col * (SAMPLE_PILL_W + SAMPLE_PILL_GAP);
+      const py = SAMPLE_PILLS_Y + row * (SAMPLE_PILL_H + 4);
+
+      const isBuff = mod.kind === 'buff';
+      const borderHex = isBuff ? PALETTE.crtGreen : PALETTE.hazardRed;
+      const accentHex = isBuff ? PALETTE.crtBrightGreen : PALETTE.amberGold;
+
+      drawPanelFrame(gfx, px, py, SAMPLE_PILL_W, SAMPLE_PILL_H, borderHex, PALETTE.rackDeep, 0.92);
+
+      const ratio = clamp01(mod.remainingSec / Math.max(0.01, mod.durationSec));
+      const barMaxW = SAMPLE_PILL_W - 8;
+      const barFillW = Math.round(barMaxW * ratio);
+
+      gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
+      gfx.fillRect(px + 4, py + SAMPLE_PILL_H - 6, barMaxW, 3);
+      if (barFillW > 0) {
+        gfx.fillStyle(toColorNumber(accentHex), 1);
+        gfx.fillRect(px + 4, py + SAMPLE_PILL_H - 6, barFillW, 3);
+      }
+
+      const rawTag = (mod.shortTag ?? mod.effectId).toUpperCase();
+      const secs = Math.max(0, Math.ceil(mod.remainingSec));
+      const label = `${truncateText(rawTag, 14)} ${secs}s`;
+      textObj.setPosition(px + 6, py + 4);
+      textObj.setText(label);
+      textObj.setColor(accentHex);
+      textObj.setVisible(true);
+    }
+  }
+
+  private redrawMinimap(snapshot: MinimapSnapshot): void {
+    const gfx = this.minimapGfx;
+    if (!gfx) {
+      return;
+    }
+    gfx.clear();
+
+    const { cols, rows } = snapshot;
+    if (cols <= 0 || rows <= 0) {
+      return;
+    }
+
+    const cellPx = Math.max(
+      1,
+      Math.min(Math.floor(MINIMAP_VIEW_W / cols), Math.floor(MINIMAP_VIEW_H / rows)),
+    );
+    const mapW = cols * cellPx;
+    const mapH = rows * cellPx;
+    const originX = MINIMAP_VIEW_X + Math.floor((MINIMAP_VIEW_W - mapW) / 2);
+    const originY = MINIMAP_VIEW_Y + Math.floor((MINIMAP_VIEW_H - mapH) / 2);
+
+    // 1. Subtle visited floor cells if provided.
+    if (snapshot.visitedColsRows && snapshot.visitedColsRows.length > 0) {
+      this.drawVisitedCells(gfx, snapshot.visitedColsRows, cols, rows, originX, originY, cellPx);
+    }
+
+    // 2. Static WALL / SHELF silhouettes & Fire / Wet states.
+    const wallColor = toColorNumber(PALETTE.rackHighlight);
+    const shelfColor = toColorNumber(PALETTE.rackBase);
+    const wetColor = toColorNumber(PALETTE.crtTeal);
+    const smolderColor = toColorNumber(PALETTE.amberGold);
+    const pulseAlt = !this.flags.reducedMotion && Math.floor(this.elapsedSec * 5) % 2 === 1;
+    const flameColor = toColorNumber(pulseAlt ? PALETTE.flameGold : PALETTE.flameRedOrange);
+
+    const cellCount = cols * rows;
+    for (let idx = 0; idx < cellCount; idx += 1) {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const px = originX + col * cellPx;
+      const py = originY + row * cellPx;
+
+      const tile = snapshot.tiles[idx] ?? TILE_CODE.FLOOR;
+      if (tile === TILE_CODE.WALL) {
+        gfx.fillStyle(wallColor, 1);
+        gfx.fillRect(px, py, cellPx, cellPx);
+      } else if (tile === TILE_CODE.SHELF) {
+        gfx.fillStyle(shelfColor, 1);
+        gfx.fillRect(px, py, cellPx, cellPx);
+      }
+
+      const fire = snapshot.fireCodes[idx] ?? FIRE_CODE.CLEAR;
+      if (fire === FIRE_CODE.WET) {
+        gfx.fillStyle(wetColor, 0.9);
+        gfx.fillRect(px, py, cellPx, cellPx);
+      } else if (fire === FIRE_CODE.SMOLDER) {
+        gfx.fillStyle(smolderColor, 0.95);
+        gfx.fillRect(px, py, cellPx, cellPx);
+      } else if (fire === FIRE_CODE.FLAME) {
+        gfx.fillStyle(flameColor, 1);
+        gfx.fillRect(px, py, cellPx, cellPx);
+      }
+    }
+
+    // 3. Active cat pings.
+    const catMintColor = toColorNumber(PALETTE.crtMint);
+    for (const ping of snapshot.catPings) {
+      if (ping.col < 0 || ping.col >= cols || ping.row < 0 || ping.row >= rows) {
+        continue;
+      }
+      const pingAlpha = clamp01(ping.alpha);
+      if (pingAlpha <= 0) {
+        continue;
+      }
+      const size = Math.max(2, cellPx);
+      const px = originX + ping.col * cellPx + Math.floor((cellPx - size) / 2);
+      const py = originY + ping.row * cellPx + Math.floor((cellPx - size) / 2);
+      gfx.fillStyle(catMintColor, pingAlpha);
+      gfx.fillRect(px, py, size, size);
+    }
+
+    // 4. Cake beacon.
+    if (
+      snapshot.cakeCol >= 0 &&
+      snapshot.cakeCol < cols &&
+      snapshot.cakeRow >= 0 &&
+      snapshot.cakeRow < rows
+    ) {
+      const outerSize = Math.max(4, cellPx + 2);
+      const cakeX = originX + snapshot.cakeCol * cellPx + Math.floor((cellPx - outerSize) / 2);
+      const cakeY = originY + snapshot.cakeRow * cellPx + Math.floor((cellPx - outerSize) / 2);
+      const cakeOuterColor = toColorNumber(pulseAlt ? PALETTE.flameGold : PALETTE.amberGold);
+      gfx.fillStyle(cakeOuterColor, 1);
+      gfx.fillRect(cakeX, cakeY, outerSize, outerSize);
+
+      const innerSize = Math.max(2, outerSize - 2);
+      gfx.fillStyle(toColorNumber(PALETTE.flameCore), 1);
+      gfx.fillRect(cakeX + 1, cakeY + 1, innerSize, innerSize);
+    }
+
+    // 5. Brandon dot.
+    if (
+      snapshot.playerCol >= 0 &&
+      snapshot.playerCol < cols &&
+      snapshot.playerRow >= 0 &&
+      snapshot.playerRow < rows
+    ) {
+      const dotSize = Math.max(3, cellPx);
+      const px = originX + snapshot.playerCol * cellPx + Math.floor((cellPx - dotSize) / 2);
+      const py = originY + snapshot.playerRow * cellPx + Math.floor((cellPx - dotSize) / 2);
+      if (dotSize >= 3) {
+        gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+        gfx.fillRect(px - 1, py - 1, dotSize + 2, dotSize + 2);
+      }
+      gfx.fillStyle(toColorNumber(PALETTE.crtBrightGreen), 1);
+      gfx.fillRect(px, py, dotSize, dotSize);
+    }
+  }
+
+  private drawVisitedCells(
+    gfx: Phaser.GameObjects.Graphics,
+    arr: ReadonlyArray<number>,
+    cols: number,
+    rows: number,
+    originX: number,
+    originY: number,
+    cellPx: number,
+  ): void {
+    const visitedColor = toColorNumber(PALETTE.concreteShadow);
+    gfx.fillStyle(visitedColor, 0.45);
+
+    let isPairs = arr.length % 2 === 0;
+    if (isPairs) {
+      for (let i = 0; i < arr.length; i += 2) {
+        const c = arr[i] ?? -1;
+        const r = arr[i + 1] ?? -1;
+        if (c < 0 || c >= cols || r < 0 || r >= rows) {
+          isPairs = false;
+          break;
+        }
+      }
+    }
+
+    if (isPairs) {
+      for (let i = 0; i < arr.length; i += 2) {
+        const c = arr[i] ?? 0;
+        const r = arr[i + 1] ?? 0;
+        gfx.fillRect(originX + c * cellPx, originY + r * cellPx, cellPx, cellPx);
+      }
+      return;
+    }
+
+    for (const flatIdx of arr) {
+      if (flatIdx < 0 || flatIdx >= cols * rows) {
+        continue;
+      }
+      const c = flatIdx % cols;
+      const r = Math.floor(flatIdx / cols);
+      gfx.fillRect(originX + c * cellPx, originY + r * cellPx, cellPx, cellPx);
+    }
+  }
+
+  private redrawCooldownBars(action: PlayerActionSnapshot): void {
+    const gfx = this.cooldownBarsGfx;
+    if (!gfx) {
+      return;
+    }
+    gfx.clear();
+
+    // SPACE: DRIFT bar
+    const driftReady = action.driftCooldownRemaining <= 0;
+    const driftRatio = driftReady
+      ? 1
+      : clamp01(action.driftCooldownRemaining / Math.max(0.01, action.driftCooldownTotal));
+    const driftColor = action.isDrifting
+      ? PALETTE.flameCore
+      : driftReady
+        ? PALETTE.amberGold
+        : PALETTE.amberDeep;
+
+    this.drawSingleCooldownBar(gfx, COOLDOWN_BAR_X, COOLDOWN_Y + 9, driftRatio, driftColor, driftReady);
+    this.driftLabelText?.setColor(driftReady ? PALETTE.flameGold : PALETTE.steelMid);
+
+    // E: PSPSPS bar
+    const psReady = action.pspspsCooldownRemaining <= 0;
+    const psRatio = psReady
+      ? 1
+      : clamp01(action.pspspsCooldownRemaining / Math.max(0.01, action.pspspsCooldownTotal));
+    const psColor = psReady ? PALETTE.crtMint : PALETTE.crtTeal;
+
+    this.drawSingleCooldownBar(gfx, COOLDOWN_BAR_X, COOLDOWN_Y + 27, psRatio, psColor, psReady);
+    this.pspspsLabelText?.setColor(psReady ? PALETTE.crtMint : PALETTE.steelMid);
+  }
+
+  private drawSingleCooldownBar(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    ratio: number,
+    fillHex: string,
+    isReady: boolean,
+  ): void {
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    gfx.fillRect(x, y, COOLDOWN_BAR_W, COOLDOWN_BAR_H);
+    gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
+    gfx.fillRect(x + 1, y + 1, COOLDOWN_BAR_W - 2, COOLDOWN_BAR_H - 2);
+
+    const innerW = COOLDOWN_BAR_W - 2;
+    const fillW = Math.round(innerW * ratio);
+    if (fillW > 0) {
+      gfx.fillStyle(toColorNumber(fillHex), 1);
+      gfx.fillRect(x + 1, y + 1, fillW, COOLDOWN_BAR_H - 2);
+
+      if (isReady) {
+        gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 0.35);
+        gfx.fillRect(x + 1, y + 1, fillW, 2);
+      }
+    }
+  }
+
+  private teardownScene(): void {
+    this.unsubStore?.();
+    this.unsubMinimap?.();
+    this.unsubShopping?.();
+    this.unsubLevelStart?.();
+
+    this.unsubStore = null;
+    this.unsubMinimap = null;
+    this.unsubShopping = null;
+    this.unsubLevelStart = null;
+
+    this.levelDeptText = null;
+    this.scoreText = null;
+    this.catsLabelText = null;
+    this.catIconsGfx = null;
+
+    this.notepadStrikeGfx = null;
+    this.notepadLineTexts.length = 0;
+    this.notepadEmptyText = null;
+    this.samplePillsGfx = null;
+    this.samplePillTexts.length = 0;
+
+    this.minimapGfx = null;
+
+    this.cooldownBarsGfx = null;
+    this.driftLabelText = null;
+    this.pspspsLabelText = null;
+
+    this.latestSnapshot = null;
+    this.strikeProgressById.clear();
+  }
+}

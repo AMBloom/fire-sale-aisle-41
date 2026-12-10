@@ -1,12 +1,30 @@
 import Phaser from 'phaser';
 import { readFlags, type AppFlags } from '../../app/flags.ts';
-import { eventBus } from '../../state/eventBus.ts';
+import { type CatCoat, eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import { Rng } from '../../util/Rng.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { generateWarehouseTextures } from '../art/textureFactory.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import {
+  FORTY_FIRST_CAT_QUIPS,
+  FORTY_FULL_CART_QUIPS,
+  FORTY_RETRY_PEP_TALKS,
+  getFortyLevelIntroLines,
+  pickFortyLine,
+} from '../data/fortyLines.ts';
+import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
+import { getShoppingItemById, selectLevelShoppingItems } from '../data/shoppingList.ts';
+import type {
+  DialogueRequest,
+  FloatingQuipPayload,
+  HudShoppingTargetView,
+  MinimapCatPing,
+} from '../data/types.ts';
 import { Brandon } from '../entities/Brandon.ts';
+import { SampleElder } from '../entities/SampleElder.ts';
+import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
+import { StrayCat } from '../entities/StrayCat.ts';
 import { FireEngine } from '../world/FireEngine.ts';
 import { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
@@ -17,6 +35,7 @@ import {
   TILE_CODE,
   TILE_SIZE,
   gridToWorldCenter,
+  type GridCoord,
   type LevelBlueprint,
   type MazeData,
 } from '../world/types.ts';
@@ -24,9 +43,13 @@ import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
 const FIRE_PROXIMITY_EMIT_INTERVAL_SEC = 0.25;
+const HUD_SYNC_INTERVAL_SEC = 0.1;
 const CAMERA_LERP = 0.12;
 const CAMERA_LOOKAHEAD_PX = 28;
 const MAX_DELTA_SEC = 0.05;
+const FLOATING_QUIP_LIFETIME_SEC = 2.1;
+const FLOATING_QUIP_RISE_PX = 26;
+const CAT_COATS: readonly CatCoat[] = ['tuxedo', 'tabby', 'calico', 'void'];
 
 export type WarehousePlayStatus = 'playing' | 'cleared' | 'failed';
 
@@ -47,9 +70,19 @@ export interface WarehouseTelemetrySnapshot {
   readonly pspspsCount: number;
 }
 
+interface FloatingQuipVisual {
+  readonly container: Phaser.GameObjects.Container;
+  readonly startY: number;
+  elapsedSec: number;
+}
+
 /**
- * Sprint 1 playable greybox warehouse loop: braided maze, persistent RenderTexture tracks,
- * Brandon cart physics + Drift + Pspsps, cellular encroaching fire, cake win, and instant retry.
+ * Sprint 2 interactive greybox warehouse sandbox:
+ * - Baked RenderTexture static tiles + persistent RenderTexture cart/paw tracks
+ * - Stray cats (wandering/loafing/lured + basket stacking +12%/cat)
+ * - Free Sample Elders (8-effect roulette, first-encounter modal, floating quips)
+ * - Persistent obscure shopping list pickups
+ * - Forty PA intercom via retro DialogueScene + live HudScene with Store Directory Minimap
  */
 export class WarehouseScene extends Phaser.Scene {
   private flags: AppFlags = readFlags('');
@@ -58,19 +91,28 @@ export class WarehouseScene extends Phaser.Scene {
   private status: WarehousePlayStatus = 'playing';
   private elapsedSec = 0;
   private proximityAccumulatorSec = 0;
+  private hudSyncAccumulatorSec = 0;
+  private initialHudSynced = false;
+  private lastUrgency = 0;
 
   private blueprint: LevelBlueprint = getLevelBlueprint(1);
   private maze: MazeData | null = null;
   private floorSprite: Phaser.GameObjects.TileSprite | null = null;
-  private staticLayer: Phaser.GameObjects.Container | null = null;
+  private staticTileRt: Phaser.GameObjects.RenderTexture | null = null;
+  private cakeContainer: Phaser.GameObjects.Container | null = null;
   private trackCanvas: TrackCanvas | null = null;
   private fireEngine: FireEngine | null = null;
   private fireRenderer: FireRenderer | null = null;
   private brandon: Brandon | null = null;
+  private strayCats: StrayCat[] = [];
+  private sampleElders: SampleElder[] = [];
+  private shoppingPickups: ShoppingItemPickup[] = [];
+  private floatingQuips: FloatingQuipVisual[] = [];
+  private readonly visitedCells = new Set<number>();
+  private readonly shownLevelIntros = new Set<number>();
   private readonly cameraTarget = { x: 0, y: 0 };
 
-  private hudBackdrop: Phaser.GameObjects.Rectangle | null = null;
-  private hudStatusText: Phaser.GameObjects.Text | null = null;
+  private debugBackdrop: Phaser.GameObjects.Rectangle | null = null;
   private hudDebugText: Phaser.GameObjects.Text | null = null;
   private bannerContainer: Phaser.GameObjects.Container | null = null;
 
@@ -80,6 +122,9 @@ export class WarehouseScene extends Phaser.Scene {
   private prevRDown = false;
   private pendingEnterPress = false;
   private pendingRPress = false;
+
+  private readonly unsubscribers: Array<() => void> = [];
+
   private readonly onEnterKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
     if (!event?.repeat) {
       this.pendingEnterPress = true;
@@ -102,8 +147,16 @@ export class WarehouseScene extends Phaser.Scene {
     const initialLevel = store.levelIndex || this.flags.level;
     const initialSeed = store.seed || (this.flags.seed ?? 41);
 
+    this.shownLevelIntros.clear();
     this.bindSceneKeys();
-    this.createHudStrip();
+    this.createDebugStrip();
+    this.subscribeEvents();
+
+    if (!this.scene.isActive(SCENE_KEYS.HUD)) {
+      this.scene.launch(SCENE_KEYS.HUD);
+    }
+    this.scene.bringToTop(SCENE_KEYS.HUD);
+
     this.buildLevel(initialLevel, initialSeed);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -113,6 +166,16 @@ export class WarehouseScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const dtSec = Math.min(MAX_DELTA_SEC, Math.max(0, delta / 1000));
+
+    if (!this.initialHudSynced && this.scene.isActive(SCENE_KEYS.HUD)) {
+      this.initialHudSynced = true;
+      this.emitHudMinimapSync();
+    }
+
+    if (store.isEffectivelyPaused) {
+      this.syncKeyEdgesWithoutFiring();
+      return;
+    }
 
     const enterDown = this.enterKey?.isDown ?? false;
     const rDown = this.rKey?.isDown ?? false;
@@ -132,7 +195,7 @@ export class WarehouseScene extends Phaser.Scene {
         this.handleRetryLevel();
         return;
       }
-      this.updateHudStrip(0);
+      this.updateDebugStrip(0);
       return;
     }
 
@@ -141,7 +204,7 @@ export class WarehouseScene extends Phaser.Scene {
         this.handleRetryLevel();
         return;
       }
-      this.updateHudStrip(0);
+      this.updateDebugStrip(0);
       return;
     }
 
@@ -151,50 +214,98 @@ export class WarehouseScene extends Phaser.Scene {
 
     this.elapsedSec += dtSec;
     store.addElapsedSec(dtSec);
+    store.tickSampleModifiers(dtSec);
 
     const maze = this.maze;
-    const step = this.brandon.update(dtSec, (col, row) => maze.isSolid(col, row));
+    const isSolid = (col: number, row: number): boolean => maze.isSolid(col, row);
+
+    const prevPlayerPos = this.brandon.getWorldPos();
+    let hasPursuitSnag = false;
+    for (const elder of this.sampleElders) {
+      if (elder.isSnaggingPlayer(prevPlayerPos)) {
+        hasPursuitSnag = true;
+        break;
+      }
+    }
+
+    const activeModifiers = store.activeSampleModifiers;
+    const hasSampleComa = activeModifiers.some((mod) => mod.effectId === 'sample_coma');
+    const cartMods = computeCartModifiersFromState(store.catsRescued, activeModifiers, hasPursuitSnag);
+
+    const step = this.brandon.update(dtSec, isSolid, {
+      modifiers: cartMods,
+      catsRescued: store.catsRescued,
+      hasSampleComa,
+    });
     if (step.movedDistancePx > 0) {
       this.trackCanvas.stampCartGroove(step.prevX, step.prevY, step.x, step.y, step.isDrifting);
     }
+
+    const playerPos = { x: step.x, y: step.y };
+    const playerFacing = this.brandon.getFacing();
+    const playerGrid = this.brandon.getGridCoord();
+    this.recordVisitedArea(playerGrid.col, playerGrid.row);
+
+    for (const cat of this.strayCats) {
+      cat.update(dtSec, playerPos, cartMods.hasCatnipMagnet, isSolid);
+    }
+    for (const elder of this.sampleElders) {
+      elder.update(dtSec, playerPos, playerFacing, isSolid, this.fireEngine);
+    }
+    for (const pickup of this.shoppingPickups) {
+      pickup.update(dtSec, playerPos);
+    }
+    this.updateFloatingQuips(dtSec);
 
     this.updateCameraTarget();
 
     this.fireEngine.update(dtSec);
     this.fireRenderer.update(this.elapsedSec);
 
-    const playerGrid = this.brandon.getGridCoord();
-    const { minTileDistance, urgency } = this.fireEngine.getMinFlameDistance(playerGrid.col, playerGrid.row);
-
     this.proximityAccumulatorSec += dtSec;
     if (this.proximityAccumulatorSec >= FIRE_PROXIMITY_EMIT_INTERVAL_SEC) {
       this.proximityAccumulatorSec -= FIRE_PROXIMITY_EMIT_INTERVAL_SEC;
+      const { minTileDistance, urgency } = this.fireEngine.getMinFlameDistance(
+        playerGrid.col,
+        playerGrid.row,
+      );
+      this.lastUrgency = urgency;
       eventBus.emit('FIRE_PROXIMITY', { minTileDistance, urgency });
+    }
+
+    this.hudSyncAccumulatorSec += dtSec;
+    if (this.hudSyncAccumulatorSec >= HUD_SYNC_INTERVAL_SEC || step.triggeredPspsps) {
+      this.hudSyncAccumulatorSec = 0;
+      this.emitHudMinimapSync();
     }
 
     if (this.fireEngine.isCakeConsumed()) {
       this.triggerLevelFailed('cake_burned');
-      this.updateHudStrip(urgency);
+      this.updateDebugStrip(this.lastUrgency);
       return;
     }
 
-    if (!this.flags.godmode && this.fireEngine.isTileLethal(playerGrid.col, playerGrid.row)) {
+    if (
+      !this.flags.godmode &&
+      !cartMods.isFireproof &&
+      this.fireEngine.isTileLethal(playerGrid.col, playerGrid.row)
+    ) {
       this.triggerLevelFailed('fire');
-      this.updateHudStrip(urgency);
+      this.updateDebugStrip(this.lastUrgency);
       return;
     }
 
     if (playerGrid.col === this.maze.cake.col && playerGrid.row === this.maze.cake.row) {
       this.triggerLevelCleared();
-      this.updateHudStrip(urgency);
+      this.updateDebugStrip(this.lastUrgency);
       return;
     }
 
-    this.updateHudStrip(urgency);
+    this.updateDebugStrip(this.lastUrgency);
   }
 
   /**
-   * Returns a read-only Sprint 1 telemetry snapshot for `?test=1` automation probes.
+   * Returns a read-only telemetry snapshot for `?test=1` automation probes.
    */
   getTelemetrySnapshot(): WarehouseTelemetrySnapshot {
     const pos = this.brandon?.getWorldPos() ?? { x: 0, y: 0 };
@@ -220,6 +331,61 @@ export class WarehouseScene extends Phaser.Scene {
     };
   }
 
+  private subscribeEvents(): void {
+    this.unsubscribers.push(
+      eventBus.on('DIALOGUE_REQUEST', (req) => {
+        this.launchDialogueModal(req);
+      }),
+      eventBus.on('DIALOGUE_RESUME', () => {
+        this.brandon?.clearPendingInputs();
+        this.syncKeyEdgesWithoutFiring();
+      }),
+      eventBus.on('FLOATING_QUIP', (payload) => {
+        this.spawnFloatingQuip(payload);
+      }),
+      eventBus.on('CAT_RESCUED', ({ totalRescued }) => {
+        const pos = this.brandon?.getWorldPos();
+        if (pos) {
+          if (totalRescued === 1) {
+            this.spawnFloatingQuip({
+              x: pos.x,
+              y: pos.y - 28,
+              text: pickFortyLine(FORTY_FIRST_CAT_QUIPS, this.currentLevel - 1),
+              accentHex: PALETTE.crtBrightGreen,
+            });
+          } else if (totalRescued === 3) {
+            this.spawnFloatingQuip({
+              x: pos.x,
+              y: pos.y - 28,
+              text: pickFortyLine(FORTY_FULL_CART_QUIPS, this.currentLevel - 1),
+              accentHex: PALETTE.crtMint,
+            });
+          }
+        }
+        this.emitHudMinimapSync();
+      }),
+      eventBus.on('SHOPPING_ITEM_COLLECTED', () => {
+        this.emitHudMinimapSync();
+      }),
+    );
+  }
+
+  private launchDialogueModal(req: DialogueRequest): void {
+    store.setDialoguePaused(true);
+    if (this.scene.isActive(SCENE_KEYS.DIALOGUE)) {
+      this.scene.stop(SCENE_KEYS.DIALOGUE);
+    }
+    this.scene.launch(SCENE_KEYS.DIALOGUE, req);
+    this.scene.bringToTop(SCENE_KEYS.DIALOGUE);
+  }
+
+  private syncKeyEdgesWithoutFiring(): void {
+    this.pendingEnterPress = false;
+    this.pendingRPress = false;
+    this.prevEnterDown = this.enterKey?.isDown ?? false;
+    this.prevRDown = this.rKey?.isDown ?? false;
+  }
+
   private bindSceneKeys(): void {
     const keyboard = this.input.keyboard;
     if (!keyboard) {
@@ -229,38 +395,27 @@ export class WarehouseScene extends Phaser.Scene {
     this.rKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
     this.enterKey.on('down', this.onEnterKeyDown);
     this.rKey.on('down', this.onRKeyDown);
-    this.prevEnterDown = this.enterKey.isDown;
-    this.prevRDown = this.rKey.isDown;
-    this.pendingEnterPress = false;
-    this.pendingRPress = false;
+    this.syncKeyEdgesWithoutFiring();
   }
 
-  private createHudStrip(): void {
-    const stripHeight = this.flags.debug ? 42 : 24;
-    this.hudBackdrop = this.add
-      .rectangle(0, 0, GAME_WIDTH, stripHeight, toColorNumber(PALETTE.outline), 0.86)
+  private createDebugStrip(): void {
+    if (!this.flags.debug) {
+      return;
+    }
+
+    this.debugBackdrop = this.add
+      .rectangle(256, GAME_HEIGHT - 28, GAME_WIDTH - 266, 22, toColorNumber(PALETTE.outline), 0.86)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(50);
 
-    this.hudStatusText = this.add
-      .text(10, 5, '', {
-        fontFamily: MONO_FONT,
-        fontSize: '12px',
-        fontStyle: 'bold',
-        color: PALETTE.paperWhite,
-      })
-      .setScrollFactor(0)
-      .setDepth(51);
-
     this.hudDebugText = this.add
-      .text(10, 22, '', {
+      .text(262, GAME_HEIGHT - 23, '', {
         fontFamily: MONO_FONT,
         fontSize: '11px',
         color: PALETTE.crtMint,
       })
       .setScrollFactor(0)
-      .setVisible(this.flags.debug)
       .setDepth(51);
   }
 
@@ -272,12 +427,12 @@ export class WarehouseScene extends Phaser.Scene {
     this.status = 'playing';
     this.elapsedSec = 0;
     this.proximityAccumulatorSec = 0;
+    this.hudSyncAccumulatorSec = 0;
+    this.initialHudSynced = false;
+    this.lastUrgency = 0;
+    this.visitedCells.clear();
 
-    // Preserve edge-detection across level rebuilds so held Enter/R cannot double-fire.
-    this.prevEnterDown = this.enterKey?.isDown ?? false;
-    this.prevRDown = this.rKey?.isDown ?? false;
-    this.pendingEnterPress = false;
-    this.pendingRPress = false;
+    this.syncKeyEdgesWithoutFiring();
 
     this.blueprint = getLevelBlueprint(level);
     const rootRng = new Rng(this.currentSeed).fork(`level-${level}`);
@@ -292,7 +447,7 @@ export class WarehouseScene extends Phaser.Scene {
       .setDepth(0);
 
     this.trackCanvas = new TrackCanvas(this, maze.cols, maze.rows, 1);
-    this.staticLayer = this.buildStaticTileLayer(maze);
+    this.buildStaticTileLayer(maze);
 
     this.fireEngine = new FireEngine(maze, this.blueprint, rootRng.fork('fire'), {
       nofire: this.flags.nofire,
@@ -305,20 +460,144 @@ export class WarehouseScene extends Phaser.Scene {
     this.brandon = new Brandon(this, maze.spawn, {
       reducedMotion: this.flags.reducedMotion,
     });
+    this.recordVisitedArea(maze.spawn.col, maze.spawn.row);
+
+    this.spawnLevelEntities(maze, rootRng);
 
     this.configureCamera(worldWidth, worldHeight, maze);
-    this.updateHudStrip(0);
+    this.updateDebugStrip(0);
 
     eventBus.emit('LEVEL_START', {
       level: this.currentLevel,
       department: this.blueprint.department,
       seed: this.currentSeed,
     });
+
+    this.emitHudMinimapSync();
+
+    if (!this.shownLevelIntros.has(this.currentLevel)) {
+      this.shownLevelIntros.add(this.currentLevel);
+      eventBus.emit('DIALOGUE_REQUEST', {
+        speaker: 'forty',
+        speakerName: 'FORTY // WAREHOUSE PA',
+        portraitKey: GREYBOX_TEXTURES.portraitForty,
+        lines: getFortyLevelIntroLines(this.currentLevel, this.blueprint.department),
+      });
+    }
   }
 
-  private buildStaticTileLayer(maze: MazeData): Phaser.GameObjects.Container {
-    const container = this.add.container(0, 0).setDepth(2);
+  private spawnLevelEntities(maze: MazeData, rootRng: Rng): void {
+    const itemsRng = rootRng.fork('items');
+    const catsRng = rootRng.fork('cats');
+    const samplesRng = rootRng.fork('samples');
+
+    const itemCount = this.currentLevel === 1 ? 1 : 2;
+    const selectedItems = selectLevelShoppingItems(
+      this.currentLevel,
+      store.shoppingListCollectedIds,
+      itemCount,
+    );
+    store.setShoppingListTargets(selectedItems.map((item) => item.id));
+
+    const catCount = 3;
+    const elderCount = this.currentLevel <= 2 ? 2 : this.currentLevel <= 5 ? 3 : 4;
+    const neededAnchors = selectedItems.length + catCount + elderCount;
+    const pool = this.buildAnchorPool(maze, neededAnchors, samplesRng);
+
+    let cursor = 0;
+
+    for (const item of selectedItems) {
+      const anchor = pool[cursor];
+      if (!anchor) {
+        break;
+      }
+      cursor += 1;
+      this.shoppingPickups.push(
+        new ShoppingItemPickup(this, anchor, item, {
+          reducedMotion: this.flags.reducedMotion,
+        }),
+      );
+    }
+
+    const shuffledCoats = catsRng.shuffle(CAT_COATS);
+    const trackCanvas = this.trackCanvas;
+    if (trackCanvas) {
+      for (let i = 0; i < catCount; i += 1) {
+        const anchor = pool[cursor];
+        if (!anchor) {
+          break;
+        }
+        cursor += 1;
+        const coat = shuffledCoats[i % shuffledCoats.length];
+        this.strayCats.push(
+          new StrayCat(this, anchor, trackCanvas, itemsRng.fork(`cat-${i}`), {
+            catId: `lvl${this.currentLevel}-cat-${i + 1}`,
+            coat,
+            reducedMotion: this.flags.reducedMotion,
+          }),
+        );
+      }
+    }
+
+    for (let i = 0; i < elderCount; i += 1) {
+      const anchor = pool[cursor];
+      if (!anchor) {
+        break;
+      }
+      cursor += 1;
+      this.sampleElders.push(
+        new SampleElder(this, anchor, samplesRng.fork(`elder-${i}`), {
+          elderId: `lvl${this.currentLevel}-elder-${i + 1}`,
+          level: this.currentLevel,
+          reducedMotion: this.flags.reducedMotion,
+        }),
+      );
+    }
+  }
+
+  private buildAnchorPool(maze: MazeData, minCount: number, rng: Rng): GridCoord[] {
+    const chosen: GridCoord[] = [...maze.candidateAnchors];
+    if (chosen.length >= minCount) {
+      return rng.shuffle(chosen);
+    }
+
+    const usedKeys = new Set<number>(chosen.map((c) => c.row * maze.cols + c.col));
+    const fallback: GridCoord[] = [];
+    for (let r = 1; r <= maze.rows - 2; r += 1) {
+      for (let c = 1; c <= maze.cols - 2; c += 1) {
+        if (maze.tiles[r * maze.cols + c] !== TILE_CODE.FLOOR) {
+          continue;
+        }
+        const key = r * maze.cols + c;
+        if (usedKeys.has(key)) {
+          continue;
+        }
+        const distSpawn = Math.abs(c - maze.spawn.col) + Math.abs(r - maze.spawn.row);
+        const distCake = Math.abs(c - maze.cake.col) + Math.abs(r - maze.cake.row);
+        if (distSpawn < 3 || distCake < 2) {
+          continue;
+        }
+        fallback.push({ col: c, row: r });
+      }
+    }
+
+    const shuffledFallback = rng.shuffle(fallback);
+    for (const candidate of shuffledFallback) {
+      if (chosen.length >= minCount) {
+        break;
+      }
+      chosen.push(candidate);
+    }
+
+    return rng.shuffle(chosen);
+  }
+
+  private buildStaticTileLayer(maze: MazeData): void {
     const { cols, rows, tiles } = maze;
+    const rt = this.add
+      .renderTexture(0, 0, cols * TILE_SIZE, rows * TILE_SIZE)
+      .setOrigin(0, 0)
+      .setDepth(2);
 
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
@@ -334,11 +613,12 @@ export class WarehouseScene extends Phaser.Scene {
         if (textureKey !== null) {
           const x = col * TILE_SIZE + TILE_SIZE / 2;
           const y = row * TILE_SIZE + TILE_SIZE / 2;
-          const tileImg = this.add.image(x, y, textureKey).setScale(1);
-          container.add(tileImg);
+          rt.stamp(textureKey, undefined, x, y, { scale: 1, alpha: 1 });
         }
       }
     }
+    rt.render();
+    this.staticTileRt = rt;
 
     const cakeCenter = gridToWorldCenter(maze.cake);
     const cakeSprite = this.add.image(cakeCenter.x, cakeCenter.y, GREYBOX_TEXTURES.cake).setScale(1);
@@ -353,8 +633,7 @@ export class WarehouseScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    container.add([cakeSprite, cakeTag]);
-    return container;
+    this.cakeContainer = this.add.container(0, 0, [cakeSprite, cakeTag]).setDepth(3);
   }
 
   private configureCamera(worldWidth: number, worldHeight: number, maze: MazeData): void {
@@ -385,39 +664,135 @@ export class WarehouseScene extends Phaser.Scene {
     this.cameraTarget.y = Math.round(pos.y + facing.y * lookahead);
   }
 
-  private updateHudStrip(urgency: number): void {
-    if (!this.hudStatusText) {
+  private recordVisitedArea(centerCol: number, centerRow: number): void {
+    if (!this.maze) {
+      return;
+    }
+    const { cols, rows } = this.maze;
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        const c = centerCol + dc;
+        const r = centerRow + dr;
+        if (c >= 0 && c < cols && r >= 0 && r < rows) {
+          this.visitedCells.add(r * cols + c);
+        }
+      }
+    }
+  }
+
+  private emitHudMinimapSync(): void {
+    if (!this.maze || !this.fireEngine || !this.brandon) {
       return;
     }
 
-    const actions = this.brandon?.getActionSnapshot();
-    const driftLabel = actions
-      ? actions.isDrifting
-        ? 'DRIFT: ACTIVE'
-        : actions.driftCooldownRemaining <= 0
-          ? 'DRIFT: READY'
-          : `DRIFT: ${actions.driftCooldownRemaining.toFixed(1)}s`
-      : 'DRIFT: --';
-
-    const pspspsLabel = actions
-      ? actions.pspspsCooldownRemaining <= 0
-        ? 'PSPSPS: READY'
-        : `PSPSPS: ${actions.pspspsCooldownRemaining.toFixed(1)}s`
-      : 'PSPSPS: --';
-
-    const timeLabel = `${this.elapsedSec.toFixed(1)}s`;
-    const godLabel = this.flags.godmode ? ' | GODMODE' : '';
-
-    this.hudStatusText.setText(
-      `LVL ${this.currentLevel}: ${this.blueprint.department.toUpperCase()}  |  TIME ${timeLabel}  |  ${driftLabel}  |  ${pspspsLabel}${godLabel}`,
-    );
-
-    if (this.hudDebugText && this.flags.debug && this.maze && this.fireEngine) {
-      const fireCounts = this.fireEngine.getCounts();
-      this.hudDebugText.setText(
-        `SEED ${this.currentSeed} | GRID ${this.maze.cols}x${this.maze.rows} | BFS ${this.maze.shortestPathLength} | TICK ${this.fireEngine.getSpreadTickSec().toFixed(2)}s | SMOLDER ${fireCounts.smolderCount} | FLAME ${fireCounts.flameCount} | URG ${(urgency * 100).toFixed(0)}%`,
-      );
+    const playerGrid = this.brandon.getGridCoord();
+    const catPings: MinimapCatPing[] = [];
+    for (const cat of this.strayCats) {
+      const ping = cat.getMinimapPing();
+      if (ping) {
+        catPings.push(ping);
+      }
     }
+
+    const collectedSet = new Set(store.shoppingListCollectedIds);
+    const shoppingTargets: HudShoppingTargetView[] = store.shoppingListTargetIds.map((id) => {
+      const item = getShoppingItemById(id);
+      return {
+        id,
+        shortLabel: item?.shortLabel ?? id,
+        collected: collectedSet.has(id),
+      };
+    });
+
+    eventBus.emit('HUD_MINIMAP_SYNC', {
+      cols: this.maze.cols,
+      rows: this.maze.rows,
+      tiles: this.maze.tiles,
+      fireCodes: this.fireEngine.getFireCodes(),
+      playerCol: playerGrid.col,
+      playerRow: playerGrid.row,
+      cakeCol: this.maze.cake.col,
+      cakeRow: this.maze.cake.row,
+      catPings,
+      visitedColsRows: Array.from(this.visitedCells),
+      department: this.blueprint.department,
+      shoppingTargets,
+      actionSnapshot: this.brandon.getActionSnapshot(),
+    });
+  }
+
+  private spawnFloatingQuip(payload: FloatingQuipPayload): void {
+    const startX = Math.round(payload.x);
+    const startY = Math.round(payload.y);
+
+    const textObj = this.add
+      .text(0, 0, payload.text, {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: payload.accentHex,
+        align: 'center',
+        wordWrap: { width: 220, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5);
+
+    const bounds = textObj.getBounds();
+    const boxW = Math.max(48, Math.ceil(bounds.width) + 12);
+    const boxH = Math.max(20, Math.ceil(bounds.height) + 8);
+
+    const bg = this.add.rectangle(0, 0, boxW, boxH, toColorNumber(PALETTE.outline), 0.92);
+    const border = this.add
+      .rectangle(0, 0, boxW - 2, boxH - 2)
+      .setStrokeStyle(1, toColorNumber(payload.accentHex), 1)
+      .setFillStyle(toColorNumber(PALETTE.rackDeep), 0.94);
+
+    const container = this.add.container(startX, startY, [bg, border, textObj]).setDepth(30);
+
+    this.floatingQuips.push({
+      container,
+      startY,
+      elapsedSec: 0,
+    });
+
+    if (this.floatingQuips.length > 6) {
+      const oldest = this.floatingQuips.shift();
+      oldest?.container.destroy();
+    }
+  }
+
+  private updateFloatingQuips(dtSec: number): void {
+    if (this.floatingQuips.length === 0) {
+      return;
+    }
+
+    const kept: FloatingQuipVisual[] = [];
+    for (const quip of this.floatingQuips) {
+      quip.elapsedSec += dtSec;
+      const progress = quip.elapsedSec / FLOATING_QUIP_LIFETIME_SEC;
+      if (progress >= 1) {
+        quip.container.destroy();
+        continue;
+      }
+
+      if (!this.flags.reducedMotion) {
+        quip.container.y = Math.round(quip.startY - progress * FLOATING_QUIP_RISE_PX);
+      }
+      if (progress > 0.65) {
+        quip.container.setAlpha(Math.max(0, (1 - progress) / 0.35));
+      }
+      kept.push(quip);
+    }
+    this.floatingQuips = kept;
+  }
+
+  private updateDebugStrip(urgency: number): void {
+    if (!this.hudDebugText || !this.flags.debug || !this.maze || !this.fireEngine) {
+      return;
+    }
+    const fireCounts = this.fireEngine.getCounts();
+    this.hudDebugText.setText(
+      `SEED ${this.currentSeed} | GRID ${this.maze.cols}x${this.maze.rows} | BFS ${this.maze.shortestPathLength} | TICK ${this.fireEngine.getSpreadTickSec().toFixed(2)}s | SMOLDER ${fireCounts.smolderCount} | FLAME ${fireCounts.flameCount} | URG ${(urgency * 100).toFixed(0)}%`,
+    );
   }
 
   private triggerLevelCleared(): void {
@@ -443,7 +818,6 @@ export class WarehouseScene extends Phaser.Scene {
 
   private triggerLevelFailed(cause: 'fire' | 'cake_burned'): void {
     this.status = 'failed';
-    store.incrementRetriesUsed(1);
 
     eventBus.emit('LEVEL_FAILED', {
       level: this.currentLevel,
@@ -503,17 +877,48 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private handleRetryLevel(): void {
+    store.incrementRetriesUsed(1);
     store.startLevel(this.currentLevel, this.currentSeed);
     eventBus.emit('GAME_RETRY', {
       level: this.currentLevel,
       seed: this.currentSeed,
     });
     this.buildLevel(this.currentLevel, this.currentSeed);
+
+    const pos = this.brandon?.getWorldPos();
+    if (pos) {
+      this.spawnFloatingQuip({
+        x: pos.x,
+        y: pos.y - 28,
+        text: pickFortyLine(FORTY_RETRY_PEP_TALKS, store.receiptTelemetry.retriesUsed),
+        accentHex: PALETTE.crtBrightGreen,
+      });
+    }
   }
 
   private teardownLevel(): void {
     this.bannerContainer?.destroy();
     this.bannerContainer = null;
+
+    for (const quip of this.floatingQuips) {
+      quip.container.destroy();
+    }
+    this.floatingQuips = [];
+
+    for (const cat of this.strayCats) {
+      cat.destroy();
+    }
+    this.strayCats = [];
+
+    for (const elder of this.sampleElders) {
+      elder.destroy();
+    }
+    this.sampleElders = [];
+
+    for (const pickup of this.shoppingPickups) {
+      pickup.destroy();
+    }
+    this.shoppingPickups = [];
 
     this.brandon?.destroy();
     this.brandon = null;
@@ -526,8 +931,11 @@ export class WarehouseScene extends Phaser.Scene {
     this.trackCanvas?.destroy();
     this.trackCanvas = null;
 
-    this.staticLayer?.destroy();
-    this.staticLayer = null;
+    this.cakeContainer?.destroy();
+    this.cakeContainer = null;
+
+    this.staticTileRt?.destroy();
+    this.staticTileRt = null;
 
     this.floorSprite?.destroy();
     this.floorSprite = null;
@@ -536,7 +944,19 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private teardownAll(): void {
+    for (const unsub of this.unsubscribers) {
+      unsub();
+    }
+    this.unsubscribers.length = 0;
+
     this.teardownLevel();
+
+    if (this.scene.isActive(SCENE_KEYS.DIALOGUE)) {
+      this.scene.stop(SCENE_KEYS.DIALOGUE);
+    }
+    if (this.scene.isActive(SCENE_KEYS.HUD)) {
+      this.scene.stop(SCENE_KEYS.HUD);
+    }
 
     const keyboard = this.input?.keyboard ?? null;
     if (this.enterKey) {
@@ -556,10 +976,8 @@ export class WarehouseScene extends Phaser.Scene {
     this.enterKey = null;
     this.rKey = null;
 
-    this.hudBackdrop?.destroy();
-    this.hudBackdrop = null;
-    this.hudStatusText?.destroy();
-    this.hudStatusText = null;
+    this.debugBackdrop?.destroy();
+    this.debugBackdrop = null;
     this.hudDebugText?.destroy();
     this.hudDebugText = null;
   }

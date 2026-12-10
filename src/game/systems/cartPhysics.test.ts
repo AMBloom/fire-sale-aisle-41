@@ -323,4 +323,95 @@ describe('cartPhysics', () => {
     expect(state.driftCooldownSec).toBe(0);
     expect(state.pspspsCooldownSec).toBe(0);
   });
+
+  it('scales top speed, distance traveled, and Drift burst speed by speedMultiplier', () => {
+    const baseState = createCartPhysicsState({ x: 200, y: 200 });
+    const boostedState = createCartPhysicsState({ x: 200, y: 200 });
+    const dt = 1 / 60;
+    const boostMult = 1.36;
+
+    for (let i = 0; i < 40; i++) {
+      stepCartPhysics(
+        baseState,
+        { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        NO_WALLS,
+      );
+      stepCartPhysics(
+        boostedState,
+        { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        NO_WALLS,
+        { speedMultiplier: boostMult },
+      );
+    }
+
+    expect(baseState.vx).toBeCloseTo(BASE_MAX_SPEED, 4);
+    expect(boostedState.vx).toBeCloseTo(BASE_MAX_SPEED * boostMult, 4);
+    expect(boostedState.x - 200).toBeGreaterThan((baseState.x - 200) * 1.25);
+
+    const driftRes = stepCartPhysics(
+      boostedState,
+      { moveX: 1, moveY: 0, driftJustPressed: true, pspspsJustPressed: false },
+      dt,
+      NO_WALLS,
+      { speedMultiplier: boostMult },
+    );
+    expect(driftRes.triggeredDrift).toBe(true);
+    expect(boostedState.vx).toBeCloseTo(BASE_MAX_SPEED * DRIFT_SPEED_MULTIPLIER * boostMult, 4);
+  });
+
+  it('mirrors steering and facing direction when invertInput is true', () => {
+    const state = createCartPhysicsState({ x: 300, y: 300 });
+    const dt = 1 / 60;
+
+    for (let i = 0; i < 20; i++) {
+      stepCartPhysics(
+        state,
+        { moveX: 1, moveY: 1, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        NO_WALLS,
+        { invertInput: true },
+      );
+    }
+
+    expect(state.x).toBeLessThan(300);
+    expect(state.y).toBeLessThan(300);
+    expect(state.facingX).toBeCloseTo(-Math.SQRT1_2, 6);
+    expect(state.facingY).toBeCloseTo(-Math.SQRT1_2, 6);
+  });
+
+  it('applies gentle leftward lateralPullX while idle/moving vertically and respects walls', () => {
+    const idlePullState = createCartPhysicsState({ x: 240, y: 240 });
+    const dt = 1 / 60;
+
+    for (let i = 0; i < 30; i++) {
+      stepCartPhysics(idlePullState, idleInput(), dt, NO_WALLS, { lateralPullX: -48 });
+    }
+    expect(idlePullState.x).toBeCloseTo(240 - 48 * 0.5, 3);
+    expect(idlePullState.y).toBe(240);
+
+    // Counter-steering rightward overcomes gentle -48 px/s pull.
+    const counterState = createCartPhysicsState({ x: 240, y: 240 });
+    for (let i = 0; i < 30; i++) {
+      stepCartPhysics(
+        counterState,
+        { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        NO_WALLS,
+        { lateralPullX: -48 },
+      );
+    }
+    expect(counterState.x).toBeGreaterThan(240);
+
+    // Wall at col = 5 (right edge = 192); player starts near wall and drifts left into it cleanly.
+    const isSolid = (col: number): boolean => col === 5;
+    const wallState = createCartPhysicsState({ x: 6 * TILE_SIZE + PLAYER_HALF_SIZE + 4, y: 160 });
+    for (let i = 0; i < 30; i++) {
+      stepCartPhysics(wallState, idleInput(), dt, isSolid, { lateralPullX: -48 });
+      expect(isBoxColliding(wallState.x, wallState.y, PLAYER_HALF_SIZE, isSolid)).toBe(false);
+    }
+    expect(wallState.x).toBeGreaterThanOrEqual(6 * TILE_SIZE + PLAYER_HALF_SIZE - 0.05);
+    expect(isBoxColliding(wallState.x, wallState.y, PLAYER_HALF_SIZE, isSolid)).toBe(false);
+  });
 });

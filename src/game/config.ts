@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { PALETTE } from './art/palette.ts';
 import { BootScene } from './scenes/BootScene.ts';
+import { DialogueScene } from './scenes/DialogueScene.ts';
+import { HudScene } from './scenes/HudScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
 import { WarehouseScene } from './scenes/WarehouseScene.ts';
 
@@ -34,6 +36,6 @@ export function createGameConfig(
       noAudio: true,
     },
     callbacks: preBoot ? { preBoot } : undefined,
-    scene: [BootScene, TitleScene, WarehouseScene],
+    scene: [BootScene, TitleScene, WarehouseScene, HudScene, DialogueScene],
   };
 }

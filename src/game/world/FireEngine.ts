@@ -275,6 +275,11 @@ export class FireEngine {
     return this.spreadTickSec;
   }
 
+  /** Direct read access to internal fire state codes (`Uint8Array` of length `cols * rows`). */
+  getFireCodes(): Uint8Array {
+    return this.states;
+  }
+
   /** Non-consuming snapshot of tile indices (`row * cols + col`) modified since last consume. */
   getDirtyTiles(): readonly number[] {
     return Array.from(this.dirtyTiles);

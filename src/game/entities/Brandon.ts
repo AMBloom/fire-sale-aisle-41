@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
+import type { ComputedCartModifiers } from '../data/types.ts';
 import {
   createCartPhysicsState,
   getPlayerActionSnapshot,
@@ -9,6 +10,7 @@ import {
   resetCartPhysicsState,
   stepCartPhysics,
   type CartInput,
+  type CartPhysicsModifiers,
   type CartPhysicsState,
   type CartStepResult,
   type SolidTileLookup,
@@ -29,6 +31,12 @@ const PSPSPS_RING_DURATION_SEC = 0.45;
 
 export interface BrandonOptions {
   readonly reducedMotion?: boolean;
+}
+
+export interface BrandonStepStatus {
+  readonly modifiers?: ComputedCartModifiers;
+  readonly catsRescued?: number;
+  readonly hasSampleComa?: boolean;
 }
 
 interface BrandonKeys {
@@ -60,6 +68,9 @@ export class Brandon {
   private readonly cartSprite: Phaser.GameObjects.Image;
   private readonly pspspsGraphics: Phaser.GameObjects.Graphics;
   private readonly sparkGraphics: Phaser.GameObjects.Graphics;
+  private readonly basketCatsGraphics: Phaser.GameObjects.Graphics;
+  private readonly statusGraphics: Phaser.GameObjects.Graphics;
+  private readonly comaZzzText: Phaser.GameObjects.Text;
   private readonly pspspsLabel: Phaser.GameObjects.Text;
   private readonly keys: BrandonKeys | null;
 
@@ -84,6 +95,7 @@ export class Brandon {
   private pspspsOriginX = 0;
   private pspspsOriginY = 0;
   private sparkPhaseSec = 0;
+  private statusAnimPhaseSec = 0;
   private destroyed = false;
 
   constructor(scene: Phaser.Scene, spawn: GridCoord, options?: BrandonOptions) {
@@ -105,6 +117,21 @@ export class Brandon {
       .setDepth(10);
 
     this.cartSprite = scene.add.image(startX, startY, GREYBOX_TEXTURES.cart).setOrigin(0.5, 0.5).setDepth(11);
+    this.basketCatsGraphics = scene.add.graphics().setDepth(12);
+    this.statusGraphics = scene.add.graphics().setDepth(12);
+
+    this.comaZzzText = scene.add
+      .text(startX, startY - 34, 'Zzz', {
+        fontFamily: MONO_FONT,
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: PALETTE.steelLight,
+        stroke: PALETTE.outline,
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setVisible(false)
+      .setDepth(13);
 
     this.pspspsLabel = scene.add
       .text(startX, startY - 28, 'pspsps...', {
@@ -130,7 +157,7 @@ export class Brandon {
   /**
    * Advances physics, emits gameplay events, updates telemetry, and syncs pixel-locked visuals.
    */
-  update(dtSec: number, isSolid: SolidTileLookup): CartStepResult {
+  update(dtSec: number, isSolid: SolidTileLookup, status?: BrandonStepStatus): CartStepResult {
     if (this.destroyed) {
       return {
         prevX: this.physics.x,
@@ -163,10 +190,20 @@ export class Brandon {
       pspspsJustPressed,
     };
 
-    const result = stepCartPhysics(this.physics, input, dtSec, isSolid);
+    const modifiers = status?.modifiers;
+    const physModifiers: CartPhysicsModifiers | undefined = modifiers
+      ? {
+          speedMultiplier: modifiers.speedMultiplier,
+          invertInput: modifiers.invertInput,
+          lateralPullX: modifiers.lateralPullX,
+        }
+      : undefined;
+
+    const result = stepCartPhysics(this.physics, input, dtSec, isSolid, physModifiers);
 
     if (result.triggeredDrift) {
       this.driftCount += 1;
+      store.removeSampleModifier('sample_coma');
       eventBus.emit('CART_DRIFT', {
         x: result.x,
         y: result.y,
@@ -192,11 +229,29 @@ export class Brandon {
       });
     }
 
-    this.syncVisuals();
+    if (Number.isFinite(dtSec) && dtSec > 0) {
+      this.statusAnimPhaseSec += dtSec;
+    }
+
+    const catsRescued = status?.catsRescued ?? store.catsRescued;
+    const hasCaffeineJitter = modifiers?.hasCaffeineJitter ?? false;
+    this.syncVisuals(hasCaffeineJitter);
+    this.updateBasketCats(catsRescued);
+    this.updateStatusOverlays(modifiers, status?.hasSampleComa ?? false);
     this.updatePspspsVisual(dtSec);
     this.updateDriftSparks(dtSec, result.isDrifting);
 
     return result;
+  }
+
+  /**
+   * Clears buffered action key edges so dismissing a modal never fires an accidental Drift/Pspsps.
+   */
+  clearPendingInputs(): void {
+    this.pendingDriftPress = false;
+    this.pendingPspspsPress = false;
+    this.prevDriftDown = this.isDriftKeyDown();
+    this.prevPspspsDown = this.isPspspsKeyDown();
   }
 
   getWorldPos(): WorldPoint {
@@ -238,10 +293,14 @@ export class Brandon {
     this.pspspsPulseActive = false;
     this.pspspsPulseElapsedSec = 0;
     this.sparkPhaseSec = 0;
+    this.statusAnimPhaseSec = 0;
 
     if (!this.destroyed) {
       this.pspspsGraphics.clear();
       this.sparkGraphics.clear();
+      this.basketCatsGraphics.clear();
+      this.statusGraphics.clear();
+      this.comaZzzText.setVisible(false);
       this.pspspsLabel.setVisible(false);
       this.syncVisuals();
     }
@@ -274,6 +333,9 @@ export class Brandon {
     this.cartSprite.destroy();
     this.pspspsGraphics.destroy();
     this.sparkGraphics.destroy();
+    this.basketCatsGraphics.destroy();
+    this.statusGraphics.destroy();
+    this.comaZzzText.destroy();
     this.pspspsLabel.destroy();
   }
 
@@ -339,15 +401,98 @@ export class Brandon {
     return this.keys.e.isDown || this.keys.shift.isDown || this.keys.x.isDown;
   }
 
-  private syncVisuals(): void {
-    const bx = Math.round(this.physics.x);
-    const by = Math.round(this.physics.y);
+  private syncVisuals(hasCaffeineJitter: boolean = false): void {
+    let jitterX = 0;
+    let jitterY = 0;
+    if (hasCaffeineJitter && !this.reducedMotion) {
+      const tick = Math.floor(this.statusAnimPhaseSec * 28);
+      jitterX = tick % 2 === 0 ? 1 : -1;
+      jitterY = (tick + 1) % 3 === 0 ? 1 : 0;
+    }
+
+    const bx = Math.round(this.physics.x) + jitterX;
+    const by = Math.round(this.physics.y) + jitterY;
     this.brandonSprite.setPosition(bx, by);
 
     const anchorX = bx + Math.round(this.physics.facingX * CART_ANCHOR_OFFSET_PX);
     const anchorY = by + Math.round(this.physics.facingY * CART_ANCHOR_OFFSET_PX);
     this.cartSprite.setPosition(anchorX, anchorY);
     this.cartSprite.setRotation(Math.atan2(this.physics.facingY, this.physics.facingX) + Math.PI / 2);
+  }
+
+  private updateBasketCats(catsRescued: number): void {
+    this.basketCatsGraphics.clear();
+    const count = Math.max(0, Math.min(3, Math.trunc(catsRescued)));
+    if (count === 0) {
+      return;
+    }
+
+    const cartX = this.cartSprite.x;
+    const cartY = this.cartSprite.y;
+    const coatColors: readonly number[] = [
+      toColorNumber(PALETTE.brandonHairBase),
+      toColorNumber(PALETTE.cardboardWarm),
+      toColorNumber(PALETTE.paperWhite),
+    ];
+    const outline = toColorNumber(PALETTE.outline);
+    const earInner = toColorNumber(PALETTE.crtMint);
+
+    for (let i = 0; i < count; i += 1) {
+      const spreadX = count === 1 ? 0 : count === 2 ? (i === 0 ? -4 : 4) : (i - 1) * 5;
+      const bobY = this.reducedMotion ? 0 : Math.round(Math.sin(this.statusAnimPhaseSec * 7 + i * 1.4));
+      const cx = Math.round(cartX + spreadX);
+      const cy = Math.round(cartY - 2 + bobY);
+
+      // Outline + head + pointy cat ears peeking out of the cart basket.
+      this.basketCatsGraphics.fillStyle(outline, 1);
+      this.basketCatsGraphics.fillRect(cx - 3, cy - 3, 6, 5);
+      this.basketCatsGraphics.fillRect(cx - 3, cy - 5, 2, 2);
+      this.basketCatsGraphics.fillRect(cx + 1, cy - 5, 2, 2);
+
+      this.basketCatsGraphics.fillStyle(coatColors[i % coatColors.length], 1);
+      this.basketCatsGraphics.fillRect(cx - 2, cy - 2, 4, 3);
+      this.basketCatsGraphics.fillRect(cx - 2, cy - 4, 1, 2);
+      this.basketCatsGraphics.fillRect(cx + 1, cy - 4, 1, 2);
+
+      this.basketCatsGraphics.fillStyle(earInner, 1);
+      this.basketCatsGraphics.fillRect(cx - 1, cy - 1, 1, 1);
+      this.basketCatsGraphics.fillRect(cx + 1, cy - 1, 1, 1);
+    }
+  }
+
+  private updateStatusOverlays(modifiers: ComputedCartModifiers | undefined, hasSampleComa: boolean): void {
+    this.statusGraphics.clear();
+    const bx = Math.round(this.physics.x);
+    const by = Math.round(this.physics.y);
+
+    if (modifiers?.isFireproof) {
+      const pulseAlpha = this.reducedMotion ? 0.85 : 0.65 + 0.25 * Math.sin(this.statusAnimPhaseSec * 6);
+      this.statusGraphics.lineStyle(2, toColorNumber(PALETTE.crtBrightGreen), pulseAlpha);
+      this.statusGraphics.strokeCircle(bx, by - 4, 18);
+      this.statusGraphics.lineStyle(1, toColorNumber(PALETTE.crtMint), pulseAlpha * 0.7);
+      this.statusGraphics.strokeCircle(bx, by - 4, 21);
+    }
+
+    if (modifiers?.invertInput) {
+      const starGold = toColorNumber(PALETTE.flameGold);
+      const starCore = toColorNumber(PALETTE.flameCore);
+      const angleBase = this.reducedMotion ? 0 : this.statusAnimPhaseSec * 4.5;
+      for (let i = 0; i < 3; i += 1) {
+        const theta = angleBase + (i * Math.PI * 2) / 3;
+        const sx = Math.round(bx + Math.cos(theta) * 11);
+        const sy = Math.round(by - 28 + Math.sin(theta) * 4);
+        this.statusGraphics.fillStyle(i === 0 ? starCore : starGold, 1);
+        this.statusGraphics.fillRect(sx - 1, sy - 1, 3, 3);
+      }
+    }
+
+    if (hasSampleComa) {
+      const floatY = this.reducedMotion ? 0 : Math.round(Math.sin(this.statusAnimPhaseSec * 3.5) * 3);
+      this.comaZzzText.setPosition(bx + 12, by - 30 + floatY);
+      this.comaZzzText.setVisible(true);
+    } else {
+      this.comaZzzText.setVisible(false);
+    }
   }
 
   private updatePspspsVisual(dtSec: number): void {

@@ -24,6 +24,12 @@ interface FireSaleSnapshot {
   };
   driftCount: number;
   pspspsCount: number;
+  catsRescued: number;
+  score: number;
+  shoppingCollected: string[];
+  activeSampleIds: string[];
+  dialogueActive: boolean;
+  hudActive: boolean;
 }
 
 test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
@@ -109,7 +115,7 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
   expect(pageErrors).toEqual([]);
 });
 
-test('enters WarehouseScene, moves Brandon smoothly, and triggers Drift and Pspsps cleanly', async ({
+test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses intercom cleanly, moves, and triggers Drift/Pspsps', async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -136,15 +142,58 @@ test('enters WarehouseScene, moves Brandon smoothly, and triggers Drift and Psps
 
   await page.keyboard.press('Enter');
 
+  // Verify WarehouseScene launches with HudScene and Forty's intro DialogueScene active.
   await page.waitForFunction(() => {
     const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.activeScene === 'WarehouseScene' && win.__fireSale?.status === 'playing';
+    return (
+      win.__fireSale?.activeScene === 'WarehouseScene' &&
+      win.__fireSale?.hudActive === true &&
+      win.__fireSale?.dialogueActive === true
+    );
   });
 
   const startPos = await page.evaluate(() => {
     const win = window as unknown as { __fireSale?: FireSaleSnapshot };
     return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
   });
+
+  // While dialogue is active, movement input must stay paused.
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.up('ArrowRight');
+  const pausedPos = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
+  });
+  expect(pausedPos).toEqual(startPos);
+
+  // Dismiss Forty's multi-line intercom dialogue cleanly with Enter.
+  for (let i = 0; i < 8; i += 1) {
+    const stillOpen = await page.evaluate(() => {
+      const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+      return Boolean(win.__fireSale?.dialogueActive);
+    });
+    if (!stillOpen) {
+      break;
+    }
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+  }
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return (
+      win.__fireSale?.activeScene === 'WarehouseScene' &&
+      win.__fireSale?.status === 'playing' &&
+      win.__fireSale?.dialogueActive === false
+    );
+  });
+
+  const preActionTelemetry = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale;
+  });
+  expect(preActionTelemetry?.driftCount).toBe(0);
 
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(350);
@@ -176,8 +225,14 @@ test('enters WarehouseScene, moves Brandon smoothly, and triggers Drift and Psps
   });
 
   expect(telemetry?.level).toBe(1);
+  expect(telemetry?.hudActive).toBe(true);
+  expect(telemetry?.dialogueActive).toBe(false);
   expect(telemetry?.driftCount).toBe(1);
   expect(telemetry?.pspspsCount).toBe(1);
+  expect(typeof telemetry?.catsRescued).toBe('number');
+  expect(typeof telemetry?.score).toBe('number');
+  expect(Array.isArray(telemetry?.shoppingCollected)).toBe(true);
+  expect(Array.isArray(telemetry?.activeSampleIds)).toBe(true);
 
   const warehouseScreenshot = await canvas.screenshot();
   expect(warehouseScreenshot.byteLength).toBeGreaterThan(2000);

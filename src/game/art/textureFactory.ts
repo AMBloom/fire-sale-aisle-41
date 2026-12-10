@@ -402,4 +402,308 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
     px(4, 19, 16, 3, PALETTE.outline);
     px(5, 20, 14, 1, PALETTE.hazardRed);
   });
+
+  // 20x20 stray cats (4 distinct coats: tuxedo, tabby, calico, void).
+  const drawCatBase = (
+    ctx: CanvasRenderingContext2D,
+    bodyHex: string,
+    bellyHex: string,
+    earInnerHex: string,
+    eyeHex: string,
+    stripeHex?: string,
+    patchHex?: string,
+  ): void => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    // Outline silhouette (ears, head, body, curled tail).
+    px(4, 2, 3, 4, PALETTE.outline);
+    px(13, 2, 3, 4, PALETTE.outline);
+    px(4, 5, 12, 8, PALETTE.outline);
+    px(3, 10, 14, 7, PALETTE.outline);
+    px(15, 8, 4, 6, PALETTE.outline);
+
+    // Tail + body fill.
+    px(16, 9, 2, 4, bodyHex);
+    px(4, 11, 12, 5, bodyHex);
+    px(5, 6, 10, 6, bodyHex);
+    px(5, 3, 2, 3, bodyHex);
+    px(13, 3, 2, 3, bodyHex);
+
+    // Ear inner & paws / chest.
+    px(5, 4, 1, 1, earInnerHex);
+    px(14, 4, 1, 1, earInnerHex);
+    px(7, 12, 6, 4, bellyHex);
+    px(5, 15, 2, 1, bellyHex);
+    px(13, 15, 2, 1, bellyHex);
+    px(8, 10, 4, 2, bellyHex);
+
+    if (stripeHex) {
+      px(8, 6, 4, 1, stripeHex);
+      px(9, 7, 2, 1, stripeHex);
+      px(5, 12, 2, 2, stripeHex);
+      px(13, 12, 2, 2, stripeHex);
+    }
+
+    if (patchHex) {
+      px(10, 6, 5, 3, patchHex);
+      px(4, 11, 4, 3, patchHex);
+      px(16, 9, 2, 2, patchHex);
+    }
+
+    // Crisp eyes & tiny nose.
+    px(6, 8, 2, 2, eyeHex);
+    px(12, 8, 2, 2, eyeHex);
+    px(9, 10, 2, 1, PALETTE.brandonSneakerLeftHighlight);
+  };
+
+  createPixelCanvas(scene, GREYBOX_TEXTURES.catTuxedo, 20, 20, (ctx) => {
+    drawCatBase(ctx, PALETTE.brandonHairBase, PALETTE.paperWhite, PALETTE.steelMid, PALETTE.crtMint);
+  });
+
+  createPixelCanvas(scene, GREYBOX_TEXTURES.catTabby, 20, 20, (ctx) => {
+    drawCatBase(
+      ctx,
+      PALETTE.cardboardWarm,
+      PALETTE.flameCore,
+      PALETTE.brandonSkinHighlight,
+      PALETTE.crtBrightGreen,
+      PALETTE.gingerCat,
+    );
+  });
+
+  createPixelCanvas(scene, GREYBOX_TEXTURES.catCalico, 20, 20, (ctx) => {
+    drawCatBase(
+      ctx,
+      PALETTE.paperWhite,
+      PALETTE.paperWhite,
+      PALETTE.cardboardWarm,
+      PALETTE.crtGreen,
+      PALETTE.brandonHairBase,
+      PALETTE.gingerCat,
+    );
+  });
+
+  createPixelCanvas(scene, GREYBOX_TEXTURES.catVoid, 20, 20, (ctx) => {
+    drawCatBase(
+      ctx,
+      PALETTE.brandonHairShadow,
+      PALETTE.brandonHairBase,
+      PALETTE.brandonHairHighlight,
+      PALETTE.flameGold,
+    );
+  });
+
+  // 28x24 glowing Free Sample folding table with toothpick cups.
+  createPixelCanvas(scene, GREYBOX_TEXTURES.sampleTable, 28, 24, (ctx) => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    // Steel legs.
+    px(4, 15, 3, 8, PALETTE.outline);
+    px(21, 15, 3, 8, PALETTE.outline);
+    px(5, 16, 1, 6, PALETTE.steelMid);
+    px(22, 16, 1, 6, PALETTE.steelMid);
+
+    // Tablecloth top & apron drape.
+    px(2, 4, 24, 13, PALETTE.outline);
+    px(3, 5, 22, 7, PALETTE.paperWhite);
+    px(3, 12, 22, 4, PALETTE.steelLight);
+    px(3, 11, 22, 1, PALETTE.hazardRed);
+
+    // Sample tray + toothpicks.
+    px(7, 6, 14, 5, PALETTE.outline);
+    px(8, 7, 12, 3, PALETTE.amberGold);
+    px(10, 6, 2, 2, PALETTE.flameCore);
+    px(14, 6, 2, 2, PALETTE.crtBrightGreen);
+    px(17, 6, 2, 2, PALETTE.flameRedOrange);
+  });
+
+  // 24x36 Sample Elder NPC in hairnet & green wholesale club apron.
+  createPixelCanvas(scene, GREYBOX_TEXTURES.sampleElder, 24, 36, (ctx) => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    // Ground shadow.
+    px(5, 32, 14, 3, PALETTE.outline);
+
+    // Puffy hairnet + silver curls.
+    px(6, 2, 12, 13, PALETTE.outline);
+    px(7, 3, 10, 4, PALETTE.paperWhite);
+    px(7, 6, 10, 2, PALETTE.steelLight);
+
+    // Face & friendly spectacles.
+    px(7, 8, 10, 6, BRANDON_RAMP.skin.highlight);
+    px(8, 10, 3, 2, PALETTE.rackDeep);
+    px(13, 10, 3, 2, PALETTE.rackDeep);
+    px(11, 10, 2, 1, PALETTE.outline);
+    px(10, 13, 4, 1, PALETTE.flameCrimson);
+
+    // Torso & bright wholesale green apron.
+    px(5, 15, 14, 12, PALETTE.outline);
+    px(6, 16, 12, 10, BRANDON_RAMP.henley.base);
+    px(7, 17, 10, 9, PALETTE.crtGreen);
+    px(8, 18, 8, 2, PALETTE.crtBrightGreen);
+
+    // Tiny sample plate held out.
+    px(2, 18, 4, 6, PALETTE.outline);
+    px(3, 19, 2, 3, BRANDON_RAMP.skin.highlight);
+    px(1, 20, 5, 3, PALETTE.amberGold);
+
+    // Shoes.
+    px(6, 27, 5, 5, PALETTE.outline);
+    px(13, 27, 5, 5, PALETTE.outline);
+    px(7, 28, 3, 3, PALETTE.steelMid);
+    px(14, 28, 3, 3, PALETTE.steelMid);
+  });
+
+  // 24x24 Obscure Shopping List bulk pickup parcel.
+  createPixelCanvas(scene, GREYBOX_TEXTURES.shoppingItem, 24, 24, (ctx) => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    px(3, 4, 18, 17, PALETTE.outline);
+    px(4, 5, 16, 15, PALETTE.cardboardWarm);
+    px(4, 5, 16, 4, PALETTE.flameGold);
+    px(4, 16, 16, 4, PALETTE.amberDeep);
+
+    // Packing tape & wholesale clearance star tag.
+    px(10, 5, 4, 15, PALETTE.paperWhite);
+    px(14, 9, 6, 6, PALETTE.outline);
+    px(15, 10, 4, 4, PALETTE.hazardRed);
+    px(16, 11, 2, 2, PALETTE.flameCore);
+  });
+
+  // 48x48 Brandon Member Badge portrait (TITLE: LEGAL-ADJACENT).
+  createPixelCanvas(scene, GREYBOX_TEXTURES.portraitBrandon, 48, 48, (ctx) => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    // Laminated ID background + top clip header.
+    px(0, 0, 48, 48, PALETTE.outline);
+    px(2, 2, 44, 44, PALETTE.rackDeep);
+    px(2, 2, 44, 8, PALETTE.crtTeal);
+    px(18, 4, 12, 3, PALETTE.steelLight);
+    px(2, 10, 44, 2, PALETTE.amberGold);
+
+    // Shoulders & cream henley with V-placket.
+    px(8, 33, 32, 13, PALETTE.outline);
+    px(10, 34, 28, 12, BRANDON_RAMP.henley.base);
+    px(10, 34, 28, 4, BRANDON_RAMP.henley.highlight);
+    px(22, 34, 4, 8, BRANDON_RAMP.henley.trim);
+    px(10, 41, 28, 2, BRANDON_RAMP.henley.trim);
+
+    // Head + curly fade + stubble.
+    px(14, 12, 20, 22, PALETTE.outline);
+    px(15, 13, 18, 6, BRANDON_RAMP.hair.base);
+    px(17, 13, 14, 3, BRANDON_RAMP.hair.highlight);
+    px(15, 19, 18, 13, BRANDON_RAMP.skin.base);
+    px(17, 19, 14, 4, BRANDON_RAMP.skin.highlight);
+    px(16, 28, 16, 4, BRANDON_RAMP.hair.shadow);
+
+    // Expressive eyebrows, eyes, mischievous grin.
+    px(17, 21, 5, 1, BRANDON_RAMP.hair.shadow);
+    px(26, 21, 5, 1, BRANDON_RAMP.hair.shadow);
+    px(18, 23, 3, 2, PALETTE.outline);
+    px(27, 23, 3, 2, PALETTE.outline);
+    px(19, 23, 1, 1, PALETTE.paperWhite);
+    px(28, 23, 1, 1, PALETTE.paperWhite);
+    px(20, 27, 8, 2, PALETTE.paperWhite);
+    px(22, 26, 4, 1, BRANDON_RAMP.skin.shadow);
+  });
+
+  // 48x48 Forty disembodied green-CRT intercom portrait (thick frames + gold chain).
+  createPixelCanvas(scene, GREYBOX_TEXTURES.portraitForty, 48, 48, (ctx) => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    // CRT phosphor backdrop.
+    px(0, 0, 48, 48, PALETTE.outline);
+    px(2, 2, 44, 44, PALETTE.rackDeep);
+    px(3, 3, 42, 42, PALETTE.crtTeal);
+
+    // Jacket shoulders + chunky gold chain.
+    px(8, 33, 32, 13, PALETTE.outline);
+    px(10, 34, 28, 12, PALETTE.deepNavy);
+    px(16, 35, 16, 4, PALETTE.amberGold);
+    px(18, 36, 12, 2, PALETTE.flameCore);
+    px(22, 39, 4, 4, PALETTE.amberGold);
+
+    // Head, flat-brim cap, thick glasses, goatee.
+    px(14, 10, 20, 24, PALETTE.outline);
+    px(12, 10, 24, 6, PALETTE.rackShadow);
+    px(12, 14, 26, 2, PALETTE.crtBrightGreen);
+    px(15, 16, 18, 16, BRANDON_RAMP.skin.base);
+    px(17, 17, 14, 3, BRANDON_RAMP.skin.highlight);
+
+    // Thick retro frames with cool CRT lens glint.
+    px(15, 20, 8, 5, PALETTE.outline);
+    px(25, 20, 8, 5, PALETTE.outline);
+    px(23, 21, 2, 2, PALETTE.outline);
+    px(16, 21, 6, 3, PALETTE.crtMint);
+    px(26, 21, 6, 3, PALETTE.crtMint);
+    px(17, 21, 2, 1, PALETTE.paperWhite);
+    px(27, 21, 2, 1, PALETTE.paperWhite);
+
+    // Neat goatee + grin.
+    px(19, 27, 10, 5, PALETTE.brandonHairShadow);
+    px(21, 28, 6, 2, PALETTE.paperWhite);
+
+    // Subtle horizontal CRT phosphor scanlines.
+    ctx.fillStyle = 'rgba(13, 14, 23, 0.25)';
+    for (let y = 4; y < 46; y += 4) {
+      ctx.fillRect(2, y, 44, 1);
+    }
+  });
+
+  // 48x48 Sample Elder Gladys portrait (hairnet + spectacles + sample tray).
+  createPixelCanvas(scene, GREYBOX_TEXTURES.portraitElder, 48, 48, (ctx) => {
+    const px = (x: number, y: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    px(0, 0, 48, 48, PALETTE.outline);
+    px(2, 2, 44, 44, PALETTE.rackShadow);
+    px(2, 2, 44, 6, PALETTE.amberGold);
+
+    // Green wholesale apron + collar.
+    px(8, 34, 32, 12, PALETTE.outline);
+    px(10, 35, 28, 11, PALETTE.crtGreen);
+    px(16, 35, 16, 4, PALETTE.paperWhite);
+
+    // Puffy hairnet + silver curls.
+    px(12, 9, 24, 12, PALETTE.outline);
+    px(13, 10, 22, 8, PALETTE.paperWhite);
+    px(14, 16, 20, 4, PALETTE.steelLight);
+
+    // Warm smiling face + spectacles.
+    px(15, 18, 18, 16, PALETTE.outline);
+    px(16, 19, 16, 14, BRANDON_RAMP.skin.highlight);
+    px(17, 22, 6, 4, PALETTE.steelMid);
+    px(25, 22, 6, 4, PALETTE.steelMid);
+    px(23, 23, 2, 1, PALETTE.outline);
+    px(18, 23, 4, 2, PALETTE.outline);
+    px(26, 23, 4, 2, PALETTE.outline);
+    px(19, 23, 1, 1, PALETTE.paperWhite);
+    px(27, 23, 1, 1, PALETTE.paperWhite);
+
+    // Cheerful smile + toothpick sample bite in corner.
+    px(20, 29, 8, 2, PALETTE.flameCrimson);
+    px(35, 30, 8, 8, PALETTE.outline);
+    px(36, 31, 6, 6, PALETTE.amberGold);
+    px(38, 28, 2, 4, PALETTE.paperWhite);
+  });
 }

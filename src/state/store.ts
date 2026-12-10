@@ -10,6 +10,7 @@ export interface ActiveSampleModifier {
   kind: SampleEffectKind;
   remainingSec: number;
   durationSec: number;
+  shortTag?: string;
 }
 
 export interface ReceiptTelemetry {

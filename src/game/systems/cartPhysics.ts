@@ -27,6 +27,12 @@ export interface CartInput {
   readonly pspspsJustPressed: boolean;
 }
 
+export interface CartPhysicsModifiers {
+  readonly speedMultiplier?: number;
+  readonly invertInput?: boolean;
+  readonly lateralPullX?: number;
+}
+
 export interface CartPhysicsState {
   x: number;
   y: number;
@@ -217,6 +223,7 @@ export function stepCartPhysics(
   input: CartInput,
   dtSec: number,
   isSolid: SolidTileLookup,
+  modifiers?: CartPhysicsModifiers,
 ): CartStepResult {
   const prevX = state.x;
   const prevY = state.y;
@@ -236,10 +243,23 @@ export function stepCartPhysics(
     };
   }
 
-  const rawMag = Math.hypot(input.moveX, input.moveY);
+  const speedMult =
+    modifiers?.speedMultiplier !== undefined && Number.isFinite(modifiers.speedMultiplier)
+      ? Math.max(0.1, modifiers.speedMultiplier)
+      : 1;
+  const invertInput = modifiers?.invertInput ?? false;
+  const lateralPullX =
+    modifiers?.lateralPullX !== undefined && Number.isFinite(modifiers.lateralPullX)
+      ? modifiers.lateralPullX
+      : 0;
+
+  const effMoveX = invertInput ? -input.moveX : input.moveX;
+  const effMoveY = invertInput ? -input.moveY : input.moveY;
+
+  const rawMag = Math.hypot(effMoveX, effMoveY);
   const hasInput = rawMag > 1e-5;
-  const normX = hasInput ? input.moveX / rawMag : 0;
-  const normY = hasInput ? input.moveY / rawMag : 0;
+  const normX = hasInput ? effMoveX / rawMag : 0;
+  const normY = hasInput ? effMoveY / rawMag : 0;
 
   if (hasInput) {
     state.facingX = normX;
@@ -264,6 +284,7 @@ export function stepCartPhysics(
     triggeredPspsps = true;
   }
 
+  const maxSpeed = BASE_MAX_SPEED * speedMult;
   const wasDrifting = state.driftRemainingSec > 0;
   if (wasDrifting) {
     let dirX = state.driftDirX;
@@ -277,7 +298,7 @@ export function stepCartPhysics(
         dirY = blendY / blendMag;
       }
     }
-    const burstSpeed = BASE_MAX_SPEED * DRIFT_SPEED_MULTIPLIER;
+    const burstSpeed = maxSpeed * DRIFT_SPEED_MULTIPLIER;
     if (triggeredDrift) {
       state.vx = dirX * burstSpeed;
       state.vy = dirY * burstSpeed;
@@ -293,13 +314,7 @@ export function stepCartPhysics(
       state.vy = nextVel.vy;
     }
   } else if (hasInput) {
-    const nextVel = moveVecToward(
-      state.vx,
-      state.vy,
-      normX * BASE_MAX_SPEED,
-      normY * BASE_MAX_SPEED,
-      CART_ACCEL * dtSec,
-    );
+    const nextVel = moveVecToward(state.vx, state.vy, normX * maxSpeed, normY * maxSpeed, CART_ACCEL * dtSec);
     state.vx = nextVel.vx;
     state.vy = nextVel.vy;
   } else {
@@ -308,15 +323,18 @@ export function stepCartPhysics(
     state.vy = nextVel.vy;
   }
 
-  const totalDx = state.vx * dtSec;
+  const totalDx = (state.vx + lateralPullX) * dtSec;
   const totalDy = state.vy * dtSec;
   const maxDisp = Math.max(Math.abs(totalDx), Math.abs(totalDy));
   const steps = Math.max(1, Math.ceil(maxDisp / SUBSTEP_MAX_PX));
   const stepDx = totalDx / steps;
   const stepDy = totalDy / steps;
 
+  let blockedX = false;
+  let blockedY = false;
+
   for (let i = 0; i < steps; i++) {
-    const curDx = state.vx === 0 ? 0 : stepDx;
+    const curDx = blockedX ? 0 : stepDx;
     if (Math.abs(curDx) > 1e-5) {
       const nextX = state.x + curDx;
       if (!isBoxColliding(nextX, state.y, PLAYER_HALF_SIZE, isSolid)) {
@@ -339,11 +357,12 @@ export function stepCartPhysics(
         } else {
           snapAxisToWall(state, 'x', nextX, isSolid);
           state.vx = 0;
+          blockedX = true;
         }
       }
     }
 
-    const curDy = state.vy === 0 ? 0 : stepDy;
+    const curDy = blockedY ? 0 : stepDy;
     if (Math.abs(curDy) > 1e-5) {
       const nextY = state.y + curDy;
       if (!isBoxColliding(state.x, nextY, PLAYER_HALF_SIZE, isSolid)) {
@@ -366,6 +385,7 @@ export function stepCartPhysics(
         } else {
           snapAxisToWall(state, 'y', nextY, isSolid);
           state.vy = 0;
+          blockedY = true;
         }
       }
     }

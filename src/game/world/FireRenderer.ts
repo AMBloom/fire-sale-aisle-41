@@ -111,13 +111,25 @@ export class FireRenderer {
     }
   }
 
-  /** Destroy all rendered fire sprites and re-sync from FireEngine's current state. */
+  /** Destroy all rendered fire sprites and rebuild from FireEngine's entire grid state. */
   reset(): void {
     if (this.destroyed) {
       return;
     }
     this.clearSprites();
-    this.sync();
+    this.fireEngine.consumeDirtyTiles();
+
+    for (let row = 0; row < this.rows; row += 1) {
+      for (let col = 0; col < this.cols; col += 1) {
+        const code = this.fireEngine.getTileCode(col, row);
+        const idx = row * this.cols + col;
+        if (code === FIRE_CODE.SMOLDER) {
+          this.upsertSmolderSprite(idx, col, row);
+        } else if (code === FIRE_CODE.FLAME) {
+          this.upsertFlameSprite(idx, col, row);
+        }
+      }
+    }
   }
 
   /** Idempotently destroy all sprites and clear internal maps. */

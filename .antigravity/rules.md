@@ -3,7 +3,7 @@
 These rules are non-negotiable across all sprints and subagent lanes.
 
 1. **Pixel Grid Lock & Nearest-Neighbor Scaling**
-   - World tile grid is locked to `32×32` px (`32×48` px for Brandon's character frames).
+   - World tile grid is locked to `32×32` px while Brandon's character atlas (`brandon-atlas.png`) uses native `48×48` px grid frames (1:1 pixel density with transparent padding around his `32×48` silhouette so arms and stride never clip, rendered strictly at integer scale `1`).
    - Render exclusively with `pixelArt: true` (`antialias: false`, `antialiasGL: false`, `roundPixels: true`) and CSS `image-rendering: pixelated`.
    - Use integer-only sprite and UI scales (`1`, `2`, `3`, …)—never apply fractional scaling (e.g., `1.5`), mixed pixel densities, or bilinear smoothing.
 

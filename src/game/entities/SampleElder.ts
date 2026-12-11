@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import type { Rng } from '../../util/Rng.ts';
+import { ANIM_KEYS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { rollSampleEffect } from '../data/sampleEffects.ts';
 import { isBoxColliding, type SolidTileLookup } from '../systems/cartPhysics.ts';
@@ -38,19 +39,22 @@ const FOAM_CORRIDOR_STEPS = 5;
 
 /**
  * Sample Elder NPC + Sample Table entity implementing Free Sample Roulette pickups,
- * Pspsps lure behavior, Coupon Pitch Pursuit chasing, and Drift stun/knockback.
+ * Pspsps lure behavior, Coupon Pitch Pursuit chasing, animated elder sprite states,
+ * and Drift stun/knockback.
  */
 export class SampleElder {
   readonly elderId: string;
 
+  private readonly scene: Phaser.Scene;
   private readonly level: number;
   private readonly rng: Rng;
   private readonly reducedMotion: boolean;
+  private readonly hasElderSheet: boolean;
   private readonly tableX: number;
   private readonly tableY: number;
   private readonly tableSprite: Phaser.GameObjects.Image;
   private readonly glowGraphics: Phaser.GameObjects.Graphics;
-  private readonly elderSprite: Phaser.GameObjects.Image;
+  private readonly elderSprite: Phaser.GameObjects.Sprite;
   private readonly unsubPspsps: () => void;
   private readonly unsubDrift: () => void;
 
@@ -66,6 +70,7 @@ export class SampleElder {
   private destroyed = false;
 
   constructor(scene: Phaser.Scene, anchor: GridCoord, rng: Rng, options: SampleElderOptions) {
+    this.scene = scene;
     this.elderId = options.elderId;
     this.level = options.level;
     this.rng = rng;
@@ -84,11 +89,22 @@ export class SampleElder {
       .image(this.tableX, this.tableY, GREYBOX_TEXTURES.sampleTable)
       .setScale(1)
       .setDepth(6);
+
+    this.hasElderSheet = scene.textures.exists(SPRITE_KEYS.sampleElderSheet);
+    const elderTextureKey = this.hasElderSheet ? SPRITE_KEYS.sampleElderSheet : GREYBOX_TEXTURES.sampleElder;
+
     this.elderSprite = scene.add
-      .image(Math.round(this.elderX), Math.round(this.elderY), GREYBOX_TEXTURES.sampleElder)
+      .sprite(
+        Math.round(this.elderX),
+        Math.round(this.elderY),
+        elderTextureKey,
+        this.hasElderSheet ? 0 : undefined,
+      )
+      .setOrigin(0.5, 0.62)
       .setScale(1)
       .setDepth(8);
 
+    this.syncAnimation();
     this.drawTableGlow();
 
     this.unsubPspsps = eventBus.on('PSPSPS_PULSE', (payload) => {
@@ -270,7 +286,7 @@ export class SampleElder {
       eventBus.emit('DIALOGUE_REQUEST', {
         speaker: 'elder',
         speakerName: 'SAMPLE ELDER GLADYS',
-        portraitKey: GREYBOX_TEXTURES.portraitElder,
+        portraitKey: SPRITE_KEYS.portraitElder,
         lines: [
           `Oh hello sweetie! Care for a ${spec.name}? Don't mind the smoke in Aisle 3!`,
           `${spec.quip} (${spec.kind === 'buff' ? 'BUFF' : 'CHAOS NERF'}!)`,
@@ -354,9 +370,35 @@ export class SampleElder {
     }
   }
 
+  private isChasingOrLured(): boolean {
+    return (this.pursuitRemainingSec > 0 || this.eagerLureRemainingSec > 0) && this.stunSec <= 0;
+  }
+
+  private syncAnimation(): void {
+    if (!this.hasElderSheet) {
+      return;
+    }
+
+    const isChasing = this.isChasingOrLured();
+    if (this.reducedMotion) {
+      this.elderSprite.stop();
+      this.elderSprite.setFrame(isChasing ? 2 : 0);
+      return;
+    }
+
+    const animKey = isChasing ? ANIM_KEYS.elderChase : ANIM_KEYS.elderIdle;
+    if (this.scene.anims?.exists(animKey)) {
+      this.elderSprite.play(animKey, true);
+    } else {
+      this.elderSprite.setFrame(isChasing ? 2 : 0);
+    }
+  }
+
   private syncVisuals(): void {
-    const bobY = this.reducedMotion ? 0 : Math.sin(this.animPhaseSec * 4.5) > 0 ? -1 : 0;
+    const bounceFreq = this.isChasingOrLured() ? 9 : 4.5;
+    const bobY = this.reducedMotion ? 0 : Math.sin(this.animPhaseSec * bounceFreq) > 0 ? -1 : 0;
     this.elderSprite.setPosition(Math.round(this.elderX), Math.round(this.elderY) + bobY);
+    this.syncAnimation();
 
     if (!this.served) {
       this.drawTableGlow();

@@ -1,9 +1,12 @@
+import { DEPARTMENT_THEME, LANDMARK_KEYS } from '../art/assetKeys.ts';
 import { FIRE_PATTERN, type LevelBlueprint } from './types.ts';
 
 export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 1,
     department: 'Produce & Entry',
+    themeId: DEPARTMENT_THEME.PRODUCE,
+    landmarkIds: [LANDMARK_KEYS.produceAvocados, LANDMARK_KEYS.produceBananas],
     cols: 26,
     rows: 20,
     targetClearSec: 38,
@@ -15,6 +18,8 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 2,
     department: 'Bakery & Rotisserie',
+    themeId: DEPARTMENT_THEME.BAKERY,
+    landmarkIds: [LANDMARK_KEYS.bakeryRotisserie, LANDMARK_KEYS.bakeryCroissants],
     cols: 34,
     rows: 26,
     targetClearSec: 65,
@@ -26,6 +31,8 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 3,
     department: 'Tech & TV Wall',
+    themeId: DEPARTMENT_THEME.TECH,
+    landmarkIds: [LANDMARK_KEYS.techTvWall, LANDMARK_KEYS.techCableJungle],
     cols: 42,
     rows: 32,
     targetClearSec: 90,
@@ -37,6 +44,8 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 4,
     department: 'Apparel & Home',
+    themeId: DEPARTMENT_THEME.APPAREL,
+    landmarkIds: [LANDMARK_KEYS.apparelTables, LANDMARK_KEYS.apparelSweatshirts],
     cols: 50,
     rows: 38,
     targetClearSec: 115,
@@ -48,6 +57,8 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 5,
     department: 'Pet Supplies & Paper',
+    themeId: DEPARTMENT_THEME.PET,
+    landmarkIds: [LANDMARK_KEYS.petTpMonolith, LANDMARK_KEYS.petCatTree],
     cols: 58,
     rows: 44,
     targetClearSec: 135,
@@ -59,6 +70,8 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 6,
     department: 'Butcher & Cold Storage',
+    themeId: DEPARTMENT_THEME.BUTCHER,
+    landmarkIds: [LANDMARK_KEYS.butcherFreezer, LANDMARK_KEYS.butcherDeliSlicer],
     cols: 66,
     rows: 50,
     targetClearSec: 152,
@@ -70,6 +83,16 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   {
     level: 7,
     department: 'Aisle 41 — Full Complex Meltdown',
+    themeId: DEPARTMENT_THEME.AISLE41,
+    landmarkIds: [
+      LANDMARK_KEYS.aisle41HotDog,
+      LANDMARK_KEYS.produceAvocados,
+      LANDMARK_KEYS.bakeryRotisserie,
+      LANDMARK_KEYS.techTvWall,
+      LANDMARK_KEYS.apparelTables,
+      LANDMARK_KEYS.petTpMonolith,
+      LANDMARK_KEYS.butcherFreezer,
+    ],
     cols: 88,
     rows: 66,
     targetClearSec: 165,

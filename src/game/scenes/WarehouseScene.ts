@@ -3,8 +3,21 @@ import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { type CatCoat, eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import { Rng } from '../../util/Rng.ts';
+import {
+  ANIM_KEYS,
+  DEPARTMENT_THEME,
+  SPRITE_KEYS,
+  getDepartmentTileKeys,
+  resolveAisle41ZoneTheme,
+  type DepartmentThemeId,
+} from '../art/assetKeys.ts';
+import { ensureFallbackTextures } from '../art/assetLoader.ts';
+import { generateCartTextures } from '../art/cartFactory.ts';
+import { generateDepartmentTiles } from '../art/departmentTiles.ts';
+import { generateLandmarkTextures, getLandmarkAnimKey } from '../art/landmarks.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { generateWarehouseTextures } from '../art/textureFactory.ts';
+import { generateVfxTextures, registerAllAnimations } from '../art/vfxFactory.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import {
   FORTY_FIRST_CAT_QUIPS,
@@ -30,6 +43,11 @@ import { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { generateMaze } from '../world/MazeGenerator.ts';
 import { TrackCanvas } from '../world/TrackCanvas.ts';
+import {
+  applyLandmarkPlacements,
+  selectLandmarkPlacements,
+  type LandmarkPlacement,
+} from '../world/landmarkPlacement.ts';
 import {
   GREYBOX_TEXTURES,
   TILE_CODE,
@@ -98,7 +116,9 @@ export class WarehouseScene extends Phaser.Scene {
   private blueprint: LevelBlueprint = getLevelBlueprint(1);
   private maze: MazeData | null = null;
   private floorSprite: Phaser.GameObjects.TileSprite | null = null;
+  private floorRt: Phaser.GameObjects.RenderTexture | null = null;
   private staticTileRt: Phaser.GameObjects.RenderTexture | null = null;
+  private landmarkSprites: Phaser.GameObjects.Sprite[] = [];
   private cakeContainer: Phaser.GameObjects.Container | null = null;
   private trackCanvas: TrackCanvas | null = null;
   private fireEngine: FireEngine | null = null;
@@ -144,6 +164,12 @@ export class WarehouseScene extends Phaser.Scene {
 
   create(): void {
     generateWarehouseTextures(this);
+    ensureFallbackTextures(this);
+    generateDepartmentTiles(this);
+    generateLandmarkTextures(this);
+    generateCartTextures(this);
+    generateVfxTextures(this);
+    registerAllAnimations(this);
 
     this.flags = (this.registry.get('appFlags') as AppFlags | undefined) ?? readFlags();
     const initialLevel = store.levelIndex || this.flags.level;
@@ -465,17 +491,17 @@ export class WarehouseScene extends Phaser.Scene {
     this.blueprint = getLevelBlueprint(level);
     const rootRng = new Rng(this.currentSeed).fork(`level-${level}`);
     const maze = generateMaze(this.blueprint, rootRng.fork('maze'));
+    const placements = selectLandmarkPlacements(maze, this.blueprint, rootRng.fork('landmarks'));
+    const landmarkOccupied = applyLandmarkPlacements(maze, placements);
     this.maze = maze;
 
     const worldWidth = maze.cols * TILE_SIZE;
     const worldHeight = maze.rows * TILE_SIZE;
 
-    this.floorSprite = this.add
-      .tileSprite(worldWidth / 2, worldHeight / 2, worldWidth, worldHeight, GREYBOX_TEXTURES.floor)
-      .setDepth(0);
+    this.buildFloorLayer(maze, rootRng.fork('floor'));
 
     this.trackCanvas = new TrackCanvas(this, maze.cols, maze.rows, 1);
-    this.buildStaticTileLayer(maze);
+    this.buildStaticTileLayer(maze, placements, landmarkOccupied, rootRng.fork('tiles'));
 
     this.fireEngine = new FireEngine(maze, this.blueprint, rootRng.fork('fire'), {
       nofire: this.flags.nofire,
@@ -508,7 +534,7 @@ export class WarehouseScene extends Phaser.Scene {
       eventBus.emit('DIALOGUE_REQUEST', {
         speaker: 'forty',
         speakerName: 'FORTY // WAREHOUSE PA',
-        portraitKey: GREYBOX_TEXTURES.portraitForty,
+        portraitKey: SPRITE_KEYS.portraitForty,
         lines: getFortyLevelIntroLines(this.currentLevel, this.blueprint.department),
       });
     }
@@ -619,7 +645,86 @@ export class WarehouseScene extends Phaser.Scene {
     return rng.shuffle(chosen);
   }
 
-  private buildStaticTileLayer(maze: MazeData): void {
+  private resolveTileTheme(col: number, row: number, cols: number, rows: number): DepartmentThemeId {
+    if (this.blueprint.themeId === DEPARTMENT_THEME.AISLE41) {
+      return resolveAisle41ZoneTheme(col, row, cols, rows);
+    }
+    return this.blueprint.themeId;
+  }
+
+  private buildFloorLayer(maze: MazeData, floorRng: Rng): void {
+    const { cols, rows, tiles, spawn, cake } = maze;
+    const worldWidth = cols * TILE_SIZE;
+    const worldHeight = rows * TILE_SIZE;
+
+    if (this.blueprint.themeId === DEPARTMENT_THEME.AISLE41) {
+      const floorRt = this.add.renderTexture(0, 0, worldWidth, worldHeight).setOrigin(0, 0).setDepth(0);
+      const hubKeys = getDepartmentTileKeys(DEPARTMENT_THEME.AISLE41);
+      const cx = Math.floor(cols / 2);
+      const cy = Math.floor(rows / 2);
+
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const themeId = resolveAisle41ZoneTheme(col, row, cols, rows);
+          const keys = getDepartmentTileKeys(themeId);
+          const x = col * TILE_SIZE + TILE_SIZE / 2;
+          const y = row * TILE_SIZE + TILE_SIZE / 2;
+          let key = this.textures.exists(keys.floor) ? keys.floor : GREYBOX_TEXTURES.floor;
+
+          // Subtle visual sprinkler puddles on Food Court perimeter tiles (Sprint 3 visual flavor).
+          if (
+            themeId === DEPARTMENT_THEME.AISLE41 &&
+            tiles[row * cols + col] === TILE_CODE.FLOOR &&
+            Math.abs(col - cx) <= 6 &&
+            Math.abs(row - cy) <= 5 &&
+            (Math.abs(col - cx) === 5 || Math.abs(row - cy) === 4) &&
+            (col + row) % 4 === 0 &&
+            this.textures.exists(hubKeys.sprinkler)
+          ) {
+            key = hubKeys.sprinkler;
+          }
+
+          floorRt.stamp(key, undefined, x, y, { scale: 1, alpha: 1 });
+        }
+      }
+      floorRt.render();
+      this.floorRt = floorRt;
+      return;
+    }
+
+    const themeKeys = getDepartmentTileKeys(this.blueprint.themeId);
+    const floorKey = this.textures.exists(themeKeys.floor) ? themeKeys.floor : GREYBOX_TEXTURES.floor;
+
+    if (this.blueprint.themeId === DEPARTMENT_THEME.BUTCHER && this.textures.exists(themeKeys.ice)) {
+      const floorRt = this.add.renderTexture(0, 0, worldWidth, worldHeight).setOrigin(0, 0).setDepth(0);
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const x = col * TILE_SIZE + TILE_SIZE / 2;
+          const y = row * TILE_SIZE + TILE_SIZE / 2;
+          const isWalkableFloor = tiles[row * cols + col] === TILE_CODE.FLOOR;
+          const awayFromEnds =
+            Math.abs(col - spawn.col) + Math.abs(row - spawn.row) > 4 &&
+            Math.abs(col - cake.col) + Math.abs(row - cake.row) > 4;
+          const useIce = isWalkableFloor && awayFromEnds && floorRng.chance(0.06);
+          floorRt.stamp(useIce ? themeKeys.ice : floorKey, undefined, x, y, { scale: 1, alpha: 1 });
+        }
+      }
+      floorRt.render();
+      this.floorRt = floorRt;
+      return;
+    }
+
+    this.floorSprite = this.add
+      .tileSprite(worldWidth / 2, worldHeight / 2, worldWidth, worldHeight, floorKey)
+      .setDepth(0);
+  }
+
+  private buildStaticTileLayer(
+    maze: MazeData,
+    placements: readonly LandmarkPlacement[],
+    landmarkOccupied: ReadonlySet<number>,
+    tileRng: Rng,
+  ): void {
     const { cols, rows, tiles } = maze;
     const rt = this.add
       .renderTexture(0, 0, cols * TILE_SIZE, rows * TILE_SIZE)
@@ -628,14 +733,27 @@ export class WarehouseScene extends Phaser.Scene {
 
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
-        const code = tiles[row * cols + col];
+        const idx = row * cols + col;
+        if (landmarkOccupied.has(idx)) {
+          continue;
+        }
+        const code = tiles[idx];
+        const themeId = this.resolveTileTheme(col, row, cols, rows);
+        const themeKeys = getDepartmentTileKeys(themeId);
         let textureKey: string | null = null;
         if (code === TILE_CODE.SHELF) {
-          textureKey = GREYBOX_TEXTURES.shelf;
+          const preferAlt = tileRng.chance(0.32) && this.textures.exists(themeKeys.shelfAlt);
+          textureKey = preferAlt
+            ? themeKeys.shelfAlt
+            : this.textures.exists(themeKeys.shelf)
+              ? themeKeys.shelf
+              : GREYBOX_TEXTURES.shelf;
         } else if (code === TILE_CODE.WALL) {
-          textureKey = GREYBOX_TEXTURES.wall;
+          textureKey = this.textures.exists(themeKeys.wall) ? themeKeys.wall : GREYBOX_TEXTURES.wall;
         } else if (code === TILE_CODE.CLEARING) {
-          textureKey = GREYBOX_TEXTURES.clearing;
+          textureKey = this.textures.exists(themeKeys.clearing)
+            ? themeKeys.clearing
+            : GREYBOX_TEXTURES.clearing;
         }
         if (textureKey !== null) {
           const x = col * TILE_SIZE + TILE_SIZE / 2;
@@ -644,13 +762,36 @@ export class WarehouseScene extends Phaser.Scene {
         }
       }
     }
+
+    for (const placement of placements) {
+      const centerX = (placement.col + 1) * TILE_SIZE;
+      const centerY = (placement.row + 1) * TILE_SIZE;
+      const animKey = getLandmarkAnimKey(placement.landmarkId);
+
+      if (animKey && this.textures.exists(placement.landmarkId)) {
+        const sprite = this.add.sprite(centerX, centerY, placement.landmarkId, 0).setScale(1).setDepth(3);
+        if (!this.flags.reducedMotion && this.anims.exists(animKey)) {
+          sprite.play(animKey);
+        }
+        this.landmarkSprites.push(sprite);
+      } else if (this.textures.exists(placement.landmarkId)) {
+        rt.stamp(placement.landmarkId, undefined, centerX, centerY, { scale: 1, alpha: 1 });
+      }
+    }
+
     rt.render();
     this.staticTileRt = rt;
 
     const cakeCenter = gridToWorldCenter(maze.cake);
-    const cakeSprite = this.add.image(cakeCenter.x, cakeCenter.y, GREYBOX_TEXTURES.cake).setScale(1);
+    const hasMegaCake = this.textures.exists(SPRITE_KEYS.cakeMega41);
+    const cakeSprite = this.add
+      .sprite(cakeCenter.x, cakeCenter.y, hasMegaCake ? SPRITE_KEYS.cakeMega41 : GREYBOX_TEXTURES.cake, 0)
+      .setScale(1);
+    if (hasMegaCake && !this.flags.reducedMotion && this.anims.exists(ANIM_KEYS.cakeFlicker)) {
+      cakeSprite.play(ANIM_KEYS.cakeFlicker);
+    }
     const cakeTag = this.add
-      .text(cakeCenter.x, cakeCenter.y - 20, 'CAKE', {
+      .text(cakeCenter.x, cakeCenter.y - 26, 'CAKE', {
         fontFamily: MONO_FONT,
         fontSize: '10px',
         fontStyle: 'bold',
@@ -824,6 +965,7 @@ export class WarehouseScene extends Phaser.Scene {
 
   private triggerLevelCleared(): void {
     this.status = 'cleared';
+    this.brandon?.playVictoryCake();
     const timeBonus = Math.max(0, Math.round((this.blueprint.targetClearSec - this.elapsedSec) * 25));
     const clearBonus = 1000 + timeBonus;
     store.addScore(clearBonus);
@@ -845,6 +987,7 @@ export class WarehouseScene extends Phaser.Scene {
 
   private triggerLevelFailed(cause: 'fire' | 'cake_burned'): void {
     this.status = 'failed';
+    this.brandon?.playToasted();
 
     eventBus.emit('LEVEL_FAILED', {
       level: this.currentLevel,
@@ -964,8 +1107,16 @@ export class WarehouseScene extends Phaser.Scene {
     this.cakeContainer?.destroy();
     this.cakeContainer = null;
 
+    for (const sprite of this.landmarkSprites) {
+      sprite.destroy();
+    }
+    this.landmarkSprites = [];
+
     this.staticTileRt?.destroy();
     this.staticTileRt = null;
+
+    this.floorRt?.destroy();
+    this.floorRt = null;
 
     this.floorSprite?.destroy();
     this.floorSprite = null;

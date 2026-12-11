@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { eventBus } from '../../state/eventBus.ts';
 import { store, type ActiveSampleModifier } from '../../state/store.ts';
+import { SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import type { HudShoppingTargetView, MinimapSnapshot } from '../data/types.ts';
-import { FIRE_CODE, GREYBOX_TEXTURES, TILE_CODE, type PlayerActionSnapshot } from '../world/types.ts';
+import { FIRE_CODE, TILE_CODE, type PlayerActionSnapshot } from '../world/types.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -246,9 +247,9 @@ export class HudScene extends Phaser.Scene {
     gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
     gfx.fillRect(frameX + 1, frameY + 1, 48, 48);
 
-    if (this.textures.exists(GREYBOX_TEXTURES.portraitBrandon)) {
+    if (this.textures.exists(SPRITE_KEYS.portraitBrandon)) {
       this.add
-        .image(frameX + 25, frameY + 25, GREYBOX_TEXTURES.portraitBrandon)
+        .image(frameX + 25, frameY + 25, SPRITE_KEYS.portraitBrandon)
         .setScale(1)
         .setDepth(51);
     }

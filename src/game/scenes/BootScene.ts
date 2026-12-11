@@ -1,18 +1,34 @@
 import Phaser from 'phaser';
+import { ensureFallbackTextures, preloadSprint3Assets } from '../art/assetLoader.ts';
+import { generateCartTextures } from '../art/cartFactory.ts';
+import { generateDepartmentTiles } from '../art/departmentTiles.ts';
+import { generateLandmarkTextures } from '../art/landmarks.ts';
 import { generateBootTextures } from '../art/textureFactory.ts';
+import { generateVfxTextures, registerAllAnimations } from '../art/vfxFactory.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 /**
- * Minimal Sprint 0 boot scene: generates procedural pixel textures
- * and immediately transitions to TitleScene.
+ * Boot scene: preloads Sprint 3 PixelLab cast/portrait sheets, ensures procedural
+ * fallbacks, builds department tilesets/landmarks/cart/VFX textures, registers
+ * all animations, and transitions to TitleScene.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super({ key: SCENE_KEYS.BOOT });
   }
 
+  preload(): void {
+    preloadSprint3Assets(this);
+  }
+
   create(): void {
     generateBootTextures(this);
+    ensureFallbackTextures(this);
+    generateDepartmentTiles(this);
+    generateLandmarkTextures(this);
+    generateCartTextures(this);
+    generateVfxTextures(this);
+    registerAllAnimations(this);
     this.scene.start(SCENE_KEYS.TITLE);
   }
 }

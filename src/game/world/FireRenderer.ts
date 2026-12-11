@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
+import { ANIM_KEYS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import type { FireEngine } from './FireEngine.ts';
-import { FIRE_CODE, GREYBOX_TEXTURES, TILE_SIZE } from './types.ts';
+import { FIRE_CODE, GREYBOX_TEXTURES, TILE_SIZE, type FireCode } from './types.ts';
 
 export interface FireRendererOptions {
   readonly depth?: number;
@@ -19,10 +20,11 @@ const FLAME_TINTS: readonly number[] = [
 
 const STATIC_FLAME_TINT = toColorNumber(PALETTE.flameOrange);
 const SMOLDER_TINT = toColorNumber(PALETTE.amberGold);
+const WET_FALLBACK_TINT = toColorNumber(PALETTE.crtTeal);
 
 /**
- * Lightweight Phaser sprite layer rendering smoldering embers and active flames
- * using dirty-tile updates from FireEngine.
+ * Lightweight Phaser sprite layer rendering smoldering embers, roaring flames,
+ * and wet sprinkler puddles using dirty-tile updates from FireEngine.
  */
 export class FireRenderer {
   private readonly scene: Phaser.Scene;
@@ -32,9 +34,10 @@ export class FireRenderer {
   private readonly depth: number;
   private readonly reducedMotion: boolean;
 
-  private readonly sprites = new Map<number, Phaser.GameObjects.Image>();
-  private readonly smolderSprites = new Map<number, Phaser.GameObjects.Image>();
-  private readonly flameSprites = new Map<number, Phaser.GameObjects.Image>();
+  private readonly sprites = new Map<number, Phaser.GameObjects.Sprite>();
+  private readonly activeStates = new Map<number, FireCode>();
+  private readonly fallbackSmolderSprites = new Map<number, Phaser.GameObjects.Sprite>();
+  private readonly fallbackFlameSprites = new Map<number, Phaser.GameObjects.Sprite>();
   private destroyed = false;
 
   constructor(
@@ -72,18 +75,11 @@ export class FireRenderer {
       const col = idx % this.cols;
       const row = Math.floor(idx / this.cols);
       const code = this.fireEngine.getTileCode(col, row);
-
-      if (code === FIRE_CODE.SMOLDER) {
-        this.upsertSmolderSprite(idx, col, row);
-      } else if (code === FIRE_CODE.FLAME) {
-        this.upsertFlameSprite(idx, col, row);
-      } else {
-        this.removeSprite(idx);
-      }
+      this.applyTileCode(idx, col, row, code);
     }
   }
 
-  /** Sync dirty tiles and animate lightweight smolder pulse & flame flicker. */
+  /** Sync dirty tiles and animate fallback greybox flicker when animated VFX textures are absent. */
   update(elapsedSec: number): void {
     if (this.destroyed) {
       return;
@@ -95,23 +91,25 @@ export class FireRenderer {
       return;
     }
 
-    for (const [idx, sprite] of this.smolderSprites) {
+    for (const [idx, sprite] of this.fallbackSmolderSprites) {
       const phase = (idx * 0.73) % (Math.PI * 2);
       const wave = 0.5 + 0.5 * Math.sin(elapsedSec * 4.2 + phase);
       sprite.setAlpha(0.55 + wave * 0.4);
     }
 
-    const flickerTick = Math.floor(elapsedSec * 10);
-    for (const [idx, sprite] of this.flameSprites) {
-      const tintIndex = (flickerTick + idx) % FLAME_TINTS.length;
-      sprite.setTint(FLAME_TINTS[tintIndex]);
-      sprite.setFlipX(((flickerTick + idx * 3) & 1) === 1);
-      const alphaWave = 0.86 + 0.14 * Math.sin(elapsedSec * 9.5 + idx * 1.13);
-      sprite.setAlpha(alphaWave);
+    if (this.fallbackFlameSprites.size > 0) {
+      const flickerTick = Math.floor(elapsedSec * 10);
+      for (const [idx, sprite] of this.fallbackFlameSprites) {
+        const tintIndex = (flickerTick + idx) % FLAME_TINTS.length;
+        sprite.setTint(FLAME_TINTS[tintIndex]);
+        sprite.setFlipX(((flickerTick + idx * 3) & 1) === 1);
+        const alphaWave = 0.86 + 0.14 * Math.sin(elapsedSec * 9.5 + idx * 1.13);
+        sprite.setAlpha(alphaWave);
+      }
     }
   }
 
-  /** Destroy all rendered fire sprites and rebuild from FireEngine's entire grid state. */
+  /** Destroy all rendered fire/wet sprites and rebuild from FireEngine's entire grid state. */
   reset(): void {
     if (this.destroyed) {
       return;
@@ -122,12 +120,11 @@ export class FireRenderer {
     for (let row = 0; row < this.rows; row += 1) {
       for (let col = 0; col < this.cols; col += 1) {
         const code = this.fireEngine.getTileCode(col, row);
-        const idx = row * this.cols + col;
-        if (code === FIRE_CODE.SMOLDER) {
-          this.upsertSmolderSprite(idx, col, row);
-        } else if (code === FIRE_CODE.FLAME) {
-          this.upsertFlameSprite(idx, col, row);
+        if (code === FIRE_CODE.CLEAR) {
+          continue;
         }
+        const idx = row * this.cols + col;
+        this.applyTileCode(idx, col, row, code);
       }
     }
   }
@@ -141,57 +138,148 @@ export class FireRenderer {
     this.destroyed = true;
   }
 
-  private upsertSmolderSprite(idx: number, col: number, row: number): void {
-    let sprite = this.sprites.get(idx);
-    if (sprite) {
-      this.flameSprites.delete(idx);
-      sprite.setTexture(GREYBOX_TEXTURES.fireSmolder);
-      sprite.setScale(1);
-      sprite.setFlipX(false);
-    } else {
-      const x = col * TILE_SIZE + TILE_SIZE / 2;
-      const y = row * TILE_SIZE + TILE_SIZE / 2;
-      sprite = this.scene.add.image(x, y, GREYBOX_TEXTURES.fireSmolder);
-      sprite.setScale(1);
-      sprite.setDepth(this.depth);
-      this.sprites.set(idx, sprite);
+  private applyTileCode(idx: number, col: number, row: number, code: FireCode): void {
+    if (code === FIRE_CODE.CLEAR) {
+      this.removeSprite(idx);
+      return;
+    }
+    if (this.activeStates.get(idx) === code && this.sprites.has(idx)) {
+      return;
     }
 
-    sprite.setTint(SMOLDER_TINT);
-    sprite.setAlpha(0.75);
-    this.smolderSprites.set(idx, sprite);
+    if (code === FIRE_CODE.SMOLDER) {
+      this.upsertSmolderSprite(idx, col, row);
+    } else if (code === FIRE_CODE.FLAME) {
+      this.upsertFlameSprite(idx, col, row);
+    } else if (code === FIRE_CODE.WET) {
+      this.upsertWetSprite(idx, col, row);
+    }
+  }
+
+  private getOrCreateSprite(
+    idx: number,
+    col: number,
+    row: number,
+    initialTexture: string,
+  ): Phaser.GameObjects.Sprite {
+    let sprite = this.sprites.get(idx);
+    if (!sprite) {
+      const x = col * TILE_SIZE + TILE_SIZE / 2;
+      const y = row * TILE_SIZE + TILE_SIZE / 2;
+      sprite = this.scene.add.sprite(x, y, initialTexture);
+      sprite.setScale(1);
+      this.sprites.set(idx, sprite);
+    }
+    return sprite;
+  }
+
+  private playOrPauseAnimation(sprite: Phaser.GameObjects.Sprite, animKey: string, startFrame: number): void {
+    if (!this.reducedMotion && this.scene.anims.exists(animKey)) {
+      sprite.play({ key: animKey, startFrame });
+    } else {
+      sprite.stop();
+      sprite.setFrame(0);
+    }
+  }
+
+  private upsertSmolderSprite(idx: number, col: number, row: number): void {
+    this.fallbackFlameSprites.delete(idx);
+    this.fallbackSmolderSprites.delete(idx);
+
+    const hasAnimatedVfx = this.scene.textures.exists(SPRITE_KEYS.vfxSmolder);
+    const textureKey = hasAnimatedVfx ? SPRITE_KEYS.vfxSmolder : GREYBOX_TEXTURES.fireSmolder;
+    const sprite = this.getOrCreateSprite(idx, col, row, textureKey);
+
+    sprite.setDepth(this.depth);
+    sprite.setScale(1);
+    sprite.setFlipX(false);
+
+    if (hasAnimatedVfx) {
+      sprite.setTexture(SPRITE_KEYS.vfxSmolder, 0);
+      sprite.clearTint();
+      sprite.setAlpha(1);
+      this.playOrPauseAnimation(sprite, ANIM_KEYS.vfxSmolder, idx % 4);
+    } else {
+      sprite.stop();
+      sprite.setTexture(GREYBOX_TEXTURES.fireSmolder);
+      sprite.setTint(SMOLDER_TINT);
+      sprite.setAlpha(0.75);
+      this.fallbackSmolderSprites.set(idx, sprite);
+    }
+
+    this.activeStates.set(idx, FIRE_CODE.SMOLDER);
   }
 
   private upsertFlameSprite(idx: number, col: number, row: number): void {
-    let sprite = this.sprites.get(idx);
-    if (sprite) {
-      this.smolderSprites.delete(idx);
-      sprite.setTexture(GREYBOX_TEXTURES.fireFlame);
-      sprite.setScale(1);
+    this.fallbackSmolderSprites.delete(idx);
+    this.fallbackFlameSprites.delete(idx);
+
+    const hasAnimatedVfx = this.scene.textures.exists(SPRITE_KEYS.vfxFlame);
+    const textureKey = hasAnimatedVfx ? SPRITE_KEYS.vfxFlame : GREYBOX_TEXTURES.fireFlame;
+    const sprite = this.getOrCreateSprite(idx, col, row, textureKey);
+
+    sprite.setDepth(this.depth);
+    sprite.setScale(1);
+    sprite.setFlipX(false);
+
+    if (hasAnimatedVfx) {
+      sprite.setTexture(SPRITE_KEYS.vfxFlame, 0);
+      sprite.clearTint();
+      sprite.setAlpha(1);
+      this.playOrPauseAnimation(sprite, ANIM_KEYS.vfxFlame, idx % 4);
     } else {
-      const x = col * TILE_SIZE + TILE_SIZE / 2;
-      const y = row * TILE_SIZE + TILE_SIZE / 2;
-      sprite = this.scene.add.image(x, y, GREYBOX_TEXTURES.fireFlame);
-      sprite.setScale(1);
-      sprite.setDepth(this.depth);
-      this.sprites.set(idx, sprite);
+      sprite.stop();
+      sprite.setTexture(GREYBOX_TEXTURES.fireFlame);
+      sprite.setTint(STATIC_FLAME_TINT);
+      sprite.setAlpha(1);
+      this.fallbackFlameSprites.set(idx, sprite);
     }
 
-    sprite.setTint(STATIC_FLAME_TINT);
-    sprite.setAlpha(1);
+    this.activeStates.set(idx, FIRE_CODE.FLAME);
+  }
+
+  private upsertWetSprite(idx: number, col: number, row: number): void {
+    this.fallbackSmolderSprites.delete(idx);
+    this.fallbackFlameSprites.delete(idx);
+
+    const wetDepth = Math.max(1, this.depth - 1);
+    const hasAnimatedVfx = this.scene.textures.exists(SPRITE_KEYS.vfxWet);
+    if (!hasAnimatedVfx && !this.scene.textures.exists(GREYBOX_TEXTURES.floor)) {
+      this.removeSprite(idx);
+      return;
+    }
+
+    const textureKey = hasAnimatedVfx ? SPRITE_KEYS.vfxWet : GREYBOX_TEXTURES.floor;
+    const sprite = this.getOrCreateSprite(idx, col, row, textureKey);
+
+    sprite.setDepth(wetDepth);
+    sprite.setScale(1);
     sprite.setFlipX(false);
-    this.flameSprites.set(idx, sprite);
+
+    if (hasAnimatedVfx) {
+      sprite.setTexture(SPRITE_KEYS.vfxWet, 0);
+      sprite.clearTint();
+      sprite.setAlpha(1);
+      this.playOrPauseAnimation(sprite, ANIM_KEYS.vfxWet, idx % 2);
+    } else {
+      sprite.stop();
+      sprite.setTexture(GREYBOX_TEXTURES.floor);
+      sprite.setTint(WET_FALLBACK_TINT);
+      sprite.setAlpha(0.75);
+    }
+
+    this.activeStates.set(idx, FIRE_CODE.WET);
   }
 
   private removeSprite(idx: number): void {
     const sprite = this.sprites.get(idx);
-    if (!sprite) {
-      return;
+    if (sprite) {
+      sprite.destroy();
+      this.sprites.delete(idx);
     }
-    sprite.destroy();
-    this.sprites.delete(idx);
-    this.smolderSprites.delete(idx);
-    this.flameSprites.delete(idx);
+    this.activeStates.delete(idx);
+    this.fallbackSmolderSprites.delete(idx);
+    this.fallbackFlameSprites.delete(idx);
   }
 
   private clearSprites(): void {
@@ -199,7 +287,8 @@ export class FireRenderer {
       sprite.destroy();
     }
     this.sprites.clear();
-    this.smolderSprites.clear();
-    this.flameSprites.clear();
+    this.activeStates.clear();
+    this.fallbackSmolderSprites.clear();
+    this.fallbackFlameSprites.clear();
   }
 }

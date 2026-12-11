@@ -5,3 +5,4 @@ playwright-report
 test-results
 repomix-output.*
 docs/project-bible.md
+.tmp

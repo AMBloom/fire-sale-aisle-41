@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
+import { SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import type { DialogueRequest, DialogueSpeaker } from '../data/types.ts';
-import { GREYBOX_TEXTURES } from '../world/types.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -44,11 +44,11 @@ function defaultSpeakerName(speaker: DialogueSpeaker): string {
 function defaultPortraitKey(speaker: DialogueSpeaker): string {
   switch (speaker) {
     case 'forty':
-      return GREYBOX_TEXTURES.portraitForty;
+      return SPRITE_KEYS.portraitForty;
     case 'elder':
-      return GREYBOX_TEXTURES.portraitElder;
+      return SPRITE_KEYS.portraitElder;
     case 'brandon':
-      return GREYBOX_TEXTURES.portraitBrandon;
+      return SPRITE_KEYS.portraitBrandon;
   }
 }
 

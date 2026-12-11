@@ -1,3 +1,5 @@
+import type { DepartmentThemeId } from '../art/assetKeys.ts';
+
 export const TILE_SIZE = 32 as const;
 
 export const TILE_KIND = {
@@ -116,6 +118,8 @@ export function worldToGrid(point: WorldPoint): GridCoord {
 export interface LevelBlueprint {
   readonly level: number;
   readonly department: string;
+  readonly themeId: DepartmentThemeId;
+  readonly landmarkIds: readonly string[];
   readonly cols: number;
   readonly rows: number;
   readonly targetClearSec: number;

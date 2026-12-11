@@ -35,6 +35,7 @@ interface FireSaleSnapshot {
 test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
+  const failedRequests: string[] = [];
 
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
@@ -43,6 +44,14 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
   });
   page.on('pageerror', (err) => {
     pageErrors.push(err.message);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      failedRequests.push(`${res.status()} ${res.url()}`);
+    }
+  });
+  page.on('requestfailed', (req) => {
+    failedRequests.push(`FAILED ${req.url()}`);
   });
 
   await page.goto('/?test=1');
@@ -113,6 +122,7 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
 });
 
 test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses intercom cleanly, moves, and triggers Drift/Pspsps', async ({
@@ -120,6 +130,7 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
 }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
+  const failedRequests: string[] = [];
 
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
@@ -128,6 +139,14 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   });
   page.on('pageerror', (err) => {
     pageErrors.push(err.message);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      failedRequests.push(`${res.status()} ${res.url()}`);
+    }
+  });
+  page.on('requestfailed', (req) => {
+    failedRequests.push(`FAILED ${req.url()}`);
   });
 
   await page.goto('/?test=1&seed=41');
@@ -239,4 +258,5 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
 });

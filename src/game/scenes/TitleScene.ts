@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import type { AudioBridge } from '../../app/audioBridge.ts';
 import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { eventBus } from '../../state/eventBus.ts';
-import { PALETTE } from '../art/palette.ts';
+import { SPRITE_KEYS } from '../art/assetKeys.ts';
+import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { BOOT_TEXTURES } from '../art/textureFactory.ts';
 import { SCENE_KEYS } from './keys.ts';
 
@@ -41,7 +42,7 @@ export class TitleScene extends Phaser.Scene {
     this.add.image(816, 96, BOOT_TEXTURES.flameEmblem).setScale(2);
 
     this.add
-      .text(centerX, 96, 'FIRE SALE: AISLE 41 — SPRINT 1 GREYBOX', {
+      .text(centerX, 96, 'FIRE SALE: AISLE 41 — SPRINT 3 HYBRID PIXEL ART', {
         fontFamily: MONO_FONT,
         fontSize: '20px',
         fontStyle: 'bold',
@@ -103,6 +104,18 @@ export class TitleScene extends Phaser.Scene {
         color: alreadyUnlocked ? PALETTE.crtBrightGreen : PALETTE.amberGold,
       })
       .setOrigin(0.5);
+
+    // Spotlight Brandon hero showcase (64x64 at integer scale 2) on left card wing.
+    if (this.textures.exists(SPRITE_KEYS.brandonSpotlight)) {
+      const spotX = 174;
+      const spotY = 390;
+      const halo = this.add.graphics();
+      halo.fillStyle(toColorNumber(PALETTE.outline), 0.7);
+      halo.fillEllipse(spotX, spotY + 56, 86, 18);
+      halo.fillStyle(toColorNumber(PALETTE.amberGold), 0.25);
+      halo.fillEllipse(spotX, spotY + 54, 72, 12);
+      this.add.image(spotX, spotY, SPRITE_KEYS.brandonSpotlight).setScale(2);
+    }
 
     this.add
       .text(centerX, 434, 'PRESS [ENTER], [SPACE], OR CLICK TO START WAREHOUSE', {

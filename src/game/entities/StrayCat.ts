@@ -2,10 +2,17 @@ import type Phaser from 'phaser';
 import { eventBus, type CatCoat } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import type { Rng } from '../../util/Rng.ts';
+import { ANIM_KEYS, CAT_COAT_ROW, CATS_SHEET_COLS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE } from '../art/palette.ts';
 import type { MinimapCatPing } from '../data/types.ts';
 import type { SolidTileLookup } from '../systems/cartPhysics.ts';
-import { createCatAiState, stepCatAi, triggerCatPspspsLure, type CatAiState } from '../systems/catAi.ts';
+import {
+  createCatAiState,
+  stepCatAi,
+  triggerCatPspspsLure,
+  type CatAiState,
+  type CatMode,
+} from '../systems/catAi.ts';
 import type { TrackCanvas } from '../world/TrackCanvas.ts';
 import {
   GREYBOX_TEXTURES,
@@ -26,6 +33,20 @@ const COAT_TEXTURES: Record<CatCoat, string> = {
   void: GREYBOX_TEXTURES.catVoid,
 };
 
+const CAT_WALK_ANIMS: Record<CatCoat, string> = {
+  tuxedo: ANIM_KEYS.catWalkTuxedo,
+  tabby: ANIM_KEYS.catWalkTabby,
+  calico: ANIM_KEYS.catWalkCalico,
+  void: ANIM_KEYS.catWalkVoid,
+};
+
+const CAT_LOAF_ANIMS: Record<CatCoat, string> = {
+  tuxedo: ANIM_KEYS.catLoafTuxedo,
+  tabby: ANIM_KEYS.catLoafTabby,
+  calico: ANIM_KEYS.catLoafCalico,
+  void: ANIM_KEYS.catLoafVoid,
+};
+
 export interface StrayCatOptions {
   readonly catId: string;
   readonly coat: CatCoat;
@@ -34,15 +55,18 @@ export interface StrayCatOptions {
 
 /**
  * Stray cat entity combining pure `catAi` steering, `TrackCanvas` paw prints,
- * `PSPSPS_PULSE` lure + minimap ping tracking, and rescue scoring.
+ * `PSPSPS_PULSE` lure + minimap ping tracking, animated coat spritesheet frames,
+ * and rescue scoring.
  */
 export class StrayCat {
+  private readonly scene: Phaser.Scene;
   private readonly catId: string;
   private readonly coat: CatCoat;
   private readonly reducedMotion: boolean;
   private readonly trackCanvas: TrackCanvas;
   private readonly rng: Rng;
   private readonly aiState: CatAiState;
+  private readonly hasCatsSheet: boolean;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly unsubscribePspsps: () => void;
 
@@ -58,6 +82,7 @@ export class StrayCat {
     rng: Rng,
     options: StrayCatOptions,
   ) {
+    this.scene = scene;
     this.catId = options.catId;
     this.coat = options.coat;
     this.reducedMotion = options.reducedMotion ?? false;
@@ -67,11 +92,22 @@ export class StrayCat {
     const spawnWorld = gridToWorldCenter(spawn);
     this.aiState = createCatAiState(spawnWorld, rng);
 
+    this.hasCatsSheet = scene.textures.exists(SPRITE_KEYS.catsSheet);
+    const textureKey = this.hasCatsSheet ? SPRITE_KEYS.catsSheet : COAT_TEXTURES[this.coat];
+    const baseFrame = CAT_COAT_ROW[this.coat] * CATS_SHEET_COLS;
+    const initialFrame = this.hasCatsSheet
+      ? this.aiState.mode === 'loaf'
+        ? baseFrame + 2
+        : baseFrame
+      : undefined;
+
     this.sprite = scene.add
-      .sprite(Math.round(spawnWorld.x), Math.round(spawnWorld.y), COAT_TEXTURES[this.coat])
+      .sprite(Math.round(spawnWorld.x), Math.round(spawnWorld.y), textureKey, initialFrame)
       .setOrigin(0.5, 0.5)
       .setScale(1)
       .setDepth(8);
+
+    this.syncAnimation(this.aiState.mode, 0);
 
     this.unsubscribePspsps = eventBus.on('PSPSPS_PULSE', (payload) => {
       if (this.destroyed || this.isRescued()) {
@@ -126,6 +162,7 @@ export class StrayCat {
 
     if (!this.spriteDestroyed) {
       this.sprite.setPosition(Math.round(res.x), Math.round(res.y) + bobOffsetY);
+      this.syncAnimation(res.mode, res.movedDistancePx);
     }
 
     if (res.rescuedNow) {
@@ -185,6 +222,30 @@ export class StrayCat {
     this.destroyed = true;
     this.unsubscribePspsps();
     this.destroySprite();
+  }
+
+  private syncAnimation(mode: CatMode, movedDistancePx: number): void {
+    if (!this.hasCatsSheet || this.spriteDestroyed) {
+      return;
+    }
+
+    const baseFrame = CAT_COAT_ROW[this.coat] * CATS_SHEET_COLS;
+    const loafFrame = baseFrame + 2;
+    const isWalking = mode === 'wander' || mode === 'dash' || mode === 'lured' || movedDistancePx > 0.05;
+    const isLoaf = mode === 'loaf' && !isWalking;
+
+    if (this.reducedMotion) {
+      this.sprite.stop();
+      this.sprite.setFrame(isLoaf ? loafFrame : baseFrame);
+      return;
+    }
+
+    const animKey = isLoaf ? CAT_LOAF_ANIMS[this.coat] : CAT_WALK_ANIMS[this.coat];
+    if (this.scene.anims?.exists(animKey)) {
+      this.sprite.play(animKey, true);
+    } else {
+      this.sprite.setFrame(isLoaf ? loafFrame : baseFrame);
+    }
   }
 
   private destroySprite(): void {

@@ -93,16 +93,6 @@ const MAX_SPEED_MULTIPLIER = 2.5;
 const WOBBLY_LATERAL_PULL_X = -48;
 
 /**
- * Looks up a Free Sample Roulette specification by ID.
- */
-export function getSampleEffectSpec(id: string): SampleEffectSpec | undefined {
-  if (!Object.prototype.hasOwnProperty.call(SAMPLE_EFFECT_SPECS, id)) {
-    return undefined;
-  }
-  return SAMPLE_EFFECT_SPECS[id as SampleEffectId];
-}
-
-/**
  * Computes buff probability for the given campaign level:
  * 60% on Levels 1..3, shifting linearly to 50% by Level 7.
  */

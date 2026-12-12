@@ -349,12 +349,3 @@ export function ensureFallbackTextures(scene: Phaser.Scene): void {
     );
   });
 }
-
-/**
- * Returns the active Brandon spritesheet key (`brandon-final` if loaded, otherwise `brandon-atlas`).
- */
-export function resolveBrandonAtlasKey(scene: Phaser.Scene): string {
-  return scene.textures.exists(SPRITE_KEYS.brandonFinal)
-    ? SPRITE_KEYS.brandonFinal
-    : SPRITE_KEYS.brandonAtlas;
-}

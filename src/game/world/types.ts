@@ -2,15 +2,6 @@ import type { DepartmentThemeId } from '../art/assetKeys.ts';
 
 export const TILE_SIZE = 32 as const;
 
-export const TILE_KIND = {
-  FLOOR: 'floor',
-  SHELF: 'shelf',
-  WALL: 'wall',
-  CLEARING: 'clearing',
-} as const;
-
-export type TileKind = (typeof TILE_KIND)[keyof typeof TILE_KIND];
-
 export const TILE_CODE = {
   FLOOR: 0,
   SHELF: 1,
@@ -19,33 +10,6 @@ export const TILE_CODE = {
 } as const;
 
 export type TileCode = (typeof TILE_CODE)[keyof typeof TILE_CODE];
-
-export function tileCodeToKind(code: number): TileKind {
-  switch (code) {
-    case TILE_CODE.SHELF:
-      return TILE_KIND.SHELF;
-    case TILE_CODE.WALL:
-      return TILE_KIND.WALL;
-    case TILE_CODE.CLEARING:
-      return TILE_KIND.CLEARING;
-    case TILE_CODE.FLOOR:
-    default:
-      return TILE_KIND.FLOOR;
-  }
-}
-
-export function tileKindToCode(kind: TileKind): TileCode {
-  switch (kind) {
-    case TILE_KIND.SHELF:
-      return TILE_CODE.SHELF;
-    case TILE_KIND.WALL:
-      return TILE_CODE.WALL;
-    case TILE_KIND.CLEARING:
-      return TILE_CODE.CLEARING;
-    case TILE_KIND.FLOOR:
-      return TILE_CODE.FLOOR;
-  }
-}
 
 export const FIRE_STATE = {
   CLEAR: 'clear',

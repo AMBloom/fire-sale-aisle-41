@@ -38,6 +38,7 @@ import {
   SPRITZ_LENGTH_TILES,
   tickSlot,
   use,
+  type PowerUpId,
   type PowerUpSlot,
 } from '../data/powerUps.ts';
 import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
@@ -112,6 +113,13 @@ export interface WarehouseTelemetrySnapshot {
   readonly driftCount: number;
   readonly pspspsCount: number;
   readonly forkliftCount: number;
+  /** The third-slot power-up (#77). */
+  readonly powerUp: {
+    readonly tool: PowerUpId | null;
+    readonly cooldownRemaining: number;
+    readonly uses: number;
+  };
+  readonly powerUpPickups: readonly { readonly id: PowerUpId; readonly col: number; readonly row: number }[];
 }
 
 interface FloatingQuipVisual {
@@ -507,6 +515,12 @@ export class WarehouseScene extends Phaser.Scene {
       driftCount: counts.driftCount,
       pspspsCount: counts.pspspsCount,
       forkliftCount: this.forklifts.length,
+      powerUp: {
+        tool: this.powerUpSlot.tool,
+        cooldownRemaining: Math.round(this.powerUpSlot.cooldownSec * 100) / 100,
+        uses: this.powerUpUses,
+      },
+      powerUpPickups: this.powerUpPickups.map((pickup) => ({ id: pickup.id, ...pickup.getGridCoord() })),
     };
   }
 
@@ -1281,6 +1295,14 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   /** Test bridge only (?test=1): end the running level without playing it, for the memory soak. */
+  /** Test bridge only: moves Brandon onto the centre of a tile. */
+  debugPlacePlayerAt(col: number, row: number): void {
+    if (this.status !== 'playing') {
+      return;
+    }
+    this.brandon?.debugPlaceAt(gridToWorldCenter({ col, row }));
+  }
+
   debugEndLevel(outcome: 'clear' | 'fail'): void {
     if (this.status !== 'playing') {
       return;

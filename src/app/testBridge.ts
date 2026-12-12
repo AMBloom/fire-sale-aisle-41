@@ -60,8 +60,17 @@ export interface FireSaleTestBridge {
     readonly textures: number;
     readonly warehouseObjects: number;
   };
+  /** The third-slot power-up and the pickups still on the floor (#77). */
+  readonly powerUp: {
+    readonly tool: string | null;
+    readonly cooldownRemaining: number;
+    readonly uses: number;
+  };
+  readonly powerUpPickups: readonly { readonly id: string; readonly col: number; readonly row: number }[];
   readonly debug: {
     endLevel(outcome: 'clear' | 'fail'): void;
+    /** Moves Brandon onto the centre of a tile, so specs can reach pickups without steering. */
+    placePlayerAt(col: number, row: number): void;
   };
 }
 
@@ -213,9 +222,20 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
         return getWarehouseScene()?.children.length ?? 0;
       },
     },
+    get powerUp() {
+      return (
+        getWarehouseScene()?.getTelemetrySnapshot().powerUp ?? { tool: null, cooldownRemaining: 0, uses: 0 }
+      );
+    },
+    get powerUpPickups() {
+      return getWarehouseScene()?.getTelemetrySnapshot().powerUpPickups ?? [];
+    },
     debug: {
       endLevel(outcome: 'clear' | 'fail'): void {
         getWarehouseScene()?.debugEndLevel(outcome);
+      },
+      placePlayerAt(col: number, row: number): void {
+        getWarehouseScene()?.debugPlacePlayerAt(col, row);
       },
     },
   };

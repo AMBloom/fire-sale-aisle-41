@@ -466,6 +466,14 @@ export class Brandon {
     return { x: this.physics.facingX, y: this.physics.facingY };
   }
 
+  /** Test bridge only: puts the cart at `point` at rest, as if it had driven there. */
+  debugPlaceAt(point: WorldPoint): void {
+    this.physics.x = point.x;
+    this.physics.y = point.y;
+    this.physics.vx = 0;
+    this.physics.vy = 0;
+  }
+
   /** True once per Q / F press (#77); the scene decides whether the slot can fire. */
   consumeSlotPress(): boolean {
     const pressed = this.pendingSlotPress;

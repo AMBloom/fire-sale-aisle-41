@@ -1,3 +1,4 @@
+import type { PowerUpId } from '../data/powerUps.ts';
 import type { DepartmentThemeId } from '../art/assetKeys.ts';
 
 export const TILE_SIZE = 32 as const;
@@ -132,12 +133,20 @@ export interface LevelEnvironmentData {
   readonly forkliftSpecs: readonly ForkliftPatrolSpec[];
 }
 
-export interface PlayerActionSnapshot {
+/** Cooldowns the cart itself owns (Drift, Pspsps). */
+export interface CartActionSnapshot {
   readonly driftCooldownRemaining: number;
   readonly driftCooldownTotal: number;
   readonly isDrifting: boolean;
   readonly pspspsCooldownRemaining: number;
   readonly pspspsCooldownTotal: number;
+}
+
+/** Everything the HUD's cooldown panel shows: the cart's cooldowns plus the power-up slot (#77). */
+export interface PlayerActionSnapshot extends CartActionSnapshot {
+  readonly slotTool: PowerUpId | null;
+  readonly slotCooldownRemaining: number;
+  readonly slotCooldownTotal: number;
 }
 
 export const GREYBOX_TEXTURES = {

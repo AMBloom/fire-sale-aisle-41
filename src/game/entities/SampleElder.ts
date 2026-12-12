@@ -126,6 +126,7 @@ export class SampleElder {
     playerFacing: WorldPoint,
     isSolid: SolidTileLookup,
     fireEngine: FireEngine,
+    decoyPoint: WorldPoint | null = null,
   ): void {
     if (this.destroyed) {
       return;
@@ -139,7 +140,8 @@ export class SampleElder {
     this.eagerLureRemainingSec = Math.max(0, this.eagerLureRemainingSec - dt);
 
     if (this.pursuitRemainingSec > 0 && this.stunSec <= 0) {
-      this.moveToward(playerPos, PURSUIT_SPEED_PX_SEC * dt, isSolid);
+      // A dropped Rotisserie Decoy (#77) outranks Brandon while it lasts.
+      this.moveToward(decoyPoint ?? playerPos, PURSUIT_SPEED_PX_SEC * dt, isSolid);
     } else if (this.eagerLureRemainingSec > 0 && !this.served && this.eagerTarget !== null) {
       this.moveToward(this.eagerTarget, LURE_SPEED_PX_SEC * dt, isSolid);
     }

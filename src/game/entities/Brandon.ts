@@ -29,7 +29,7 @@ import {
   gridToWorldCenter,
   worldToGrid,
   type GridCoord,
-  type PlayerActionSnapshot,
+  type CartActionSnapshot,
   type WorldPoint,
 } from '../world/types.ts';
 
@@ -124,6 +124,8 @@ interface BrandonKeys {
   readonly e: Phaser.Input.Keyboard.Key;
   readonly shift: Phaser.Input.Keyboard.Key;
   readonly x: Phaser.Input.Keyboard.Key;
+  readonly q: Phaser.Input.Keyboard.Key;
+  readonly f: Phaser.Input.Keyboard.Key;
 }
 
 type BrandonOverrideState = 'none' | 'toasted' | 'victory';
@@ -158,6 +160,12 @@ export class Brandon {
   private prevPspspsDown: boolean;
   private pendingDriftPress = false;
   private pendingPspspsPress = false;
+  private pendingSlotPress = false;
+  private readonly onSlotKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
+    if (!event?.repeat) {
+      this.pendingSlotPress = true;
+    }
+  };
   private readonly onDriftKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
     if (!event?.repeat) {
       this.pendingDriftPress = true;
@@ -458,7 +466,14 @@ export class Brandon {
     return { x: this.physics.facingX, y: this.physics.facingY };
   }
 
-  getActionSnapshot(): PlayerActionSnapshot {
+  /** True once per Q / F press (#77); the scene decides whether the slot can fire. */
+  consumeSlotPress(): boolean {
+    const pressed = this.pendingSlotPress;
+    this.pendingSlotPress = false;
+    return pressed;
+  }
+
+  getActionSnapshot(): CartActionSnapshot {
     return getPlayerActionSnapshot(this.physics);
   }
 
@@ -523,6 +538,8 @@ export class Brandon {
       this.keys.e.off('down', this.onPspspsKeyDown);
       this.keys.shift.off('down', this.onPspspsKeyDown);
       this.keys.x.off('down', this.onPspspsKeyDown);
+      this.keys.q.off('down', this.onSlotKeyDown);
+      this.keys.f.off('down', this.onSlotKeyDown);
     }
     if (keyboard && this.keys) {
       for (const key of Object.values(this.keys) as Phaser.Input.Keyboard.Key[]) {
@@ -566,6 +583,8 @@ export class Brandon {
       e: keyboard.addKey(KeyCodes.E),
       shift: keyboard.addKey(KeyCodes.SHIFT),
       x: keyboard.addKey(KeyCodes.X),
+      q: keyboard.addKey(KeyCodes.Q),
+      f: keyboard.addKey(KeyCodes.F),
     };
   }
 
@@ -578,6 +597,8 @@ export class Brandon {
     this.keys.e.on('down', this.onPspspsKeyDown);
     this.keys.shift.on('down', this.onPspspsKeyDown);
     this.keys.x.on('down', this.onPspspsKeyDown);
+    this.keys.q.on('down', this.onSlotKeyDown);
+    this.keys.f.on('down', this.onSlotKeyDown);
   }
 
   private readMoveInput(): { moveX: number; moveY: number } {

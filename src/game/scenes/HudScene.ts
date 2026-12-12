@@ -78,6 +78,9 @@ const DEFAULT_ACTION_SNAPSHOT: PlayerActionSnapshot = {
   isDrifting: false,
   pspspsCooldownRemaining: 0,
   pspspsCooldownTotal: 1,
+  slotTool: null,
+  slotCooldownRemaining: 0,
+  slotCooldownTotal: 1,
 };
 
 function clamp01(value: number): number {

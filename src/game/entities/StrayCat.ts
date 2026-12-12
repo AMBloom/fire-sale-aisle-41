@@ -123,7 +123,13 @@ export class StrayCat {
    * Advances cat AI, stamps paw prints, updates sprite visuals, and handles rescue on contact.
    * Returns `true` on the frame the cat is rescued.
    */
-  update(dtSec: number, playerPos: WorldPoint, hasCatnipMagnet: boolean, isSolid: SolidTileLookup): boolean {
+  update(
+    dtSec: number,
+    playerPos: WorldPoint,
+    hasCatnipMagnet: boolean,
+    isSolid: SolidTileLookup,
+    decoyPoint: WorldPoint | null = null,
+  ): boolean {
     if (this.destroyed || this.isRescued()) {
       return false;
     }
@@ -138,6 +144,7 @@ export class StrayCat {
       playerX: playerPos.x,
       playerY: playerPos.y,
       hasCatnipMagnet,
+      decoyPoint,
       isSolid,
       rng: this.rng,
     });

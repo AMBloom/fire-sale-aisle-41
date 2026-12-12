@@ -96,34 +96,36 @@ export class PowerUpPickup {
   }
 
   private drawIcon(): void {
-    const gfx = this.iconGraphics;
-    const x = this.worldX;
-    const y = this.worldY;
-    const px = (dx: number, dy: number, w: number, h: number): void => {
-      gfx.fillRect(x + dx, y + dy, w, h);
-    };
+    drawPowerUpIcon(this.iconGraphics, this.id, this.worldX, this.worldY);
+  }
+}
 
-    if (this.id === 'rotisserie_decoy') {
-      // Drumstick: outline, golden-brown meat, white bone knob.
-      gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
-      px(-6, -5, 10, 9);
-      px(3, 1, 5, 5);
-      gfx.fillStyle(toColorNumber(PALETTE.cardboardWarm), 1);
-      px(-5, -4, 8, 7);
-      gfx.fillStyle(toColorNumber(PALETTE.amberGold), 1);
-      px(-4, -3, 3, 2);
-      gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
-      px(4, 2, 3, 3);
-    } else {
-      // Spray can: outline, mint body, white nozzle and label stripe.
-      gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
-      px(-4, -6, 8, 13);
-      px(-2, -8, 4, 3);
-      gfx.fillStyle(toColorNumber(PALETTE.crtMint), 1);
-      px(-3, -5, 6, 11);
-      gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
-      px(-1, -7, 2, 2);
-      px(-3, -1, 6, 2);
-    }
+/** Placeholder pixel icon for a power-up, centred on (x, y). Also used for the dropped decoy. */
+export function drawPowerUpIcon(gfx: Phaser.GameObjects.Graphics, id: PowerUpId, x: number, y: number): void {
+  const px = (dx: number, dy: number, w: number, h: number): void => {
+    gfx.fillRect(x + dx, y + dy, w, h);
+  };
+
+  if (id === 'rotisserie_decoy') {
+    // Drumstick: outline, golden-brown meat, white bone knob.
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    px(-6, -5, 10, 9);
+    px(3, 1, 5, 5);
+    gfx.fillStyle(toColorNumber(PALETTE.cardboardWarm), 1);
+    px(-5, -4, 8, 7);
+    gfx.fillStyle(toColorNumber(PALETTE.amberGold), 1);
+    px(-4, -3, 3, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(4, 2, 3, 3);
+  } else {
+    // Spray can: outline, mint body, white nozzle and label stripe.
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    px(-4, -6, 8, 13);
+    px(-2, -8, 4, 3);
+    gfx.fillStyle(toColorNumber(PALETTE.crtMint), 1);
+    px(-3, -5, 6, 11);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(-1, -7, 2, 2);
+    px(-3, -1, 6, 2);
   }
 }

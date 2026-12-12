@@ -1,4 +1,4 @@
-import { TILE_SIZE, type PlayerActionSnapshot, type WorldPoint } from '../world/types.ts';
+import { TILE_SIZE, type CartActionSnapshot, type WorldPoint } from '../world/types.ts';
 
 export const PLAYER_HALF_SIZE = 11;
 export const CORNER_SLIDE_MAX_PX = 6;
@@ -421,7 +421,7 @@ export function stepCartPhysics(
 /**
  * Returns a read-only snapshot of Drift and Pspsps cooldown timers for the HUD.
  */
-export function getPlayerActionSnapshot(state: CartPhysicsState): PlayerActionSnapshot {
+export function getPlayerActionSnapshot(state: CartPhysicsState): CartActionSnapshot {
   return {
     driftCooldownRemaining: state.driftCooldownSec,
     driftCooldownTotal: DRIFT_COOLDOWN_SEC,

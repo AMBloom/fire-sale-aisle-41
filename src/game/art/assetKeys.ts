@@ -40,6 +40,7 @@ export const SPRITE_KEYS = {
   vfxDriftSpark: 'vfx-drift-spark',
   vfxStatusIcons: 'vfx-status-icons',
   cakeMega41: 'cake-mega-41',
+  cameoSam: 'cameo-sam',
 } as const;
 
 /** Relative static sprite paths (never leading `/`) compatible with `base: './'` deployments. */
@@ -154,6 +155,8 @@ export const ANIM_KEYS = {
   vfxDriftSpark: 'anim-vfx-drift-spark',
   cakeFlicker: 'anim-cake-mega-41-flicker',
   landmarkTvFlicker: 'anim-landmark-tech-tv-flicker',
+  cameoSamCalm: 'anim-cameo-sam-calm',
+  cameoSamEngulfed: 'anim-cameo-sam-engulfed',
 } as const;
 
 export interface DepartmentTileKeys {

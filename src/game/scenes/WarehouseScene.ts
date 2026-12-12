@@ -13,6 +13,7 @@ import {
   type DepartmentThemeId,
 } from '../art/assetKeys.ts';
 import { ensureFallbackTextures } from '../art/assetLoader.ts';
+import { generateCameoTextures } from '../art/cameoFactory.ts';
 import { generateCartTextures } from '../art/cartFactory.ts';
 import { generateDepartmentTiles } from '../art/departmentTiles.ts';
 import { generateForkliftTextures } from '../art/forkliftFactory.ts';
@@ -193,6 +194,7 @@ export class WarehouseScene extends Phaser.Scene {
     ensureFallbackTextures(this);
     generateDepartmentTiles(this);
     generateLandmarkTextures(this);
+    generateCameoTextures(this);
     generateCartTextures(this);
     generateForkliftTextures(this);
     generateVfxTextures(this);
@@ -1310,6 +1312,10 @@ export class WarehouseScene extends Phaser.Scene {
     const bounds = textObj.getBounds();
     const boxW = Math.max(48, Math.ceil(bounds.width) + 12);
     const boxH = Math.max(20, Math.ceil(bounds.height) + 8);
+    const worldW = (this.run.maze?.cols ?? 30) * TILE_SIZE;
+    const minCenterX = Math.ceil(boxW / 2) + 8;
+    const maxCenterX = Math.max(minCenterX, worldW - Math.ceil(boxW / 2) - 8);
+    const clampedX = Math.max(minCenterX, Math.min(maxCenterX, startX));
 
     const bg = this.add.rectangle(0, 0, boxW, boxH, toColorNumber(PALETTE.outline), 0.92);
     const border = this.add
@@ -1317,7 +1323,7 @@ export class WarehouseScene extends Phaser.Scene {
       .setStrokeStyle(1, toColorNumber(payload.accentHex), 1)
       .setFillStyle(toColorNumber(PALETTE.rackDeep), 0.94);
 
-    const container = this.add.container(startX, startY, [bg, border, textObj]).setDepth(30);
+    const container = this.add.container(clampedX, startY, [bg, border, textObj]).setDepth(30);
 
     this.run.floatingQuips.push({
       container,

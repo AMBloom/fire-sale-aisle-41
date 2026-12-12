@@ -263,7 +263,6 @@ export class AudioDirector {
       return;
     }
     const groove = this.currentGroove;
-    this.pendingStart = false;
 
     const transport = Tone.getTransport();
     transport.swing = groove.swing;
@@ -279,9 +278,14 @@ export class AudioDirector {
     this.engine.stopTransport();
     this.barScheduler.start();
 
-    if (!this.isGamePaused && !this.levelEnded) {
-      this.engine.startTransport();
+    if (this.isGamePaused || this.levelEnded) {
+      // Resuming the game restarts the transport; nothing to keep.
+      this.pendingStart = false;
+      return;
     }
+    // Keep the request until the transport really starts: with a suspended AudioContext
+    // startTransport declines, and AUDIO_UNLOCKED retries once the context is running.
+    this.pendingStart = !this.engine.startTransport();
   }
 
   private handleCatRescued(totalRescued: number): void {
@@ -316,8 +320,8 @@ export class AudioDirector {
       this.sfx.silenceAmbience();
       this.engine.pauseTransport();
     } else if (!this.levelEnded) {
-      if (this.initialized) {
-        this.engine.startTransport();
+      if (this.initialized && !this.engine.startTransport()) {
+        this.pendingStart = true;
       }
       this.syncFireAmbience();
     }

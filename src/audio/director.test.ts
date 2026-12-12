@@ -22,6 +22,41 @@ vi.mock('tone', () => ({
   now: () => 0,
 }));
 
+/** A director over `engine` with a mock mixer and stubbed synth racks, so init() allocates no Web Audio. */
+function makeStubbedDirector(engine: AudioEngine): AudioDirector {
+  const fakeBus = {} as Tone.ToneAudioNode;
+  const mockMixer = {
+    getBusInput: vi.fn(() => fakeBus),
+    setStemActive: vi.fn(),
+    setMusicFilterCutoff: vi.fn(),
+    setMusicDucking: vi.fn(),
+    getControlState: vi.fn(() => ({
+      masterMuted: false,
+      musicMuted: false,
+      sfxMuted: false,
+      musicVolumeDb: 0,
+      sfxVolumeDb: 0,
+    })),
+  } as unknown as StemMixer;
+
+  const director = new AudioDirector(engine, mockMixer);
+  const internals = director as unknown as Record<string, Record<string, () => void>>;
+  const stubs: Record<string, string[]> = {
+    drums: ['init', 'setStyle', 'dispose'],
+    bass: ['init', 'setStyle', 'dispose'],
+    keys: ['init', 'setStyle', 'dispose'],
+    lead: ['init', 'setStyle', 'dispose'],
+    vinylFx: ['init', 'dispose'],
+    sfx: ['init', 'silenceAmbience', 'setFireProximity', 'dispose'],
+  };
+  for (const [rack, methods] of Object.entries(stubs)) {
+    for (const method of methods) {
+      vi.spyOn(internals[rack] as Record<string, () => void>, method).mockImplementation(() => {});
+    }
+  }
+  return director;
+}
+
 describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
   let director: AudioDirector | null = null;
   let mixer: StemMixer | null = null;
@@ -67,21 +102,6 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
 
   it('calls engine.stopTransport() before engine.startTransport() during applyGrooveAndStart()', () => {
     const callOrder: string[] = [];
-    const fakeBus = {} as Tone.ToneAudioNode;
-    const mockMixer = {
-      getBusInput: vi.fn(() => fakeBus),
-      setStemActive: vi.fn(),
-      setMusicFilterCutoff: vi.fn(),
-      setMusicDucking: vi.fn(),
-      getControlState: vi.fn(() => ({
-        masterMuted: false,
-        musicMuted: false,
-        sfxMuted: false,
-        musicVolumeDb: 0,
-        sfxVolumeDb: 0,
-      })),
-    } as unknown as StemMixer;
-
     const mockEngine = {
       setBpm: vi.fn(),
       stopTransport: vi.fn(() => callOrder.push('stop')),
@@ -89,43 +109,44 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
       pauseTransport: vi.fn(() => callOrder.push('pause')),
     } as unknown as AudioEngine;
 
-    director = new AudioDirector(mockEngine, mockMixer);
-    // Stub synth racks so init() does not allocate real Web Audio nodes in Node.
-    const internals = director as unknown as {
-      drums: { init: () => void; setStyle: () => void; dispose: () => void };
-      bass: { init: () => void; setStyle: () => void; dispose: () => void };
-      keys: { init: () => void; setStyle: () => void; dispose: () => void };
-      lead: { init: () => void; setStyle: () => void; dispose: () => void };
-      vinylFx: { init: () => void; playScratch: () => void; dispose: () => void };
-      sfx: {
-        init: () => void;
-        silenceAmbience: () => void;
-        setFireProximity: () => void;
-        dispose: () => void;
-      };
-    };
-    vi.spyOn(internals.drums, 'init').mockImplementation(() => {});
-    vi.spyOn(internals.drums, 'setStyle').mockImplementation(() => {});
-    vi.spyOn(internals.drums, 'dispose').mockImplementation(() => {});
-    vi.spyOn(internals.bass, 'init').mockImplementation(() => {});
-    vi.spyOn(internals.bass, 'setStyle').mockImplementation(() => {});
-    vi.spyOn(internals.bass, 'dispose').mockImplementation(() => {});
-    vi.spyOn(internals.keys, 'init').mockImplementation(() => {});
-    vi.spyOn(internals.keys, 'setStyle').mockImplementation(() => {});
-    vi.spyOn(internals.keys, 'dispose').mockImplementation(() => {});
-    vi.spyOn(internals.lead, 'init').mockImplementation(() => {});
-    vi.spyOn(internals.lead, 'setStyle').mockImplementation(() => {});
-    vi.spyOn(internals.lead, 'dispose').mockImplementation(() => {});
-    vi.spyOn(internals.vinylFx, 'init').mockImplementation(() => {});
-    vi.spyOn(internals.vinylFx, 'dispose').mockImplementation(() => {});
-    vi.spyOn(internals.sfx, 'init').mockImplementation(() => {});
-    vi.spyOn(internals.sfx, 'silenceAmbience').mockImplementation(() => {});
-    vi.spyOn(internals.sfx, 'setFireProximity').mockImplementation(() => {});
-    vi.spyOn(internals.sfx, 'dispose').mockImplementation(() => {});
-
+    director = makeStubbedDirector(mockEngine);
     director.init();
     eventBus.emit('LEVEL_START', { level: 2, department: 'Bakery & Rotisserie', seed: 42 });
 
     expect(callOrder).toEqual(['stop', 'start']);
+  });
+
+  // #15 / #14: the losing order reproduced in the browser. The level starts, the director initializes
+  // while the AudioContext is still suspended (startTransport declines), then the context starts
+  // running. The music should start then; today the start request was already spent and it stays off.
+  // Marked `fails` until #16 keeps the request alive; #16 turns it into a plain `it`.
+  it.fails('starts the transport once the engine is running, after init() ran while it was suspended', () => {
+    let transportStarted = false;
+    const engine = {
+      state: 'uninitialized',
+      setBpm: vi.fn(),
+      stopTransport: vi.fn(() => {
+        transportStarted = false;
+      }),
+      pauseTransport: vi.fn(),
+      // Like AudioEngine.startTransport: silently declines unless the engine is running.
+      startTransport: vi.fn(function (this: { state: string }) {
+        if (this.state === 'running') {
+          transportStarted = true;
+        }
+      }),
+    };
+
+    director = makeStubbedDirector(engine as unknown as AudioEngine);
+
+    eventBus.emit('LEVEL_START', { level: 1, department: 'Produce & Entry', seed: 41 });
+    engine.state = 'suspended';
+    director.init();
+    expect(transportStarted).toBe(false);
+
+    engine.state = 'running';
+    eventBus.emit('AUDIO_UNLOCKED', { state: 'running' });
+
+    expect(transportStarted).toBe(true);
   });
 });

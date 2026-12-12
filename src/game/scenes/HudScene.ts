@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { AudioBridge } from '../../app/audioBridge.ts';
 import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { eventBus } from '../../state/eventBus.ts';
 import { store, type ActiveSampleModifier } from '../../state/store.ts';
@@ -53,6 +54,11 @@ const COOLDOWN_H = 46;
 const COOLDOWN_BAR_X = 112;
 const COOLDOWN_BAR_W = 124;
 const COOLDOWN_BAR_H = 10;
+
+// Region 5: Bottom-Right Audio Control Pill
+const AUDIO_PILL_X = 726;
+const AUDIO_PILL_W = 224;
+const AUDIO_PILL_H = 34;
 
 const DEFAULT_DEPARTMENTS: Readonly<Record<number, string>> = {
   1: 'Produce & Entry',
@@ -114,6 +120,7 @@ function drawPanelFrame(
  */
 export class HudScene extends Phaser.Scene {
   private flags: AppFlags = readFlags('');
+  private audioBridge: AudioBridge | undefined;
   private departmentName = DEFAULT_DEPARTMENTS[1] ?? 'Produce & Entry';
   private latestSnapshot: MinimapSnapshot | null = null;
   private latestActionSnapshot: PlayerActionSnapshot = DEFAULT_ACTION_SNAPSHOT;
@@ -150,15 +157,23 @@ export class HudScene extends Phaser.Scene {
   private minimapDynamicGfx: Phaser.GameObjects.Graphics | null = null;
 
   // Bottom-Left Cooldown objects
+  private cooldownFrameGfx: Phaser.GameObjects.Graphics | null = null;
   private cooldownBarsGfx: Phaser.GameObjects.Graphics | null = null;
   private driftLabelText: Phaser.GameObjects.Text | null = null;
   private pspspsLabelText: Phaser.GameObjects.Text | null = null;
+
+  // Bottom-Right Audio Control Pill objects
+  private audioPillContainer: Phaser.GameObjects.Container | null = null;
+  private audioMasterText: Phaser.GameObjects.Text | null = null;
+  private audioMusicText: Phaser.GameObjects.Text | null = null;
+  private audioSfxText: Phaser.GameObjects.Text | null = null;
 
   // Subscriptions
   private unsubStore: (() => void) | null = null;
   private unsubMinimap: (() => void) | null = null;
   private unsubShopping: (() => void) | null = null;
   private unsubLevelStart: (() => void) | null = null;
+  private unsubAudioMute: (() => void) | null = null;
 
   constructor() {
     super({ key: SCENE_KEYS.HUD });
@@ -166,6 +181,7 @@ export class HudScene extends Phaser.Scene {
 
   create(): void {
     this.flags = (this.registry.get('appFlags') as AppFlags | undefined) ?? readFlags();
+    this.audioBridge = this.registry.get('audioBridge') as AudioBridge | undefined;
     this.elapsedSec = 0;
     this.minimapPulseAccumSec = 0;
     this.samplePillThrottleAccumSec = 0;
@@ -186,9 +202,11 @@ export class HudScene extends Phaser.Scene {
     this.buildNotepadAndSamples();
     this.buildMinimapPanel();
     this.buildCooldownPanel();
+    this.buildAudioPill();
 
     this.bindSubscriptions();
     this.syncFromStore();
+    this.syncAudioPillVisual();
     this.redrawCooldownBars(this.latestActionSnapshot);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -387,6 +405,7 @@ export class HudScene extends Phaser.Scene {
   private buildCooldownPanel(): void {
     const frameGfx = this.add.graphics().setDepth(50);
     drawPanelFrame(frameGfx, COOLDOWN_X, COOLDOWN_Y, COOLDOWN_W, COOLDOWN_H);
+    this.cooldownFrameGfx = frameGfx;
 
     this.driftLabelText = this.add
       .text(COOLDOWN_X + 10, COOLDOWN_Y + 9, 'SPACE: DRIFT', {
@@ -409,6 +428,66 @@ export class HudScene extends Phaser.Scene {
       .setDepth(51);
 
     this.cooldownBarsGfx = this.add.graphics().setDepth(51);
+  }
+
+  private buildAudioPill(): void {
+    const pillY = this.flags.debug ? 472 : 498;
+    const container = this.add.container(AUDIO_PILL_X, pillY).setDepth(52);
+
+    const frameGfx = this.add.graphics();
+    drawPanelFrame(frameGfx, 0, 0, AUDIO_PILL_W, AUDIO_PILL_H);
+    container.add(frameGfx);
+
+    const makeToggleButton = (
+      x: number,
+      w: number,
+      initialLabel: string,
+      onClick: () => void,
+    ): Phaser.GameObjects.Text => {
+      const btnBg = this.add
+        .rectangle(x, 6, w, 22, toColorNumber(PALETTE.voidBlack), 0.92)
+        .setOrigin(0, 0)
+        .setStrokeStyle(1, toColorNumber(PALETTE.rackHighlight), 1)
+        .setInteractive({ useHandCursor: true });
+
+      btnBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        pointer.event.stopPropagation();
+        void this.audioBridge?.unlock();
+        onClick();
+      });
+
+      const label = this.add
+        .text(Math.round(x + w / 2), 17, initialLabel, {
+          fontFamily: MONO_FONT,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: PALETTE.crtBrightGreen,
+        })
+        .setOrigin(0.5);
+
+      container.add([btnBg, label]);
+      return label;
+    };
+
+    this.audioMasterText = makeToggleButton(6, 128, '[M] AUDIO: ON', () => {
+      this.audioBridge?.toggleMasterMute();
+    });
+    this.audioMusicText = makeToggleButton(138, 38, 'MUS', () => {
+      if (!this.audioBridge) {
+        return;
+      }
+      const control = this.audioBridge.getControlState();
+      this.audioBridge.setMusicMute(!control.musicMuted);
+    });
+    this.audioSfxText = makeToggleButton(180, 38, 'SFX', () => {
+      if (!this.audioBridge) {
+        return;
+      }
+      const control = this.audioBridge.getControlState();
+      this.audioBridge.setSfxMute(!control.sfxMuted);
+    });
+
+    this.audioPillContainer = container;
   }
 
   private bindSubscriptions(): void {
@@ -446,10 +525,15 @@ export class HudScene extends Phaser.Scene {
       this.resetStaticMinimapCache();
       this.syncFromStore();
     });
+
+    this.unsubAudioMute = eventBus.on('AUDIO_MUTE_CHANGED', () => {
+      this.syncAudioPillVisual();
+    });
   }
 
   private syncFromStore(): void {
     this.updateLevelDeptLabel();
+    this.syncBottomPanelVisibility();
 
     const score = store.score;
     if (score !== this.lastScore) {
@@ -467,6 +551,35 @@ export class HudScene extends Phaser.Scene {
     this.refreshShoppingNotepad();
     this.samplePillThrottleAccumSec = 0;
     this.redrawSamplePills(store.activeSampleModifiers);
+  }
+
+  private syncBottomPanelVisibility(): void {
+    const showBottomPanels = !store.isDialoguePaused;
+    this.cooldownFrameGfx?.setVisible(showBottomPanels);
+    this.cooldownBarsGfx?.setVisible(showBottomPanels);
+    this.driftLabelText?.setVisible(showBottomPanels);
+    this.pspspsLabelText?.setVisible(showBottomPanels);
+    this.audioPillContainer?.setVisible(showBottomPanels);
+  }
+
+  private syncAudioPillVisual(): void {
+    const state = this.audioBridge?.getControlState();
+    const masterMuted = state?.masterMuted ?? false;
+    const musicMuted = state?.musicMuted ?? false;
+    const sfxMuted = state?.sfxMuted ?? false;
+
+    if (this.audioMasterText) {
+      this.audioMasterText.setText(masterMuted ? '[M] MUTED' : '[M] AUDIO: ON');
+      this.audioMasterText.setColor(masterMuted ? PALETTE.hazardRed : PALETTE.crtBrightGreen);
+    }
+    if (this.audioMusicText) {
+      this.audioMusicText.setText('MUS');
+      this.audioMusicText.setColor(masterMuted || musicMuted ? PALETTE.steelMid : PALETTE.crtMint);
+    }
+    if (this.audioSfxText) {
+      this.audioSfxText.setText('SFX');
+      this.audioSfxText.setColor(masterMuted || sfxMuted ? PALETTE.steelMid : PALETTE.flameGold);
+    }
   }
 
   private updateLevelDeptLabel(): void {
@@ -922,11 +1035,13 @@ export class HudScene extends Phaser.Scene {
     this.unsubMinimap?.();
     this.unsubShopping?.();
     this.unsubLevelStart?.();
+    this.unsubAudioMute?.();
 
     this.unsubStore = null;
     this.unsubMinimap = null;
     this.unsubShopping = null;
     this.unsubLevelStart = null;
+    this.unsubAudioMute = null;
 
     this.levelDeptText = null;
     this.scoreText = null;
@@ -943,9 +1058,14 @@ export class HudScene extends Phaser.Scene {
     this.minimapStaticGfx = null;
     this.minimapDynamicGfx = null;
 
+    this.cooldownFrameGfx = null;
     this.cooldownBarsGfx = null;
     this.driftLabelText = null;
     this.pspspsLabelText = null;
+    this.audioPillContainer = null;
+    this.audioMasterText = null;
+    this.audioMusicText = null;
+    this.audioSfxText = null;
 
     this.latestSnapshot = null;
     this.strikeProgressById.clear();

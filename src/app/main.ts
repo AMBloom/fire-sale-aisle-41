@@ -11,6 +11,12 @@ export interface FireSaleTestBridge {
   readonly audio: {
     readonly state: string;
     readonly masterMuted: boolean;
+    readonly musicMuted: boolean;
+    readonly sfxMuted: boolean;
+    readonly bpm: number;
+    readonly directorRunning: boolean;
+    readonly activeStems: readonly string[];
+    readonly urgency: number;
   };
   readonly canvas: {
     readonly width: number;
@@ -69,6 +75,16 @@ function bootstrap(): void {
   window.addEventListener('keydown', handleFirstGesture, { passive: true });
   window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
 
+  const handleGlobalKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (event.code === 'KeyM') {
+      audioBridge.toggleMasterMute();
+    }
+  };
+  window.addEventListener('keydown', handleGlobalKeyDown);
+
   if (flags.test) {
     const getWarehouseScene = (): WarehouseScene | null => {
       const candidate = game.scene.getScene(SCENE_KEYS.WAREHOUSE);
@@ -91,7 +107,25 @@ function bootstrap(): void {
           return audioBridge.engine.state;
         },
         get masterMuted(): boolean {
-          return audioBridge.mixer.isMasterMuted();
+          return audioBridge.getControlState().masterMuted;
+        },
+        get musicMuted(): boolean {
+          return audioBridge.getControlState().musicMuted;
+        },
+        get sfxMuted(): boolean {
+          return audioBridge.getControlState().sfxMuted;
+        },
+        get bpm(): number {
+          return audioBridge.getDirectorSnapshot().bpm;
+        },
+        get directorRunning(): boolean {
+          return audioBridge.getDirectorSnapshot().isRunning;
+        },
+        get activeStems(): readonly string[] {
+          return audioBridge.getDirectorSnapshot().activeStems;
+        },
+        get urgency(): number {
+          return audioBridge.getDirectorSnapshot().urgency;
         },
       },
       canvas: {

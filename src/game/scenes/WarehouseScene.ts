@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { AudioBridge } from '../../app/audioBridge.ts';
 import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { type CatCoat, eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
@@ -104,6 +105,7 @@ interface FloatingQuipVisual {
  */
 export class WarehouseScene extends Phaser.Scene {
   private flags: AppFlags = readFlags('');
+  private audioBridge: AudioBridge | undefined;
   private currentLevel = 1;
   private currentSeed = 41;
   private status: WarehousePlayStatus = 'playing';
@@ -172,6 +174,7 @@ export class WarehouseScene extends Phaser.Scene {
     registerAllAnimations(this);
 
     this.flags = (this.registry.get('appFlags') as AppFlags | undefined) ?? readFlags();
+    this.audioBridge = this.registry.get('audioBridge') as AudioBridge | undefined;
     const initialLevel = store.levelIndex || this.flags.level;
     const initialSeed = store.seed || (this.flags.seed ?? 41);
 
@@ -275,10 +278,14 @@ export class WarehouseScene extends Phaser.Scene {
     const hasSampleComa = activeModifiers.some((mod) => mod.effectId === 'sample_coma');
     const cartMods = computeCartModifiersFromState(store.catsRescued, activeModifiers, hasPursuitSnag);
 
+    const directorRunning = this.audioBridge?.getDirectorSnapshot().isRunning ?? false;
+    const beatPulse = directorRunning ? this.audioBridge?.getBeatPulse() : undefined;
+
     const step = this.brandon.update(dtSec, isSolid, {
       modifiers: cartMods,
       catsRescued: store.catsRescued,
       hasSampleComa,
+      beatPulse,
     });
     if (step.movedDistancePx > 0) {
       this.trackCanvas.stampCartGroove(step.prevX, step.prevY, step.x, step.y, step.isDrifting);

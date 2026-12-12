@@ -1,9 +1,21 @@
 import * as Tone from 'tone';
-import { BUS_IDS, type BusId, type StemChannelState, type StemId } from './types.ts';
+import {
+  BUS_IDS,
+  STEM_IDS,
+  type AudioBusControlState,
+  type BusId,
+  type StemChannelState,
+  type StemId,
+} from './types.ts';
 
 const MIN_DB = -60;
 const MAX_DB = 6;
+const MIN_FILTER_HZ = 200;
+const MAX_FILTER_HZ = 18000;
+const DEFAULT_FILTER_HZ = 1800;
 const STEM_FADE_SEC = 0.04;
+const DUCK_FADE_SEC = 0.08;
+const DUCK_GAIN = 0.32;
 
 interface ChannelEntry {
   state: StemChannelState;
@@ -21,6 +33,8 @@ const DEFAULT_CHANNEL_SPECS: ReadonlyArray<{ id: BusId; label: string; active: b
   { id: 'sfx', label: 'Arcade SFX', active: true },
 ];
 
+const STEM_SET: ReadonlySet<BusId> = new Set<BusId>(STEM_IDS);
+
 function clampDb(db: number): number {
   if (!Number.isFinite(db)) {
     return 0;
@@ -28,13 +42,32 @@ function clampDb(db: number): number {
   return Math.max(MIN_DB, Math.min(MAX_DB, db));
 }
 
+function clampFilterHz(freqHz: number): number {
+  if (!Number.isFinite(freqHz)) {
+    return DEFAULT_FILTER_HZ;
+  }
+  return Math.max(MIN_FILTER_HZ, Math.min(MAX_FILTER_HZ, freqHz));
+}
+
 /**
  * Multi-stem mixer managing the 5 musical stems (`drums`, `bass`, `keys`, `hats`, `lead`)
- * plus the `sfx` bus. Allocates Tone.js nodes lazily inside `init(masterBus)`.
+ * routed through a shared music sub-bus (ducking gain + urgency low-pass filter + music volume),
+ * plus the `sfx` bus wired directly to `masterBus` so music filtering never dulls 8-bit SFX.
+ * Allocates zero Tone.js nodes until `init(masterBus)` is invoked.
  */
 export class StemMixer {
   private readonly channels = new Map<BusId, ChannelEntry>();
   private masterMuted = false;
+  private musicMuted = false;
+  private sfxMuted = false;
+  private musicVolumeDb = 0;
+  private sfxVolumeDb = 0;
+  private musicDucking = false;
+  private musicFilterCutoffHz = DEFAULT_FILTER_HZ;
+
+  private musicBusInput: Tone.Gain | null = null;
+  private musicFilter: Tone.Filter | null = null;
+  private musicBusVolume: Tone.Volume | null = null;
 
   constructor() {
     for (const spec of DEFAULT_CHANNEL_SPECS) {
@@ -54,21 +87,45 @@ export class StemMixer {
   }
 
   /**
-   * Lazily allocates Tone.js gain/volume nodes for each bus and connects them to `masterBus`.
+   * Lazily allocates Tone.js gain/filter/volume nodes for each bus and connects them to `masterBus`.
    */
   init(masterBus: Tone.ToneAudioNode): void {
     this.dispose();
 
+    const musicBusInput = new Tone.Gain(this.musicDucking ? DUCK_GAIN : 1);
+    const musicFilter = new Tone.Filter({
+      frequency: this.musicFilterCutoffHz,
+      type: 'lowpass',
+      rolloff: -12,
+      Q: 0.9,
+    });
+    const musicBusVolume = new Tone.Volume(this.musicVolumeDb);
+    musicBusVolume.mute = this.musicMuted || this.masterMuted;
+    musicBusInput.chain(musicFilter, musicBusVolume, masterBus);
+
+    this.musicBusInput = musicBusInput;
+    this.musicFilter = musicFilter;
+    this.musicBusVolume = musicBusVolume;
+
     for (const id of BUS_IDS) {
       const entry = this.requireChannel(id);
+      const isStem = STEM_SET.has(id);
       const inputGain = new Tone.Gain(1);
       const gateGain = new Tone.Gain(entry.state.active ? 1 : 0);
-      const volumeNode = new Tone.Volume(entry.state.volume);
-      volumeNode.mute = entry.state.muted || this.masterMuted;
+      const volumeNode = new Tone.Volume(isStem ? entry.state.volume : this.sfxVolumeDb);
+
+      if (!isStem) {
+        entry.state.volume = this.sfxVolumeDb;
+        entry.state.muted = this.sfxMuted;
+      }
+
+      volumeNode.mute = isStem
+        ? entry.state.muted || this.masterMuted
+        : entry.state.muted || this.sfxMuted || this.masterMuted;
 
       inputGain.connect(gateGain);
       gateGain.connect(volumeNode);
-      volumeNode.connect(masterBus);
+      volumeNode.connect(isStem ? musicBusInput : masterBus);
 
       entry.inputGain = inputGain;
       entry.gateGain = gateGain;
@@ -94,17 +151,19 @@ export class StemMixer {
   setMute(id: BusId, muted: boolean): void {
     const entry = this.requireChannel(id);
     entry.state.muted = muted;
-    if (entry.volumeNode) {
-      entry.volumeNode.mute = entry.state.muted || this.masterMuted;
+    if (id === 'sfx') {
+      this.sfxMuted = muted;
     }
+    this.syncChannelMute(id, entry);
   }
 
   setMasterMute(muted: boolean): void {
     this.masterMuted = muted;
-    for (const entry of this.channels.values()) {
-      if (entry.volumeNode) {
-        entry.volumeNode.mute = entry.state.muted || this.masterMuted;
-      }
+    if (this.musicBusVolume) {
+      this.musicBusVolume.mute = this.musicMuted || this.masterMuted;
+    }
+    for (const [id, entry] of this.channels.entries()) {
+      this.syncChannelMute(id, entry);
     }
   }
 
@@ -112,10 +171,75 @@ export class StemMixer {
     return this.masterMuted;
   }
 
+  setMusicMute(muted: boolean): void {
+    this.musicMuted = muted;
+    if (this.musicBusVolume) {
+      this.musicBusVolume.mute = this.musicMuted || this.masterMuted;
+    }
+  }
+
+  isMusicMuted(): boolean {
+    return this.musicMuted;
+  }
+
+  setSfxMute(muted: boolean): void {
+    this.sfxMuted = muted;
+    const sfxEntry = this.requireChannel('sfx');
+    sfxEntry.state.muted = muted;
+    this.syncChannelMute('sfx', sfxEntry);
+  }
+
+  isSfxMuted(): boolean {
+    return this.sfxMuted;
+  }
+
+  setMusicVolume(db: number, rampTime?: number): void {
+    const clamped = clampDb(db);
+    this.musicVolumeDb = clamped;
+    if (!this.musicBusVolume) {
+      return;
+    }
+    if (rampTime !== undefined && rampTime > 0) {
+      this.musicBusVolume.volume.rampTo(clamped, rampTime);
+    } else {
+      this.musicBusVolume.volume.value = clamped;
+    }
+  }
+
+  setSfxVolume(db: number, rampTime?: number): void {
+    const clamped = clampDb(db);
+    this.sfxVolumeDb = clamped;
+    this.setVolume('sfx', clamped, rampTime);
+  }
+
+  setMusicFilterCutoff(freqHz: number, rampTime: number = 0.12): void {
+    const clamped = clampFilterHz(freqHz);
+    this.musicFilterCutoffHz = clamped;
+    if (!this.musicFilter) {
+      return;
+    }
+    if (rampTime > 0) {
+      this.musicFilter.frequency.rampTo(clamped, rampTime);
+    } else {
+      this.musicFilter.frequency.value = clamped;
+    }
+  }
+
+  setMusicDucking(ducked: boolean): void {
+    this.musicDucking = ducked;
+    if (!this.musicBusInput) {
+      return;
+    }
+    this.musicBusInput.gain.rampTo(ducked ? DUCK_GAIN : 1, DUCK_FADE_SEC);
+  }
+
   setVolume(id: BusId, db: number, rampTime?: number): void {
     const entry = this.requireChannel(id);
     const clamped = clampDb(db);
     entry.state.volume = clamped;
+    if (id === 'sfx') {
+      this.sfxVolumeDb = clamped;
+    }
 
     if (!entry.volumeNode) {
       return;
@@ -136,6 +260,16 @@ export class StemMixer {
     return BUS_IDS.map((id) => ({ ...this.requireChannel(id).state }));
   }
 
+  getControlState(): AudioBusControlState {
+    return {
+      masterMuted: this.masterMuted,
+      musicMuted: this.musicMuted,
+      sfxMuted: this.sfxMuted,
+      musicVolumeDb: this.musicVolumeDb,
+      sfxVolumeDb: this.sfxVolumeDb,
+    };
+  }
+
   dispose(): void {
     for (const entry of this.channels.values()) {
       entry.inputGain?.dispose();
@@ -145,6 +279,22 @@ export class StemMixer {
       entry.gateGain = null;
       entry.volumeNode = null;
     }
+    this.musicBusInput?.dispose();
+    this.musicFilter?.dispose();
+    this.musicBusVolume?.dispose();
+    this.musicBusInput = null;
+    this.musicFilter = null;
+    this.musicBusVolume = null;
+  }
+
+  private syncChannelMute(id: BusId, entry: ChannelEntry): void {
+    if (!entry.volumeNode) {
+      return;
+    }
+    const isStem = STEM_SET.has(id);
+    entry.volumeNode.mute = isStem
+      ? entry.state.muted || this.masterMuted
+      : entry.state.muted || this.sfxMuted || this.masterMuted;
   }
 
   private requireChannel(id: BusId): ChannelEntry {

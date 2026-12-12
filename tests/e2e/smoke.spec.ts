@@ -5,6 +5,12 @@ interface FireSaleSnapshot {
   audio: {
     state: string;
     masterMuted: boolean;
+    musicMuted: boolean;
+    sfxMuted: boolean;
+    bpm: number;
+    directorRunning: boolean;
+    activeStems: string[];
+    urgency: number;
   };
   canvas: {
     width: number;
@@ -204,8 +210,32 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
     return (
       win.__fireSale?.activeScene === 'WarehouseScene' &&
       win.__fireSale?.status === 'playing' &&
-      win.__fireSale?.dialogueActive === false
+      win.__fireSale?.dialogueActive === false &&
+      win.__fireSale?.audio.state === 'running' &&
+      win.__fireSale?.audio.directorRunning === true
     );
+  });
+
+  const audioBeforeMute = await page.evaluate(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.audio;
+  });
+  expect(audioBeforeMute?.state).toBe('running');
+  expect(audioBeforeMute?.directorRunning).toBe(true);
+  expect(audioBeforeMute?.bpm).toBe(88);
+  expect(audioBeforeMute?.activeStems).toEqual(['drums', 'bass']);
+  expect(audioBeforeMute?.masterMuted).toBe(false);
+
+  // Verify global KeyM mute toggle and un-toggle.
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.audio.masterMuted === true;
+  });
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.audio.masterMuted === false;
   });
 
   const preActionTelemetry = await page.evaluate(() => {

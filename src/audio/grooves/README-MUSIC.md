@@ -87,13 +87,14 @@ Brandon rescues up to **3 stray cats** per level. As each cat hops into the shop
 
 If you sketch a beat, bassline, or melody in a DAW (Ableton, Logic, FL Studio, GarageBand) or record from a MIDI keyboard:
 
-1. Export your 1-bar or 2-bar loop as a standard `.mid` file.
-2. Run the converter script from the repo root:
+1. Export your 1-bar or 2-bar loop as a standard `.mid` file (SMF Format 0 or Format 1).
+2. Run the converter script directly from the repo root using **Node 22+** (zero extra packages required):
    ```bash
-   npx tsx scripts/midi-to-groove.ts path/to/sketch.mid --bpm 98 --out src/audio/grooves/level3-tech.groove.ts
+   node scripts/midi-to-groove.ts <input.mid> --level N --out src/audio/grooves/levelN-custom.groove.ts [--bpm N] [--author melinda]
    ```
-3. The script quantizes MIDI notes to the 16-step grid, maps GM drum pitches (kick `36`, snare `38`/`40`, closed hat `42`, open hat `46`, clap `39`) into `"x..."` pattern strings, and formats pitched tracks into `["F2", null, ...]` arrays.
-4. Open the generated `.groove.ts` file to tweak notes, swing, or metadata—and tag `author: 'melinda'` if you want your file locked from automated edits.
+   Optional flags include `--bars 1|2`, `--style <boombap|lofi|gfunk|mobb|hyphy|trap808>`, `--name "..."`, and `--force` (required to overwrite an existing `author: 'melinda'` file).
+3. The script quantizes MIDI notes to the 16-step (or 32-step 2-bar) grid, extracts tempo from the MIDI file unless `--bpm` overrides it, maps GM drum channel 10 pitches (kick `35`/`36`, snare `38`/`40`, clap `39`, closed hat `42`/`44`, open hat `46`) into `"X"/"x"/"o"` pattern strings, and splits pitched tracks into `bass` (`< C3`), `keys` (`C3..B4` with chord grouping), and `lead` (`>= C5`).
+4. Pass `--author melinda` (or edit the generated file to set `author: 'melinda'`) to lock the file from automated edits and accidental CLI overwrites.
 
 ---
 

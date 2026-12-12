@@ -22,6 +22,8 @@ export interface GameEventMap {
   FLOATING_QUIP: FloatingQuipPayload;
   GAME_PAUSE: { isPaused: boolean };
   AUDIO_UNLOCKED: { state: string };
+  DIALOGUE_BLIP: { speaker: 'forty' | 'elder' | 'brandon'; charIndex: number };
+  AUDIO_MUTE_CHANGED: { masterMuted: boolean; musicMuted: boolean; sfxMuted: boolean };
 }
 
 export type GameEventType = keyof GameEventMap;

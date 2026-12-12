@@ -213,8 +213,16 @@ export class DialogueScene extends Phaser.Scene {
         this.charAccumulator += dtSec * CHARS_PER_SEC;
         const nextChars = Math.min(currentLine.length, Math.floor(this.charAccumulator));
         if (nextChars > this.revealedChars) {
+          const prevChars = this.revealedChars;
           this.revealedChars = nextChars;
           this.bodyText?.setText(currentLine.slice(0, this.revealedChars));
+          const newlyRevealed = currentLine.slice(prevChars, nextChars);
+          if (/[A-Za-z0-9]/.test(newlyRevealed)) {
+            eventBus.emit('DIALOGUE_BLIP', {
+              speaker: this.request?.speaker ?? 'forty',
+              charIndex: nextChars - 1,
+            });
+          }
         }
         if (this.revealedChars >= currentLine.length) {
           this.completeCurrentLine();

@@ -43,7 +43,7 @@ import { Brandon } from '../entities/Brandon.ts';
 import { ForkliftHazard } from '../entities/ForkliftHazard.ts';
 import { SampleElder } from '../entities/SampleElder.ts';
 import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
-import { StrayCat } from '../entities/StrayCat.ts';
+import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
 import { FireEngine } from '../world/FireEngine.ts';
 import { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
@@ -524,24 +524,7 @@ export class WarehouseScene extends Phaser.Scene {
         this.spawnFloatingQuip(payload);
       }),
       eventBus.on('CAT_RESCUED', ({ totalRescued }) => {
-        const pos = this.brandon?.getWorldPos();
-        if (pos) {
-          if (totalRescued === 1) {
-            this.spawnFloatingQuip({
-              x: pos.x,
-              y: pos.y - 28,
-              text: pickFortyLine(FORTY_FIRST_CAT_QUIPS, this.currentLevel - 1),
-              accentHex: PALETTE.crtBrightGreen,
-            });
-          } else if (totalRescued === 3) {
-            this.spawnFloatingQuip({
-              x: pos.x,
-              y: pos.y - 28,
-              text: pickFortyLine(FORTY_FULL_CART_QUIPS, this.currentLevel - 1),
-              accentHex: PALETTE.crtMint,
-            });
-          }
-        }
+        this.spawnCatRescueQuip(totalRescued);
         this.emitHudMinimapSync();
       }),
       eventBus.on('SHOPPING_ITEM_COLLECTED', () => {
@@ -1075,6 +1058,31 @@ export class WarehouseScene extends Phaser.Scene {
       shoppingTargets,
       actionSnapshot: this.brandon.getActionSnapshot(),
       forklifts: this.forklifts.map((forklift) => forklift.getGridCoord()),
+    });
+  }
+
+  /**
+   * One notification per rescue, above Brandon: the score line, plus Forty's line on the 1st and 3rd cat.
+   */
+  private spawnCatRescueQuip(totalRescued: number): void {
+    const pos = this.brandon?.getWorldPos();
+    if (!pos) {
+      return;
+    }
+    const scoreLine = `+${CAT_RESCUE_SCORE} CAT SAVED!`;
+    let fortyLine: string | null = null;
+    let accentHex: string = PALETTE.crtMint;
+    if (totalRescued === 1) {
+      fortyLine = pickFortyLine(FORTY_FIRST_CAT_QUIPS, this.currentLevel - 1);
+      accentHex = PALETTE.crtBrightGreen;
+    } else if (totalRescued === 3) {
+      fortyLine = pickFortyLine(FORTY_FULL_CART_QUIPS, this.currentLevel - 1);
+    }
+    this.spawnFloatingQuip({
+      x: pos.x,
+      y: pos.y - 28,
+      text: fortyLine === null ? scoreLine : `${scoreLine}\n${fortyLine}`,
+      accentHex,
     });
   }
 

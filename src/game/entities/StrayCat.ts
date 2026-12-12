@@ -3,7 +3,6 @@ import { eventBus, type CatCoat } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import type { Rng } from '../../util/Rng.ts';
 import { ANIM_KEYS, CAT_COAT_ROW, CATS_SHEET_COLS, SPRITE_KEYS } from '../art/assetKeys.ts';
-import { PALETTE } from '../art/palette.ts';
 import type { MinimapCatPing } from '../data/types.ts';
 import type { SolidTileLookup } from '../systems/cartPhysics.ts';
 import {
@@ -23,7 +22,7 @@ import {
 } from '../world/types.ts';
 
 const PING_TOTAL_SEC = 3.0;
-const CAT_RESCUE_SCORE = 350;
+export const CAT_RESCUE_SCORE = 350;
 const WALK_BOB_FREQ_RAD = 18;
 
 const COAT_TEXTURES: Record<CatCoat, string> = {
@@ -173,12 +172,6 @@ export class StrayCat {
         catId: this.catId,
         coat: this.coat,
         totalRescued,
-      });
-      eventBus.emit('FLOATING_QUIP', {
-        x: Math.round(res.x),
-        y: Math.round(res.y) - 16,
-        text: '+350 CAT SAVED!',
-        accentHex: PALETTE.crtMint,
       });
       this.destroySprite();
       return true;

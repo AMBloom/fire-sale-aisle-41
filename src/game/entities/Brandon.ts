@@ -124,7 +124,6 @@ interface BrandonKeys {
   readonly e: Phaser.Input.Keyboard.Key;
   readonly shift: Phaser.Input.Keyboard.Key;
   readonly x: Phaser.Input.Keyboard.Key;
-  readonly q: Phaser.Input.Keyboard.Key;
   readonly f: Phaser.Input.Keyboard.Key;
 }
 
@@ -158,21 +157,23 @@ export class Brandon {
 
   private prevDriftDown: boolean;
   private prevPspspsDown: boolean;
+  private prevSlotDown: boolean;
+  private suppressActionPressThisTick = false;
   private pendingDriftPress = false;
   private pendingPspspsPress = false;
   private pendingSlotPress = false;
   private readonly onSlotKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
+    if (!event?.repeat && !store.isEffectivelyPaused && !this.suppressActionPressThisTick) {
       this.pendingSlotPress = true;
     }
   };
   private readonly onDriftKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
+    if (!event?.repeat && !store.isEffectivelyPaused && !this.suppressActionPressThisTick) {
       this.pendingDriftPress = true;
     }
   };
   private readonly onPspspsKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
+    if (!event?.repeat && !store.isEffectivelyPaused && !this.suppressActionPressThisTick) {
       this.pendingPspspsPress = true;
     }
   };
@@ -304,6 +305,7 @@ export class Brandon {
     this.keys = this.bindKeys(scene);
     this.prevDriftDown = this.isDriftKeyDown();
     this.prevPspspsDown = this.isPspspsKeyDown();
+    this.prevSlotDown = this.isSlotKeyDown();
     this.attachActionListeners();
 
     this.syncVisuals(false, store.catsRescued, undefined);
@@ -333,12 +335,29 @@ export class Brandon {
 
     const driftDown = this.isDriftKeyDown();
     const pspspsDown = this.isPspspsKeyDown();
-    const driftJustPressed = this.pendingDriftPress || (driftDown && !this.prevDriftDown);
-    const pspspsJustPressed = this.pendingPspspsPress || (pspspsDown && !this.prevPspspsDown);
-    this.pendingDriftPress = false;
-    this.pendingPspspsPress = false;
+    const slotDown = this.isSlotKeyDown();
+
+    let driftJustPressed: boolean;
+    let pspspsJustPressed: boolean;
+    if (this.suppressActionPressThisTick) {
+      this.suppressActionPressThisTick = false;
+      this.pendingDriftPress = false;
+      this.pendingPspspsPress = false;
+      this.pendingSlotPress = false;
+      driftJustPressed = false;
+      pspspsJustPressed = false;
+    } else {
+      driftJustPressed = this.pendingDriftPress || (driftDown && !this.prevDriftDown);
+      pspspsJustPressed = this.pendingPspspsPress || (pspspsDown && !this.prevPspspsDown);
+      if (slotDown && !this.prevSlotDown) {
+        this.pendingSlotPress = true;
+      }
+      this.pendingDriftPress = false;
+      this.pendingPspspsPress = false;
+    }
     this.prevDriftDown = driftDown;
     this.prevPspspsDown = pspspsDown;
+    this.prevSlotDown = slotDown;
 
     const { moveX, moveY } = this.readMoveInput();
     const input: CartInput = {
@@ -450,10 +469,13 @@ export class Brandon {
    * Clears buffered action key edges so dismissing a modal never fires an accidental Drift/Pspsps.
    */
   clearPendingInputs(): void {
+    this.suppressActionPressThisTick = true;
     this.pendingDriftPress = false;
     this.pendingPspspsPress = false;
+    this.pendingSlotPress = false;
     this.prevDriftDown = this.isDriftKeyDown();
     this.prevPspspsDown = this.isPspspsKeyDown();
+    this.prevSlotDown = this.isSlotKeyDown();
   }
 
   getWorldPos(): WorldPoint {
@@ -476,8 +498,12 @@ export class Brandon {
     this.physics.vy = 0;
   }
 
-  /** True once per Q / F press (#77); the scene decides whether the slot can fire. */
+  /** True once per E / F press (#77, #110); the scene decides whether the slot can fire. */
   consumeSlotPress(): boolean {
+    if (this.suppressActionPressThisTick) {
+      this.pendingSlotPress = false;
+      return false;
+    }
     const pressed = this.pendingSlotPress;
     this.pendingSlotPress = false;
     return pressed;
@@ -503,8 +529,11 @@ export class Brandon {
 
     this.prevDriftDown = this.isDriftKeyDown();
     this.prevPspspsDown = this.isPspspsKeyDown();
+    this.prevSlotDown = this.isSlotKeyDown();
+    this.suppressActionPressThisTick = false;
     this.pendingDriftPress = false;
     this.pendingPspspsPress = false;
+    this.pendingSlotPress = false;
     this.driftCount = 0;
     this.pspspsCount = 0;
     this.pspspsPulseActive = false;
@@ -543,12 +572,11 @@ export class Brandon {
 
     const keyboard = this.scene.input?.keyboard ?? null;
     if (this.keys) {
-      this.keys.space.off('down', this.onDriftKeyDown);
+      this.keys.shift.off('down', this.onDriftKeyDown);
       this.keys.z.off('down', this.onDriftKeyDown);
-      this.keys.e.off('down', this.onPspspsKeyDown);
-      this.keys.shift.off('down', this.onPspspsKeyDown);
+      this.keys.space.off('down', this.onPspspsKeyDown);
       this.keys.x.off('down', this.onPspspsKeyDown);
-      this.keys.q.off('down', this.onSlotKeyDown);
+      this.keys.e.off('down', this.onSlotKeyDown);
       this.keys.f.off('down', this.onSlotKeyDown);
     }
     if (keyboard && this.keys) {
@@ -593,7 +621,6 @@ export class Brandon {
       e: keyboard.addKey(KeyCodes.E),
       shift: keyboard.addKey(KeyCodes.SHIFT),
       x: keyboard.addKey(KeyCodes.X),
-      q: keyboard.addKey(KeyCodes.Q),
       f: keyboard.addKey(KeyCodes.F),
     };
   }
@@ -602,12 +629,11 @@ export class Brandon {
     if (!this.keys) {
       return;
     }
-    this.keys.space.on('down', this.onDriftKeyDown);
+    this.keys.shift.on('down', this.onDriftKeyDown);
     this.keys.z.on('down', this.onDriftKeyDown);
-    this.keys.e.on('down', this.onPspspsKeyDown);
-    this.keys.shift.on('down', this.onPspspsKeyDown);
+    this.keys.space.on('down', this.onPspspsKeyDown);
     this.keys.x.on('down', this.onPspspsKeyDown);
-    this.keys.q.on('down', this.onSlotKeyDown);
+    this.keys.e.on('down', this.onSlotKeyDown);
     this.keys.f.on('down', this.onSlotKeyDown);
   }
 
@@ -629,14 +655,21 @@ export class Brandon {
     if (!this.keys) {
       return false;
     }
-    return this.keys.space.isDown || this.keys.z.isDown;
+    return this.keys.shift.isDown || this.keys.z.isDown;
   }
 
   private isPspspsKeyDown(): boolean {
     if (!this.keys) {
       return false;
     }
-    return this.keys.e.isDown || this.keys.shift.isDown || this.keys.x.isDown;
+    return this.keys.space.isDown || this.keys.x.isDown;
+  }
+
+  private isSlotKeyDown(): boolean {
+    if (!this.keys) {
+      return false;
+    }
+    return this.keys.e.isDown || this.keys.f.isDown;
   }
 
   private resolveBobPhase(beatPulse: boolean | number | undefined): 0 | 1 {

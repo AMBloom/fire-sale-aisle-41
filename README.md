@@ -35,8 +35,9 @@ Keyboard covers the full gameplay loop; mouse clicks work across menus, pause co
 | Action                 | Primary Key  | Alternate Key   | Effect                                                                                         |
 | :--------------------- | :----------- | :-------------- | :--------------------------------------------------------------------------------------------- |
 | **Move / Steer Cart**  | `Arrow Keys` | `W A S D`       | 8-directional movement with cart momentum & corner-slide assist                                |
-| **Cart Drift / Shove** | `Space`      | `Z`             | Short speed burst + squeaky-wheel powerslide around pallet corners                             |
-| **Pspsps Cat Call**    | `E`          | `Shift` / `X`   | Emits a pixel sound ring that pings & lures nearby stray cats (and occasionally sample elders) |
+| **Cart Drift / Shove** | `Shift`      | `Z`             | Short speed burst + squeaky-wheel powerslide around pallet corners                             |
+| **Pspsps Cat Call**    | `Space`      | `X`             | Emits a pixel sound ring that pings & lures nearby stray cats (and occasionally sample elders) |
+| **Power-Up (Slot 3)**  | `E`          | `F`             | Fires the collected ground-loot tool (Rotisserie Decoy or Mini Foam Spritz)                    |
 | **Confirm / Advance**  | `Enter`      | `Space` / Click | Advances retro dialogue boxes and confirms menu choices                                        |
 | **Pause / Menu**       | `Esc`        | `P`             | Opens Pause overlay (Resume, Restart, Level Select, Audio Mix/Mute)                            |
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { startLevel } from './helpers.ts';
 
-// #77: ground pickups fill a third slot from L2 on, and Q / F fires it with a ~10 s cooldown.
+// #77, #110: ground pickups fill a third slot from L2 on, and E / F fires it with a ~10 s cooldown.
 
 test('L1 drops no power-ups and the slot starts empty', async ({ page }) => {
   await startLevel(page, 1);
@@ -9,7 +9,7 @@ test('L1 drops no power-ups and the slot starts empty', async ({ page }) => {
   expect(await page.evaluate(() => window.__fireSale!.powerUp.tool)).toBeNull();
 });
 
-test('L3: pick up a power-up, fire it with Q, and it cools down', async ({ page }) => {
+test('L3: pick up a power-up, fire it with E, and it cools down', async ({ page }) => {
   await startLevel(page, 3);
 
   const pickups = await page.evaluate(() => window.__fireSale!.powerUpPickups);
@@ -20,7 +20,7 @@ test('L3: pick up a power-up, fire it with Q, and it cools down', async ({ page 
   await page.waitForFunction((id) => window.__fireSale!.powerUp.tool === id, target.id);
   expect(await page.evaluate(() => window.__fireSale!.powerUpPickups.length)).toBe(1);
 
-  await page.keyboard.press('q');
+  await page.keyboard.press('e');
   await page.waitForFunction(() => window.__fireSale!.powerUp.uses === 1);
   const afterUse = await page.evaluate(() => window.__fireSale!.powerUp);
   expect(afterUse.cooldownRemaining).toBeGreaterThan(8);

@@ -435,7 +435,7 @@ export class HudScene extends Phaser.Scene {
     this.cooldownFrameGfx = frameGfx;
 
     this.driftLabelText = this.add
-      .text(COOLDOWN_X + 10, COOLDOWN_Y + 9, 'SPACE: DRIFT', {
+      .text(COOLDOWN_X + 10, COOLDOWN_Y + 9, 'SHIFT: DRIFT', {
         fontFamily: MONO_FONT,
         fontSize: '10px',
         fontStyle: 'bold',
@@ -445,7 +445,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(51);
 
     this.pspspsLabelText = this.add
-      .text(COOLDOWN_X + 10, COOLDOWN_Y + 27, 'E: PSPSPS', {
+      .text(COOLDOWN_X + 10, COOLDOWN_Y + 27, 'SPACE: PSPSPS', {
         fontFamily: MONO_FONT,
         fontSize: '10px',
         fontStyle: 'bold',
@@ -455,7 +455,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(51);
 
     this.slotLabelText = this.add
-      .text(COOLDOWN_X + 10, COOLDOWN_Y + 45, 'Q: --', {
+      .text(COOLDOWN_X + 10, COOLDOWN_Y + 45, 'E: --', {
         fontFamily: MONO_FONT,
         fontSize: '10px',
         fontStyle: 'bold',
@@ -1040,7 +1040,7 @@ export class HudScene extends Phaser.Scene {
     }
     gfx.clear();
 
-    // SPACE: DRIFT bar
+    // SHIFT: DRIFT bar
     const driftReady = action.driftCooldownRemaining <= 0;
     const driftRatio = driftReady
       ? 1
@@ -1054,7 +1054,7 @@ export class HudScene extends Phaser.Scene {
     this.drawSingleCooldownBar(gfx, COOLDOWN_BAR_X, COOLDOWN_Y + 9, driftRatio, driftColor, driftReady);
     this.driftLabelText?.setColor(driftReady ? PALETTE.flameGold : PALETTE.steelMid);
 
-    // E: PSPSPS bar
+    // SPACE: PSPSPS bar
     const psReady = action.pspspsCooldownRemaining <= 0;
     const psRatio = psReady
       ? 1
@@ -1064,9 +1064,9 @@ export class HudScene extends Phaser.Scene {
     this.drawSingleCooldownBar(gfx, COOLDOWN_BAR_X, COOLDOWN_Y + 27, psRatio, psColor, psReady);
     this.pspspsLabelText?.setColor(psReady ? PALETTE.crtMint : PALETTE.steelMid);
 
-    // Q: <TOOL> bar for the power-up slot (#77); dimmed and empty until a pickup fills it.
+    // E: <TOOL> bar for the power-up slot (#77, #110); dimmed and empty until a pickup fills it.
     const tool = action.slotTool;
-    const slotLabel = tool ? `Q: ${POWER_UPS[tool].shortLabel}` : 'Q: --';
+    const slotLabel = tool ? `E: ${POWER_UPS[tool].shortLabel}` : 'E: --';
     if (this.slotLabelText && this.slotLabelText.text !== slotLabel) {
       this.slotLabelText.setText(slotLabel);
     }

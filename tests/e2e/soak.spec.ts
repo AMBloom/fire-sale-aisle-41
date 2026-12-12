@@ -16,8 +16,15 @@ const SETTLE_TIMEOUT_MS = 6_000;
 
 async function readMemory(page: Page): Promise<Memory> {
   return page.evaluate(() => {
-    const m = window.__fireSale!.memory;
-    return { listeners: m.listeners, textures: m.textures, warehouseObjects: m.warehouseObjects };
+    const fs = window.__fireSale!;
+    const m = fs.memory;
+    // Each cat that wanders onto stationary Brandon rescues itself and destroys its 1 sprite;
+    // adding catsRescued back keeps the settled count invariant once its 2.1s quip expires.
+    return {
+      listeners: m.listeners,
+      textures: m.textures,
+      warehouseObjects: m.warehouseObjects + fs.catsRescued,
+    };
   });
 }
 

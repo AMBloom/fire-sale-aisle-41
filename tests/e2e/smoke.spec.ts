@@ -106,7 +106,8 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   });
   expect(pausedPos).toEqual(startPos);
 
-  // Dismiss Forty's multi-line intercom dialogue cleanly with Enter.
+  // Dismiss Forty's multi-line intercom dialogue with Space (held across the edge to verify
+  // Space dismissal never leaks into an accidental Pspsps pulse, #110).
   for (let i = 0; i < 8; i += 1) {
     const stillOpen = await page.evaluate(() => {
       return Boolean(window.__fireSale?.dialogueActive);
@@ -114,8 +115,10 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
     if (!stillOpen) {
       break;
     }
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(120);
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(80);
+    await page.keyboard.up('Space');
+    await page.waitForTimeout(60);
   }
 
   await page.waitForFunction(() => {
@@ -151,6 +154,7 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
     return window.__fireSale;
   });
   expect(preActionTelemetry?.driftCount).toBe(0);
+  expect(preActionTelemetry?.pspspsCount).toBe(0);
 
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(350);
@@ -167,8 +171,8 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   const movedDistance = Math.hypot(movedPos.x - startPos.x, movedPos.y - startPos.y);
   expect(movedDistance).toBeGreaterThan(10);
 
+  await page.keyboard.press('Shift');
   await page.keyboard.press('Space');
-  await page.keyboard.press('KeyE');
 
   await page.waitForFunction(() => {
     return (window.__fireSale?.driftCount ?? 0) >= 1 && (window.__fireSale?.pspspsCount ?? 0) >= 1;

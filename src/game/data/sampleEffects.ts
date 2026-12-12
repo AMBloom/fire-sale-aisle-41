@@ -49,7 +49,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'nerf',
     durationSec: 5,
     shortTag: 'SAMPLE COMA',
-    quip: 'Too many mini-quiches... hit SPACE Drift to shake it off!',
+    quip: 'Too many mini-quiches... hit SHIFT Drift to shake it off!',
   },
   coupon_pursuit: {
     id: 'coupon_pursuit',

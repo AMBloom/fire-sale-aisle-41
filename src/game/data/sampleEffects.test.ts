@@ -79,7 +79,7 @@ describe('sampleEffects', () => {
       kind: 'nerf',
       durationSec: 5,
       shortTag: 'SAMPLE COMA',
-      quip: 'Too many mini-quiches... hit SPACE Drift to shake it off!',
+      quip: 'Too many mini-quiches... hit SHIFT Drift to shake it off!',
     });
     expect(SAMPLE_EFFECT_SPECS.coupon_pursuit).toEqual({
       id: 'coupon_pursuit',

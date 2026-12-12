@@ -69,6 +69,32 @@ class PixelBuffer {
     }
   }
 
+  /** Draws an undulating S-curved flame plume from `(baseX, baseY)` up to `tipY`. */
+  whipTongue(
+    baseX: number,
+    baseY: number,
+    tipY: number,
+    baseHalfW: number,
+    leanX: number,
+    wavePhase: number,
+    swayAmp: number,
+    color: string,
+  ): void {
+    const span = Math.max(1, baseY - tipY);
+    for (let y = Math.trunc(tipY); y <= Math.trunc(baseY); y += 1) {
+      const t = (baseY - y) / span; // 0 at base, 1 at tip
+      const curve = Math.sin(t * Math.PI * 1.55 + wavePhase) * swayAmp * t * (1 - t * 0.35);
+      const centerX = baseX + leanX * Math.pow(t, 1.45) + curve;
+      const pinch = Math.pow(Math.max(0, 1 - t), 0.72);
+      const halfW = Math.max(0.35, baseHalfW * pinch);
+      const left = Math.round(centerX - halfW);
+      const right = Math.round(centerX + halfW);
+      for (let x = left; x <= right; x += 1) {
+        this.set(x, y, color);
+      }
+    }
+  }
+
   /** Adds a crisp 1px 4-connected outline around all currently filled pixels. */
   applyOutline(outlineColor: string): void {
     const snapshot = this.pixels.slice();
@@ -123,40 +149,64 @@ function drawSmolderFrame(
 ): void {
   const buf = new PixelBuffer(32, 32);
 
-  // Scorched concrete marks on the floor.
-  buf.ellipse(10, 23, 6, 3, PALETTE.concreteCrease);
-  buf.ellipse(22, 21, 5, 3, PALETTE.concreteCrease);
-  buf.ellipse(16, 25, 7, 2.5, PALETTE.outline);
-  buf.rect(6, 22, 4, 2, PALETTE.outline);
-  buf.rect(20, 20, 5, 2, PALETTE.outline);
+  // Cracked scorched concrete scar on the floor (x = 5..26, y = 17..28).
+  buf.ellipse(16, 23, 10.5, 4.8, PALETTE.concreteCrease);
+  buf.ellipse(10, 22, 5.2, 3.2, PALETTE.concreteCrease);
+  buf.ellipse(22, 22, 5.0, 3.0, PALETTE.concreteCrease);
 
-  // Smoldering ember bed with staggered pulse across the 4 frames.
+  // Dark inner char bed so fissures glow sharply on light concrete and dark Tech slate.
+  buf.ellipse(16, 23, 8.8, 3.8, PALETTE.outline);
+  buf.ellipse(10, 23, 4.0, 2.2, PALETTE.outline);
+  buf.ellipse(22, 22, 3.8, 2.2, PALETTE.outline);
+  buf.rect(6, 22, 3, 2, PALETTE.outline);
+  buf.rect(23, 21, 3, 2, PALETTE.outline);
+
+  // Branching glowing ember fissures across the char bed.
   const pulseA = frameIndex % 2 === 0;
   const pulseB = (frameIndex + 1) % 2 === 0;
+  const flickerC = frameIndex === 1 || frameIndex === 2;
 
-  buf.rect(7, 22, 5, 2, PALETTE.flameCrimson);
-  buf.rect(14, 23, 6, 2, PALETTE.flameCrimson);
-  buf.rect(21, 19, 4, 2, PALETTE.flameCrimson);
+  // Deep crimson fissure under-glow.
+  buf.rect(7, 22, 6, 2, PALETTE.brandonSneakerLeftShadow);
+  buf.rect(13, 23, 7, 2, PALETTE.brandonSneakerLeftShadow);
+  buf.rect(19, 20, 6, 2, PALETTE.brandonSneakerLeftShadow);
+  buf.rect(11, 20, 4, 2, PALETTE.brandonSneakerLeftShadow);
 
-  buf.rect(8, 21, 3, 2, pulseA ? PALETTE.flameOrange : PALETTE.flameRedOrange);
-  buf.rect(15, 23, 3, 1, pulseB ? PALETTE.flameGold : PALETTE.flameOrange);
-  buf.rect(22, 19, 2, 1, pulseA ? PALETTE.flameGold : PALETTE.flameOrange);
+  // Mid crimson/red-orange fissure veins.
+  buf.rect(8, 22, 4, 2, PALETTE.flameCrimson);
+  buf.rect(13, 23, 5, 2, PALETTE.flameCrimson);
+  buf.rect(20, 20, 4, 2, PALETTE.flameCrimson);
+  buf.rect(12, 20, 2, 2, PALETTE.flameCrimson);
 
-  if (frameIndex === 1 || frameIndex === 2) {
-    buf.set(9, 21, PALETTE.flameGold);
-    buf.set(17, 23, PALETTE.flameCore);
+  // Pulsing orange-gold telegraph hotspots alternating smoothly across the 4 frames.
+  buf.rect(8, 22, 3, 1, pulseA ? PALETTE.flameOrange : PALETTE.flameRedOrange);
+  buf.rect(14, 23, 4, 1, pulseB ? PALETTE.flameGold : PALETTE.flameOrange);
+  buf.rect(21, 20, 3, 1, pulseA ? PALETTE.flameGold : PALETTE.flameOrange);
+  buf.rect(12, 21, 2, 1, flickerC ? PALETTE.flameRedOrange : PALETTE.flameOrange);
+
+  if (flickerC) {
+    buf.set(9, 22, PALETTE.flameGold);
+    buf.rect(15, 23, 2, 1, PALETTE.flameCore);
+    buf.set(22, 20, PALETTE.flameCore);
   } else {
-    buf.set(15, 24, PALETTE.flameOrange);
-    buf.set(22, 20, PALETTE.flameGold);
+    buf.set(14, 24, PALETTE.flameGold);
+    buf.set(17, 23, PALETTE.flameGold);
+    buf.set(21, 21, PALETTE.flameGold);
   }
+
+  // Subtle dark smoke wisps curling above the scorch scar.
+  const smokeDrift = frameIndex % 4;
+  buf.rect(9 + (smokeDrift === 1 ? 1 : 0), 14 - smokeDrift, 2, 1, PALETTE.concreteShadow);
+  buf.rect(19 - (smokeDrift === 3 ? 1 : 0), 13 - ((smokeDrift + 2) % 4), 2, 1, PALETTE.concreteShadow);
+  buf.set(15, 11 - ((smokeDrift + 1) % 3), PALETTE.concreteShadow);
 
   // Rising glowing ember specks (4-frame vertical cycle).
   const specks: readonly (readonly [number, number, number, string])[] = [
-    [9, 18, 0, PALETTE.flameGold],
-    [16, 19, 1, PALETTE.flameOrange],
-    [23, 16, 2, PALETTE.flameGold],
-    [13, 15, 3, PALETTE.flameCrimson],
-    [20, 20, 1, PALETTE.flameGold],
+    [9, 19, 0, PALETTE.flameGold],
+    [16, 20, 1, PALETTE.flameOrange],
+    [23, 17, 2, PALETTE.flameGold],
+    [13, 17, 3, PALETTE.flameRedOrange],
+    [20, 20, 1, PALETTE.flameCore],
   ];
 
   for (let i = 0; i < specks.length; i += 1) {
@@ -170,12 +220,6 @@ function drawSmolderFrame(
     }
   }
 
-  // Warm heat shimmer wisps (#FFD166 / #FF8C24 / #D93814).
-  const shimmerShift = frameIndex % 4;
-  buf.set(6 + (shimmerShift % 2), 14 - shimmerShift, PALETTE.flameOrange);
-  buf.set(25 - (shimmerShift % 2), 13 - ((shimmerShift + 2) % 4), PALETTE.flameGold);
-  buf.set(18 + (shimmerShift === 2 ? 1 : 0), 11 - ((shimmerShift + 1) % 3), PALETTE.flameCrimson);
-
   buf.flush(ctx, originX, originY);
 }
 
@@ -186,49 +230,75 @@ function drawFlameFrame(
   originY: number,
 ): void {
   const buf = new PixelBuffer(32, 32);
+  const phase = (frameIndex * Math.PI) / 2;
 
-  // Per-frame tongue motion parameters so all 4 frames animate smoothly.
-  const leanC = [0, 2, -1, -2][frameIndex] ?? 0;
-  const leanL = [-2, -1, -3, -1][frameIndex] ?? -2;
-  const leanR = [2, 3, 1, 2][frameIndex] ?? 2;
-  const tipC = [3, 4, 2, 5][frameIndex] ?? 3;
-  const tipL = [9, 7, 10, 8][frameIndex] ?? 9;
-  const tipR = [8, 10, 7, 9][frameIndex] ?? 8;
+  // Thin floor scorch shadow underneath fire bed (no heavy box border around flames).
+  buf.ellipse(16, 29, 8.8, 1.5, PALETTE.outline);
+  buf.rect(8, 29, 16, 1, PALETTE.outline);
 
-  // Outer crimson base & three roaring tongues.
-  buf.ellipse(16, 24, 9, 5, PALETTE.flameCrimson);
-  buf.tongue(9, 25, tipL, 4.2, leanL, PALETTE.flameCrimson);
-  buf.tongue(23, 25, tipR, 4.2, leanR, PALETTE.flameCrimson);
-  buf.tongue(16, 26, tipC, 6.2, leanC, PALETTE.flameCrimson);
+  // Per-frame asymmetric tongue motion parameters across the 4-frame loop.
+  const leanC = [1, 2.5, -1, -2.5][frameIndex] ?? 0;
+  const leanL = [-2.5, -1, -3, -1.5][frameIndex] ?? -2;
+  const leanR = [2.5, 3, 1, 2][frameIndex] ?? 2;
+  const tipC = [3, 2, 4, 2][frameIndex] ?? 3;
+  const tipL = [8, 7, 9, 6][frameIndex] ?? 8;
+  const tipR = [7, 9, 6, 8][frameIndex] ?? 7;
 
-  // Red-orange flame body.
-  buf.ellipse(16, 24, 7.5, 4.2, PALETTE.flameRedOrange);
-  buf.tongue(10, 25, tipL + 3, 3.0, leanL * 0.8, PALETTE.flameRedOrange);
-  buf.tongue(22, 25, tipR + 3, 3.0, leanR * 0.8, PALETTE.flameRedOrange);
-  buf.tongue(16, 26, tipC + 3, 4.8, leanC * 0.8, PALETTE.flameRedOrange);
+  // 1. Deep dark-crimson base grounding (anchors cleanly on both light concrete & dark Tech slate).
+  buf.ellipse(16, 25, 11.2, 4.2, PALETTE.brandonSneakerLeftShadow);
+  buf.whipTongue(7, 26, tipL + 4, 3.2, leanL - 0.8, phase + 1.1, 1.4, PALETTE.brandonSneakerLeftShadow);
+  buf.whipTongue(25, 26, tipR + 4, 3.2, leanR + 0.8, phase + 2.3, 1.4, PALETTE.brandonSneakerLeftShadow);
+  buf.whipTongue(16, 26, tipC + 3, 4.5, leanC, phase, 1.5, PALETTE.brandonSneakerLeftShadow);
 
-  // Bright orange mid-flame.
-  buf.ellipse(16, 24, 5.8, 3.5, PALETTE.flameOrange);
-  buf.tongue(11, 25, tipL + 6, 2.0, leanL * 0.5, PALETTE.flameOrange);
-  buf.tongue(21, 25, tipR + 6, 2.0, leanR * 0.5, PALETTE.flameOrange);
-  buf.tongue(16, 26, tipC + 6, 3.6, leanC * 0.6, PALETTE.flameOrange);
+  // 2. Outer crimson 3-tongue silhouette + outer side licks.
+  buf.ellipse(16, 24.5, 10.2, 4.2, PALETTE.flameCrimson);
+  buf.whipTongue(5, 25, 15 + (frameIndex % 2), 2.1, -2.2, phase + 0.6, 1.1, PALETTE.flameCrimson);
+  buf.whipTongue(27, 25, 14 + ((frameIndex + 1) % 2), 2.1, 2.2, phase + 1.9, 1.1, PALETTE.flameCrimson);
+  buf.whipTongue(9, 25, tipL, 4.0, leanL, phase + 1.1, 1.8, PALETTE.flameCrimson);
+  buf.whipTongue(23, 25, tipR, 4.0, leanR, phase + 2.3, 1.8, PALETTE.flameCrimson);
+  buf.whipTongue(16, 26, tipC, 6.2, leanC, phase, 2.1, PALETTE.flameCrimson);
 
-  // Gold inner tongues.
-  buf.ellipse(16, 24, 4.0, 2.8, PALETTE.flameGold);
-  buf.tongue(16, 25, tipC + 10, 2.4, leanC * 0.4, PALETTE.flameGold);
+  // 3. Roaring red-orange flame body.
+  buf.ellipse(16, 24.5, 8.6, 3.8, PALETTE.flameRedOrange);
+  buf.whipTongue(9.5, 25, tipL + 2, 3.1, leanL * 0.85, phase + 1.1, 1.5, PALETTE.flameRedOrange);
+  buf.whipTongue(22.5, 25, tipR + 2, 3.1, leanR * 0.85, phase + 2.3, 1.5, PALETTE.flameRedOrange);
+  buf.whipTongue(16, 26, tipC + 2, 5.1, leanC * 0.85, phase, 1.8, PALETTE.flameRedOrange);
 
-  // White-hot core.
-  buf.ellipse(16, 25, 2.4, 2.0, PALETTE.flameCore);
-  buf.rect(15, 21, 2, 3, PALETTE.flameCore);
+  // 4. Bright orange mid-tongues.
+  buf.ellipse(16, 24.5, 6.8, 3.4, PALETTE.flameOrange);
+  buf.whipTongue(10, 25, tipL + 5, 2.2, leanL * 0.65, phase + 1.1, 1.2, PALETTE.flameOrange);
+  buf.whipTongue(22, 25, tipR + 5, 2.2, leanR * 0.65, phase + 2.3, 1.2, PALETTE.flameOrange);
+  buf.whipTongue(16, 26, tipC + 5, 4.0, leanC * 0.7, phase, 1.5, PALETTE.flameOrange);
 
-  // Detached rising flame spark droplet.
-  const sparkX = [13, 18, 15, 20][frameIndex] ?? 15;
-  const sparkY = [5, 3, 4, 2][frameIndex] ?? 4;
-  buf.rect(sparkX, sparkY, 2, 2, PALETTE.flameGold);
-  buf.set(sparkX, sparkY, PALETTE.flameCore);
+  // 5. High-contrast gold inner tongues reaching into all three plumes.
+  buf.ellipse(16, 24.5, 4.9, 2.8, PALETTE.flameGold);
+  buf.whipTongue(10.5, 25, tipL + 9, 1.3, leanL * 0.45, phase + 1.1, 0.9, PALETTE.flameGold);
+  buf.whipTongue(21.5, 25, tipR + 9, 1.3, leanR * 0.45, phase + 2.3, 0.9, PALETTE.flameGold);
+  buf.whipTongue(16, 26, tipC + 9, 2.8, leanC * 0.5, phase, 1.2, PALETTE.flameGold);
 
-  // Crisp 1px #1A1C2C outline around tongues and sparks.
-  buf.applyOutline(PALETTE.outline);
+  // 6. Incandescent inner heart + white-hot center.
+  buf.ellipse(16, 24.5, 3.1, 2.3, PALETTE.flameCore);
+  buf.whipTongue(16, 25, tipC + 14, 1.6, leanC * 0.35, phase, 0.7, PALETTE.flameCore);
+  buf.rect(15 + (frameIndex === 1 ? 1 : frameIndex === 3 ? -1 : 0), 24, 2, 2, PALETTE.paperWhite);
+
+  // 7. Three staggered detached rising glowing embers (no black outline box).
+  const embers: readonly (readonly [number, number, number])[] = [
+    [13, 11, 0],
+    [19, 10, 2],
+    [16, 9, 1],
+  ];
+  for (let i = 0; i < embers.length; i += 1) {
+    const [bx, by, offset] = embers[i];
+    const step = (frameIndex + offset) % 4;
+    const ex = bx + (step === 1 ? 1 : step === 3 ? -1 : 0);
+    const ey = by - step * 2.5;
+    buf.set(ex, ey, PALETTE.flameCore);
+    buf.set(ex, ey + 1, i === 2 ? PALETTE.flameGold : PALETTE.flameOrange);
+    if (step === 0 || step === 1) {
+      buf.set(ex + (i % 2 === 0 ? 1 : -1), ey + 1, PALETTE.flameCrimson);
+    }
+  }
+
   buf.flush(ctx, originX, originY);
 }
 

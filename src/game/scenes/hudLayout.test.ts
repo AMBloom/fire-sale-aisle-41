@@ -66,12 +66,12 @@ describe('HUD safe insets (#20)', () => {
   });
 
   it('keeps the current numbers: badge on top, minimap column on the right, cooldowns below', () => {
-    expect(HUD_SAFE_INSETS).toEqual({ top: 88, right: 194, bottom: 54, left: 0 });
+    expect(HUD_SAFE_INSETS).toEqual({ top: 80, right: 194, bottom: 54, left: 0 });
   });
 
   it('pads the camera by the insets and stays integer', () => {
     const b = computePaddedCameraBounds(2000, 1500);
-    expect(b).toEqual({ x: 0, y: -88, width: 2000 + 194, height: 1500 + 88 + 54 });
+    expect(b).toEqual({ x: 0, y: -80, width: 2000 + 194, height: 1500 + 80 + 54 });
     for (const v of Object.values(b)) {
       expect(Number.isInteger(v)).toBe(true);
     }
@@ -82,7 +82,7 @@ describe('HUD safe insets (#20)', () => {
     expect(b.width).toBe(GAME_WIDTH);
     expect(b.height).toBe(GAME_HEIGHT);
     expect(b.x).toBe(-Math.round((GAME_WIDTH - (400 + 194)) / 2));
-    expect(b.y).toBe(-88 - Math.round((GAME_HEIGHT - (300 + 88 + 54)) / 2));
+    expect(b.y).toBe(-80 - Math.round((GAME_HEIGHT - (300 + 80 + 54)) / 2));
   });
 
   it.each(LEVEL_BLUEPRINTS.map((bp, i) => [i + 1, bp.cols, bp.rows] as const))(

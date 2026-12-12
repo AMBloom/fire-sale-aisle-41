@@ -122,6 +122,16 @@ export class AudioDirector {
       eventBus.on('SHOPPING_ITEM_COLLECTED', () => {
         this.sfx.playShoppingPickup();
       }),
+      eventBus.on('POWERUP_PICKED_UP', () => {
+        this.sfx.playShoppingPickup();
+      }),
+      eventBus.on('POWERUP_USED', ({ id }) => {
+        if (id === 'mini_foam_spritz') {
+          this.sfx.playFoamSpritz();
+        } else {
+          this.sfx.playDecoyDrop();
+        }
+      }),
       eventBus.on('SAMPLE_PICKED_UP', ({ kind }) => {
         this.sfx.playSampleEffect(kind);
       }),

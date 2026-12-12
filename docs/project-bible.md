@@ -46,6 +46,7 @@ Keyboard covers the complete gameplay loop; mouse clicks work across menus, paus
 * **Stray Cats (3 Per Level):**
   * Each level spawns 3 animated stray cats with distinct coat patterns (e.g., Tuxedo, Orange Tabby, Calico, Void, plus customizable name hooks).
   * Cats wander aisles, occasionally pause to loaf or groom, and dash around corners. Touching a cat scoops it into Brandon's cart basket.
+  * **Fireproof by Design:** Stray cats intentionally wander freely through smoldering tiles and active flames unharmed (canonically fireproof and thrilled to be engulfed). This is intended risk-reward design—not a pathfinding bug—giving real weight to choosing whether to brave a burning lane, douse flames, or lure a cat out from safety.
   * **Payoff:** Rescued cat heads and ears visibly peek out of the cart basket and bob in time with the active hip-hop BPM. Each cat grants a stacking **~+12% movement speed boost** (up to ~+36% with all 3 aboard), unlocks a new instrumental stem in the live soundtrack, and awards bonus points.
   * **Cats are fireproof (intentional, not a bug):** Stray cats wander freely through smoldering and burning tiles and take no harm—they love being engulfed in flames. Only Brandon is at risk, so a cat loafing inside the fire is a deliberate risk-reward choice: dive in, lure it out with `Pspsps`, or (from v1.0.1) bait it with a Rotisserie Decoy or clear a path with a Mini Foam Spritz. Do not add cat fire damage or fire-avoidance pathing.
 * **Encroaching Fire Engine:**

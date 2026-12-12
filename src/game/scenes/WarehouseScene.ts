@@ -28,6 +28,7 @@ import {
   getFortyLevelIntroLines,
   pickFortyLine,
 } from '../data/fortyLines.ts';
+import { EMPTY_SLOT, pickUp, POWER_UPS, powerUpDropsForLevel, type PowerUpSlot } from '../data/powerUps.ts';
 import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
 import { getShoppingItemById, selectLevelShoppingItems } from '../data/shoppingList.ts';
 import type {
@@ -42,6 +43,7 @@ import type {
 import { Brandon } from '../entities/Brandon.ts';
 import { ForkliftHazard } from '../entities/ForkliftHazard.ts';
 import { SampleElder } from '../entities/SampleElder.ts';
+import { PowerUpPickup } from '../entities/PowerUpPickup.ts';
 import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
 import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
 import { FireEngine } from '../world/FireEngine.ts';
@@ -65,6 +67,7 @@ import {
   type LevelBlueprint,
   type LevelEnvironmentData,
   type MazeData,
+  type WorldPoint,
 } from '../world/types.ts';
 import { computePaddedCameraBounds } from './hudLayout.ts';
 import { SCENE_KEYS } from './keys.ts';
@@ -145,6 +148,8 @@ export class WarehouseScene extends Phaser.Scene {
   private strayCats: StrayCat[] = [];
   private sampleElders: SampleElder[] = [];
   private shoppingPickups: ShoppingItemPickup[] = [];
+  private powerUpPickups: PowerUpPickup[] = [];
+  private powerUpSlot: PowerUpSlot = EMPTY_SLOT;
   private floatingQuips: FloatingQuipVisual[] = [];
   private readonly visitedCells = new Set<number>();
   private readonly shownLevelIntros = new Set<number>();
@@ -404,6 +409,7 @@ export class WarehouseScene extends Phaser.Scene {
     for (const pickup of this.shoppingPickups) {
       pickup.update(dtSec, playerPos);
     }
+    this.updatePowerUpPickups(dtSec, playerPos);
     this.updateFloatingQuips(dtSec);
 
     this.updateCameraTarget();
@@ -748,6 +754,44 @@ export class WarehouseScene extends Phaser.Scene {
         }),
       );
     }
+
+    this.spawnPowerUpPickups(pool.slice(cursor), rootRng.fork('powerups'));
+  }
+
+  /**
+   * Scatters this level's power-ups (#77) on anchors nobody else used. Their own rng fork keeps
+   * every other entity where the seed already put it; with no spare anchors, none spawn.
+   */
+  private spawnPowerUpPickups(spareAnchors: readonly GridCoord[], rng: Rng): void {
+    const anchors = rng.shuffle([...spareAnchors]);
+    const drops = powerUpDropsForLevel(this.currentLevel);
+    for (let i = 0; i < drops.length && i < anchors.length; i += 1) {
+      this.powerUpPickups.push(
+        new PowerUpPickup(this, anchors[i], drops[i], { reducedMotion: this.flags.reducedMotion }),
+      );
+    }
+  }
+
+  private updatePowerUpPickups(dtSec: number, playerPos: WorldPoint): void {
+    for (const pickup of this.powerUpPickups) {
+      if (!pickup.update(dtSec, playerPos)) {
+        continue;
+      }
+      const { slot, taken } = pickUp(this.powerUpSlot, pickup.id);
+      if (!taken) {
+        continue;
+      }
+      this.powerUpSlot = slot;
+      pickup.take();
+      const at = pickup.getWorldPos();
+      eventBus.emit('FLOATING_QUIP', {
+        x: at.x,
+        y: at.y - 16,
+        text: `Q: ${POWER_UPS[pickup.id].name.toUpperCase()}`,
+        accentHex: PALETTE.crtMint,
+      });
+    }
+    this.powerUpPickups = this.powerUpPickups.filter((pickup) => !pickup.isTaken());
   }
 
   private buildAnchorPool(maze: MazeData, minCount: number, rng: Rng): GridCoord[] {
@@ -1422,6 +1466,12 @@ export class WarehouseScene extends Phaser.Scene {
       pickup.destroy();
     }
     this.shoppingPickups = [];
+
+    for (const pickup of this.powerUpPickups) {
+      pickup.destroy();
+    }
+    this.powerUpPickups = [];
+    this.powerUpSlot = EMPTY_SLOT;
 
     this.brandon?.destroy();
     this.brandon = null;

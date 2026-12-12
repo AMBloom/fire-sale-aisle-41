@@ -1,5 +1,9 @@
 import type * as Tone from 'tone';
 import { tone } from '../tone.ts';
+import { MonotonicTimeGuard } from './BaseSynth.ts';
+
+/** The audio clock the PA time guards floor start times at. */
+const audioClock = (): number => tone().getContext().currentTime;
 
 export const DIALOGUE_BLIP_MIN_INTERVAL_MS = 45;
 
@@ -103,6 +107,10 @@ export class SfxEngine {
   private whooshNoise: Tone.NoiseSynth | null = null;
   private whooshFilter: Tone.Filter | null = null;
 
+  private paFilter: Tone.Filter | null = null;
+  private paNoise: Tone.NoiseSynth | null = null;
+  private paSquawkSynth: Tone.MonoSynth | null = null;
+
   private fireNoise: Tone.Noise | null = null;
   private fireFilter: Tone.Filter | null = null;
   private fireVolume: Tone.Volume | null = null;
@@ -119,6 +127,8 @@ export class SfxEngine {
   private readonly printerNoiseGuard = new SfxTimeGuard();
   private readonly printerClickGuard = new SfxTimeGuard();
   private readonly whooshNoiseGuard = new SfxTimeGuard();
+  private readonly paNoiseGuard = new MonotonicTimeGuard(audioClock);
+  private readonly paSquawkGuard = new MonotonicTimeGuard(audioClock);
   private readonly fireGuard = new SfxTimeGuard();
 
   get isInitialized(): boolean {
@@ -242,6 +252,31 @@ export class SfxEngine {
       volume: -11,
     }).connect(whooshFilter);
 
+    const paFilter = new (tone().Filter)({
+      type: 'bandpass',
+      frequency: 1950,
+      Q: 3.2,
+    }).connect(sfxBus);
+    const paNoise = new (tone().NoiseSynth)({
+      noise: { type: 'white' },
+      envelope: { attack: 0.001, decay: 0.036, sustain: 0, release: 0.012 },
+      volume: -13,
+    }).connect(paFilter);
+    const paSquawkSynth = new (tone().MonoSynth)({
+      oscillator: { type: 'square' },
+      filter: { Q: 3.0, type: 'bandpass', rolloff: -12 },
+      envelope: { attack: 0.003, decay: 0.072, sustain: 0.08, release: 0.024 },
+      filterEnvelope: {
+        attack: 0.003,
+        decay: 0.068,
+        sustain: 0.15,
+        release: 0.02,
+        baseFrequency: 1250,
+        octaves: 1.2,
+      },
+      volume: -12,
+    }).connect(paFilter);
+
     const fireVolume = new (tone().Volume)(-60);
     fireVolume.mute = true;
     const fireFilter = new (tone().Filter)({
@@ -272,6 +307,10 @@ export class SfxEngine {
 
     this.whooshNoise = whooshNoise;
     this.whooshFilter = whooshFilter;
+
+    this.paFilter = paFilter;
+    this.paNoise = paNoise;
+    this.paSquawkSynth = paSquawkSynth;
 
     this.fireNoise = fireNoise;
     this.fireFilter = fireFilter;
@@ -436,6 +475,30 @@ export class SfxEngine {
     const baseHz = SPEAKER_BLIP_PITCH_HZ[speaker];
     const t = this.blipSynthGuard.nextSafeTime(tone().now());
     this.blipSynth.triggerAttackRelease(baseHz, 0.028, t, 0.52);
+  }
+
+  /**
+   * Retro warehouse PA mic-key static burst (~36ms) + nasal feedback squawk (~72ms).
+   */
+  playPaSquawk(): void {
+    if (!this.initialized) {
+      return;
+    }
+    const now = tone().now();
+
+    if (this.paNoise) {
+      const nt = this.paNoiseGuard.nextSafeTime(now);
+      this.paNoise.triggerAttackRelease(0.036, nt, 0.68);
+    }
+
+    if (this.paSquawkSynth) {
+      const st = this.paSquawkGuard.nextSafeTime(now + 0.034);
+      this.paSquawkSynth.frequency.cancelScheduledValues(st);
+      this.paSquawkSynth.triggerAttackRelease(1280, 0.072, st, 0.72);
+      this.paSquawkSynth.frequency.setValueAtTime(1280, st);
+      this.paSquawkSynth.frequency.exponentialRampToValueAtTime(1780, st + 0.034);
+      this.paSquawkSynth.frequency.exponentialRampToValueAtTime(1420, st + 0.064);
+    }
   }
 
   /**
@@ -608,6 +671,9 @@ export class SfxEngine {
     this.printerClickSynth?.dispose();
     this.whooshNoise?.dispose();
     this.whooshFilter?.dispose();
+    this.paNoise?.dispose();
+    this.paSquawkSynth?.dispose();
+    this.paFilter?.dispose();
     this.fireNoise?.dispose();
     this.fireFilter?.dispose();
     this.fireVolume?.dispose();
@@ -628,6 +694,9 @@ export class SfxEngine {
     this.printerClickSynth = null;
     this.whooshNoise = null;
     this.whooshFilter = null;
+    this.paNoise = null;
+    this.paSquawkSynth = null;
+    this.paFilter = null;
     this.fireNoise = null;
     this.fireFilter = null;
     this.fireVolume = null;
@@ -644,6 +713,8 @@ export class SfxEngine {
     this.printerNoiseGuard.reset();
     this.printerClickGuard.reset();
     this.whooshNoiseGuard.reset();
+    this.paNoiseGuard.reset();
+    this.paSquawkGuard.reset();
     this.fireGuard.reset();
 
     this.fireStarted = false;

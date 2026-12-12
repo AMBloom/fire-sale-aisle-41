@@ -26,6 +26,7 @@ describe('SfxEngine lazy initialization safety', () => {
       sfx.playDialogueBlip('elder');
       sfx.playLevelClear();
       sfx.playLevelFailed();
+      sfx.playPaSquawk();
       sfx.playForkliftBeep();
       sfx.playReceiptPrintTick();
       sfx.setFireProximity(0);

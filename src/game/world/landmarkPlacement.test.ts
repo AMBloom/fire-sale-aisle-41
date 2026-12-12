@@ -57,9 +57,10 @@ describe('landmarkPlacement', () => {
         const maze = generateMaze(blueprint, new Rng(seed));
         const placements = selectLandmarkPlacements(maze, blueprint, new Rng(seed ^ 0x9e3779b9));
 
-        expect(placements.length).toBeGreaterThanOrEqual(1);
+        const stands = placements.filter((p) => p.widthTiles === 2);
+        expect(stands.length).toBeGreaterThanOrEqual(1);
         if (blueprint.firePattern !== FIRE_PATTERN.SHRINKING_RING) {
-          expect(placements.length).toBeLessThanOrEqual(2);
+          expect(stands.length).toBeLessThanOrEqual(2);
         } else {
           // Level 7 places aisle41HotDog first near the hub within <= 10 tiles of cake.
           const first = placements[0];
@@ -81,16 +82,17 @@ describe('landmarkPlacement', () => {
         // Verify footprint bounds, clearances, and inter-landmark spacing.
         for (let i = 0; i < placements.length; i += 1) {
           const p = placements[i];
-          expect(blueprint.landmarkIds).toContain(p.landmarkId);
-          expect(p.widthTiles).toBe(2);
-          expect(p.heightTiles).toBe(2);
+          const single = blueprint.singleTileLandmarkIds?.includes(p.landmarkId) ?? false;
+          expect(single || blueprint.landmarkIds.includes(p.landmarkId)).toBe(true);
+          expect(p.widthTiles).toBe(single ? 1 : 2);
+          expect(p.heightTiles).toBe(single ? 1 : 2);
           expect(p.col).toBeGreaterThanOrEqual(2);
-          expect(p.col).toBeLessThanOrEqual(maze.cols - 4);
+          expect(p.col).toBeLessThanOrEqual(maze.cols - 2 - p.widthTiles);
           expect(p.row).toBeGreaterThanOrEqual(2);
-          expect(p.row).toBeLessThanOrEqual(maze.rows - 4);
+          expect(p.row).toBeLessThanOrEqual(maze.rows - 2 - p.heightTiles);
 
-          for (let dr = 0; dr < 2; dr += 1) {
-            for (let dc = 0; dc < 2; dc += 1) {
+          for (let dr = 0; dr < p.heightTiles; dr += 1) {
+            for (let dc = 0; dc < p.widthTiles; dc += 1) {
               const x = p.col + dc;
               const y = p.row + dr;
 
@@ -113,16 +115,19 @@ describe('landmarkPlacement', () => {
             }
           }
 
-          // No two landmarks within 2 tiles of each other.
+          // At least 2 clear tiles between any two footprints on some axis.
           for (let j = i + 1; j < placements.length; j += 1) {
             const other = placements[j];
-            const separated = Math.abs(p.col - other.col) >= 4 || Math.abs(p.row - other.row) >= 4;
-            expect(separated).toBe(true);
+            const gapX =
+              Math.max(p.col, other.col) - Math.min(p.col + p.widthTiles, other.col + other.widthTiles);
+            const gapY =
+              Math.max(p.row, other.row) - Math.min(p.row + p.heightTiles, other.row + other.heightTiles);
+            expect(gapX >= 2 || gapY >= 2).toBe(true);
           }
         }
 
         const occupied = applyLandmarkPlacements(maze, placements);
-        expect(occupied.size).toBe(placements.length * 4);
+        expect(occupied.size).toBe(placements.reduce((sum, p) => sum + p.widthTiles * p.heightTiles, 0));
 
         for (const idx of occupied) {
           expect(maze.tiles[idx]).toBe(TILE_CODE.SHELF);

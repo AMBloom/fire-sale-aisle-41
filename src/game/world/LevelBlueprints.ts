@@ -7,6 +7,7 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
     department: 'Produce & Entry',
     themeId: DEPARTMENT_THEME.PRODUCE,
     landmarkIds: [LANDMARK_KEYS.produceAvocados, LANDMARK_KEYS.produceBananas],
+    singleTileLandmarkIds: [LANDMARK_KEYS.produceArtichoke],
     cols: 26,
     rows: 20,
     targetClearSec: 38,

@@ -23,6 +23,7 @@ interface Footprint {
 }
 
 const STAND: Footprint = { w: 2, h: 2 };
+const SINGLE_TILE: Footprint = { w: 1, h: 1 };
 
 const CARDINAL_DIRS: readonly GridCoord[] = [
   { col: 1, row: 0 },
@@ -140,6 +141,24 @@ function isNearExistingLandmark(
     const gapX = Math.max(c, existing.col) - Math.min(c + size.w, existing.col + existing.widthTiles);
     const gapY = Math.max(r, existing.row) - Math.min(r + size.h, existing.row + existing.heightTiles);
     if (gapX < 2 && gapY < 2) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * True for a plain floor tile at the end of an aisle: a shelf on one side and open floor on the
+ * opposite side, so a landmark there extends the shelf run by one tile.
+ */
+export function isAisleEnd(tiles: Uint8Array, cols: number, c: number, r: number): boolean {
+  if (tiles[r * cols + c] !== TILE_CODE.FLOOR) {
+    return false;
+  }
+  for (const dir of CARDINAL_DIRS) {
+    const behind = tiles[(r - dir.row) * cols + (c - dir.col)];
+    const ahead = tiles[(r + dir.row) * cols + (c + dir.col)];
+    if (behind === TILE_CODE.SHELF && isWalkableCode(ahead)) {
       return true;
     }
   }
@@ -431,6 +450,23 @@ export function selectLandmarkPlacements(
   for (let i = 0; i < maxLandmarks; i += 1) {
     const landmarkId = orderedIds[i];
     const placed = pickAndCommitPlacement(maze, workingTiles, placements, landmarkId, rng, () => true);
+    if (placed) {
+      placements.push(placed);
+    }
+  }
+
+  // Then any single-tile landmarks, each capping the end of a shelf run (#82). They draw from the
+  // rng only after the stands, so the stands land exactly where they did before.
+  for (const landmarkId of blueprint.singleTileLandmarkIds ?? []) {
+    const placed = pickAndCommitPlacement(
+      maze,
+      workingTiles,
+      placements,
+      landmarkId,
+      rng,
+      (c, r) => isAisleEnd(workingTiles, maze.cols, c, r),
+      SINGLE_TILE,
+    );
     if (placed) {
       placements.push(placed);
     }

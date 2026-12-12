@@ -111,6 +111,9 @@ export class SfxEngine {
   private paNoise: Tone.NoiseSynth | null = null;
   private paSquawkSynth: Tone.MonoSynth | null = null;
 
+  private foamFilter: Tone.Filter | null = null;
+  private foamNoise: Tone.NoiseSynth | null = null;
+
   private fireNoise: Tone.Noise | null = null;
   private fireFilter: Tone.Filter | null = null;
   private fireVolume: Tone.Volume | null = null;
@@ -129,6 +132,8 @@ export class SfxEngine {
   private readonly whooshNoiseGuard = new SfxTimeGuard();
   private readonly paNoiseGuard = new MonotonicTimeGuard(audioClock);
   private readonly paSquawkGuard = new MonotonicTimeGuard(audioClock);
+  private readonly foamFilterGuard = new MonotonicTimeGuard(audioClock);
+  private readonly foamNoiseGuard = new MonotonicTimeGuard(audioClock);
   private readonly fireGuard = new SfxTimeGuard();
 
   get isInitialized(): boolean {
@@ -277,6 +282,17 @@ export class SfxEngine {
       volume: -12,
     }).connect(paFilter);
 
+    const foamFilter = new (tone().Filter)({
+      type: 'bandpass',
+      frequency: 2400,
+      Q: 1.8,
+    }).connect(sfxBus);
+    const foamNoise = new (tone().NoiseSynth)({
+      noise: { type: 'white' },
+      envelope: { attack: 0.005, decay: 0.16, sustain: 0.04, release: 0.04 },
+      volume: -12,
+    }).connect(foamFilter);
+
     const fireVolume = new (tone().Volume)(-60);
     fireVolume.mute = true;
     const fireFilter = new (tone().Filter)({
@@ -311,6 +327,9 @@ export class SfxEngine {
     this.paFilter = paFilter;
     this.paNoise = paNoise;
     this.paSquawkSynth = paSquawkSynth;
+
+    this.foamFilter = foamFilter;
+    this.foamNoise = foamNoise;
 
     this.fireNoise = fireNoise;
     this.fireFilter = fireFilter;
@@ -502,6 +521,36 @@ export class SfxEngine {
   }
 
   /**
+   * Pressurized Mini Foam Spritz hiss sweeping bandpass cutoff 2600 -> 950 Hz over 180ms.
+   */
+  playFoamSpritz(): void {
+    if (!this.initialized || !this.foamFilter || !this.foamNoise) {
+      return;
+    }
+    const now = tone().now();
+    const ft = this.foamFilterGuard.nextSafeTime(now);
+    const nt = this.foamNoiseGuard.nextSafeTime(now);
+    this.foamFilter.frequency.cancelScheduledValues(ft);
+    this.foamFilter.frequency.setValueAtTime(2600, ft);
+    this.foamFilter.frequency.exponentialRampToValueAtTime(950, ft + 0.18);
+    this.foamNoise.triggerAttackRelease(0.18, nt, 0.72);
+  }
+
+  /**
+   * Warm 2-note pop when dropping a Rotisserie Decoy on the floor.
+   */
+  playDecoyDrop(): void {
+    if (!this.initialized || !this.utilitySynth) {
+      return;
+    }
+    const now = tone().now();
+    const t1 = this.utilitySynthGuard.nextSafeTime(now);
+    this.utilitySynth.triggerAttackRelease(587.33, 0.055, t1, 0.68);
+    const t2 = this.utilitySynthGuard.nextSafeTime(now + 0.065);
+    this.utilitySynth.triggerAttackRelease(880, 0.085, t2, 0.74);
+  }
+
+  /**
    * Candle-blowout filtered-noise whoosh + joyful 4-note retro fanfare.
    */
   playLevelClear(): void {
@@ -674,6 +723,8 @@ export class SfxEngine {
     this.paNoise?.dispose();
     this.paSquawkSynth?.dispose();
     this.paFilter?.dispose();
+    this.foamNoise?.dispose();
+    this.foamFilter?.dispose();
     this.fireNoise?.dispose();
     this.fireFilter?.dispose();
     this.fireVolume?.dispose();
@@ -697,6 +748,8 @@ export class SfxEngine {
     this.paNoise = null;
     this.paSquawkSynth = null;
     this.paFilter = null;
+    this.foamNoise = null;
+    this.foamFilter = null;
     this.fireNoise = null;
     this.fireFilter = null;
     this.fireVolume = null;
@@ -715,6 +768,8 @@ export class SfxEngine {
     this.whooshNoiseGuard.reset();
     this.paNoiseGuard.reset();
     this.paSquawkGuard.reset();
+    this.foamFilterGuard.reset();
+    this.foamNoiseGuard.reset();
     this.fireGuard.reset();
 
     this.fireStarted = false;

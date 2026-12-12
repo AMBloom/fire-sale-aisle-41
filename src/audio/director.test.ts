@@ -48,7 +48,16 @@ function makeStubbedDirector(engine: AudioEngine): AudioDirector {
     keys: ['init', 'setStyle', 'dispose'],
     lead: ['init', 'setStyle', 'dispose'],
     vinylFx: ['init', 'playScratch', 'dispose'],
-    sfx: ['init', 'playPaSquawk', 'silenceAmbience', 'setFireProximity', 'dispose'],
+    sfx: [
+      'init',
+      'playPaSquawk',
+      'playShoppingPickup',
+      'playFoamSpritz',
+      'playDecoyDrop',
+      'silenceAmbience',
+      'setFireProximity',
+      'dispose',
+    ],
   };
   for (const [rack, methods] of Object.entries(stubs)) {
     for (const method of methods) {
@@ -97,6 +106,9 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
     eventBus.emit('CART_DRIFT', { x: 100, y: 100, dirX: 1, dirY: 0 });
     eventBus.emit('PSPSPS_PULSE', { x: 100, y: 100, radiusPx: 192 });
     eventBus.emit('FORKLIFT_BEEP', { forkliftId: 'forklift-1' });
+    eventBus.emit('POWERUP_PICKED_UP', { id: 'mini_foam_spritz' });
+    eventBus.emit('POWERUP_USED', { id: 'mini_foam_spritz', x: 100, y: 100 });
+    eventBus.emit('POWERUP_USED', { id: 'rotisserie_decoy', x: 100, y: 100 });
     eventBus.emit('RECEIPT_PRINT_TICK', { lineIndex: 0 });
     eventBus.emit('AUDIO_MUTE_CHANGED', { masterMuted: true, musicMuted: false, sfxMuted: false });
 
@@ -221,5 +233,36 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
     engine.state = 'running';
     eventBus.emit('AUDIO_UNLOCKED', { state: 'running' });
     expect(internals.sfx.playPaSquawk).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes Slot 3 power-up pickup and use events to SfxEngine (#111)', () => {
+    const engine = {
+      state: 'running',
+      setBpm: vi.fn(),
+      stopTransport: vi.fn(),
+      startTransport: vi.fn(() => true),
+      pauseTransport: vi.fn(),
+    } as unknown as AudioEngine;
+
+    director = makeStubbedDirector(engine);
+    const internals = director as unknown as {
+      sfx: {
+        playShoppingPickup: ReturnType<typeof vi.fn>;
+        playFoamSpritz: ReturnType<typeof vi.fn>;
+        playDecoyDrop: ReturnType<typeof vi.fn>;
+      };
+    };
+    director.init();
+
+    eventBus.emit('POWERUP_PICKED_UP', { id: 'mini_foam_spritz' });
+    expect(internals.sfx.playShoppingPickup).toHaveBeenCalledTimes(1);
+
+    eventBus.emit('POWERUP_USED', { id: 'mini_foam_spritz', x: 64, y: 64 });
+    expect(internals.sfx.playFoamSpritz).toHaveBeenCalledTimes(1);
+    expect(internals.sfx.playDecoyDrop).not.toHaveBeenCalled();
+
+    eventBus.emit('POWERUP_USED', { id: 'rotisserie_decoy', x: 64, y: 64 });
+    expect(internals.sfx.playDecoyDrop).toHaveBeenCalledTimes(1);
+    expect(internals.sfx.playFoamSpritz).toHaveBeenCalledTimes(1);
   });
 });

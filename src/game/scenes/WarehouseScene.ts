@@ -797,6 +797,11 @@ export class WarehouseScene extends Phaser.Scene {
     }
     this.run.powerUpSlot = use(this.run.powerUpSlot);
     this.run.powerUpUses += 1;
+    eventBus.emit('POWERUP_USED', {
+      id: tool,
+      x: Math.round(playerPos.x),
+      y: Math.round(playerPos.y),
+    });
 
     if (tool === 'mini_foam_spritz') {
       if (this.run.fireEngine) {
@@ -842,6 +847,7 @@ export class WarehouseScene extends Phaser.Scene {
       }
       this.run.powerUpSlot = slot;
       pickup.take();
+      eventBus.emit('POWERUP_PICKED_UP', { id: pickup.id });
       const at = pickup.getWorldPos();
       eventBus.emit('FLOATING_QUIP', {
         x: at.x,

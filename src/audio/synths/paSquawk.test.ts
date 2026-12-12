@@ -12,17 +12,30 @@ interface TriggerCall {
   readonly velocity: number;
 }
 
-const { triggerCalls, mockClock } = vi.hoisted(() => ({
+interface ParamCall {
+  readonly op: 'cancel' | 'set' | 'ramp';
+  readonly value: number;
+  readonly time: number;
+}
+
+const { triggerCalls, paramCalls, mockClock } = vi.hoisted(() => ({
   triggerCalls: [] as TriggerCall[],
+  paramCalls: [] as ParamCall[],
   mockClock: { currentTime: 10 },
 }));
 
 vi.mock('tone', () => {
   class MockParam {
     value = 0;
-    readonly setValueAtTime = vi.fn();
-    readonly exponentialRampToValueAtTime = vi.fn();
-    readonly cancelScheduledValues = vi.fn();
+    readonly setValueAtTime = vi.fn((val: number, time: number) => {
+      paramCalls.push({ op: 'set', value: val, time });
+    });
+    readonly exponentialRampToValueAtTime = vi.fn((val: number, time: number) => {
+      paramCalls.push({ op: 'ramp', value: val, time });
+    });
+    readonly cancelScheduledValues = vi.fn((time: number) => {
+      paramCalls.push({ op: 'cancel', value: 0, time });
+    });
     readonly rampTo = vi.fn();
   }
 
@@ -111,5 +124,51 @@ describe('PA speaker squawk & staggered intro scratch (#81)', () => {
     expect(toneTimes[1]).toBeCloseTo(10.195, 5);
 
     expect(() => vinyl.dispose()).not.toThrow();
+  });
+});
+
+describe('Slot 3 power-up SFX (#111)', () => {
+  it('playFoamSpritz cancels, sweeps bandpass filter 2600 -> 950 Hz, and triggers 0.18s hiss', () => {
+    triggerCalls.length = 0;
+    paramCalls.length = 0;
+    mockClock.currentTime = 10;
+
+    const sfx = new SfxEngine();
+    const fakeBus = {} as Tone.ToneAudioNode;
+    sfx.init(fakeBus);
+    sfx.playFoamSpritz();
+
+    expect(paramCalls).toEqual([
+      { op: 'cancel', value: 0, time: 10 },
+      { op: 'set', value: 2600, time: 10 },
+      { op: 'ramp', value: 950, time: 10.18 },
+    ]);
+    expect(triggerCalls).toEqual([{ kind: 'noise', arg: null, duration: 0.18, time: 10, velocity: 0.72 }]);
+    expect(() => sfx.dispose()).not.toThrow();
+  });
+
+  it('playDecoyDrop schedules two strictly increasing notes on utilitySynth', () => {
+    triggerCalls.length = 0;
+    paramCalls.length = 0;
+    mockClock.currentTime = 10;
+
+    const sfx = new SfxEngine();
+    const fakeBus = {} as Tone.ToneAudioNode;
+    sfx.init(fakeBus);
+    sfx.playDecoyDrop();
+
+    expect(triggerCalls).toHaveLength(2);
+    expect(triggerCalls[0]).toEqual({
+      kind: 'mono',
+      arg: 587.33,
+      duration: 0.055,
+      time: 10,
+      velocity: 0.68,
+    });
+    expect(triggerCalls[1]?.kind).toBe('mono');
+    expect(triggerCalls[1]?.arg).toBe(880);
+    expect(triggerCalls[1]?.time).toBeCloseTo(10.065, 5);
+    expect(triggerCalls[1]?.duration).toBeCloseTo(0.085, 5);
+    expect(() => sfx.dispose()).not.toThrow();
   });
 });

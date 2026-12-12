@@ -3,6 +3,13 @@ import { createPressGate } from './pressGate.ts';
 
 export type MenuKeyBindings<Id extends string> = Readonly<Record<Id, readonly number[]>>;
 
+export interface MenuKeyOptions {
+  /** Stop the browser acting on these keys (Phaser's key capture). Off: the menus never had it. */
+  readonly capture?: boolean;
+  /** Remove the keys from the keyboard plugin on destroy, not only their listeners. */
+  readonly removeOnDestroy?: boolean;
+}
+
 export interface MenuKeys {
   /** Call from the scene's update(). */
   sync(): void;
@@ -19,10 +26,11 @@ export function bindMenuKeys<Id extends string>(
   bindings: MenuKeyBindings<Id>,
   onPress: (id: Id) => void,
   canAccept: () => boolean = () => true,
+  { capture = false, removeOnDestroy = false }: MenuKeyOptions = {},
 ): MenuKeys {
   const ids = Object.keys(bindings) as Id[];
   const keysById = new Map<Id, Phaser.Input.Keyboard.Key[]>(
-    ids.map((id) => [id, bindings[id].map((code) => keyboard.addKey(code, false))]),
+    ids.map((id) => [id, bindings[id].map((code) => keyboard.addKey(code, capture))]),
   );
   const isDown = (id: Id): boolean => keysById.get(id)?.some((key) => key.isDown) ?? false;
   const gate = createPressGate(ids);
@@ -49,6 +57,13 @@ export function bindMenuKeys<Id extends string>(
         key.off('down', listener);
       }
       listeners.length = 0;
+      if (removeOnDestroy) {
+        for (const keys of keysById.values()) {
+          for (const key of keys) {
+            keyboard.removeKey(key, false);
+          }
+        }
+      }
     },
   };
 }

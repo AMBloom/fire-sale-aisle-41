@@ -12,9 +12,18 @@ export interface LandmarkPlacement {
   readonly landmarkId: string;
   readonly col: number;
   readonly row: number;
-  readonly widthTiles: 2;
-  readonly heightTiles: 2;
+  readonly widthTiles: number;
+  readonly heightTiles: number;
 }
+
+/** A landmark's size in tiles: the stands are 2x2, single-tile ones (#82) are 1x1. */
+interface Footprint {
+  readonly w: number;
+  readonly h: number;
+}
+
+const STAND: Footprint = { w: 2, h: 2 };
+const SINGLE_TILE: Footprint = { w: 1, h: 1 };
 
 const CARDINAL_DIRS: readonly GridCoord[] = [
   { col: 1, row: 0 },
@@ -26,6 +35,7 @@ const CARDINAL_DIRS: readonly GridCoord[] = [
 const LANDMARK_TO_THEME: Readonly<Record<string, DepartmentThemeId>> = {
   [LANDMARK_KEYS.produceAvocados]: DEPARTMENT_THEME.PRODUCE,
   [LANDMARK_KEYS.produceBananas]: DEPARTMENT_THEME.PRODUCE,
+  [LANDMARK_KEYS.produceArtichoke]: DEPARTMENT_THEME.PRODUCE,
   [LANDMARK_KEYS.bakeryRotisserie]: DEPARTMENT_THEME.BAKERY,
   [LANDMARK_KEYS.bakeryCroissants]: DEPARTMENT_THEME.BAKERY,
   [LANDMARK_KEYS.techTvWall]: DEPARTMENT_THEME.TECH,
@@ -78,9 +88,15 @@ function createScratchIsSolid(
   };
 }
 
-function overlapsOrTouchesCoord(c: number, r: number, target: GridCoord, clearance: number): boolean {
-  for (let dr = 0; dr < 2; dr += 1) {
-    for (let dc = 0; dc < 2; dc += 1) {
+function overlapsOrTouchesCoord(
+  c: number,
+  r: number,
+  size: Footprint,
+  target: GridCoord,
+  clearance: number,
+): boolean {
+  for (let dr = 0; dr < size.h; dr += 1) {
+    for (let dc = 0; dc < size.w; dc += 1) {
       const x = c + dc;
       const y = r + dr;
       if (Math.abs(x - target.col) <= clearance && Math.abs(y - target.row) <= clearance) {
@@ -91,11 +107,18 @@ function overlapsOrTouchesCoord(c: number, r: number, target: GridCoord, clearan
   return false;
 }
 
-function touchesClearingTile(tiles: Uint8Array, cols: number, rows: number, c: number, r: number): boolean {
+function touchesClearingTile(
+  tiles: Uint8Array,
+  cols: number,
+  rows: number,
+  c: number,
+  r: number,
+  size: Footprint,
+): boolean {
   const minC = Math.max(0, c - 1);
-  const maxC = Math.min(cols - 1, c + 2);
+  const maxC = Math.min(cols - 1, c + size.w);
   const minR = Math.max(0, r - 1);
-  const maxR = Math.min(rows - 1, r + 2);
+  const maxR = Math.min(rows - 1, r + size.h);
 
   for (let row = minR; row <= maxR; row += 1) {
     for (let col = minC; col <= maxC; col += 1) {
@@ -107,20 +130,45 @@ function touchesClearingTile(tiles: Uint8Array, cols: number, rows: number, c: n
   return false;
 }
 
-function isNearExistingLandmark(c: number, r: number, chosen: readonly LandmarkPlacement[]): boolean {
+function isNearExistingLandmark(
+  c: number,
+  r: number,
+  size: Footprint,
+  chosen: readonly LandmarkPlacement[],
+): boolean {
   for (const existing of chosen) {
-    // Require >= 2 clear tiles between 2x2 footprints on at least one axis.
-    if (Math.abs(c - existing.col) < 4 && Math.abs(r - existing.row) < 4) {
+    // Require >= 2 clear tiles between footprints on at least one axis.
+    const gapX = Math.max(c, existing.col) - Math.min(c + size.w, existing.col + existing.widthTiles);
+    const gapY = Math.max(r, existing.row) - Math.min(r + size.h, existing.row + existing.heightTiles);
+    if (gapX < 2 && gapY < 2) {
       return true;
     }
   }
   return false;
 }
 
-function countShelfOverlap(tiles: Uint8Array, cols: number, c: number, r: number): number {
+/**
+ * True for a plain floor tile at the end of an aisle: a shelf on one side and open floor on the
+ * opposite side, so a landmark there extends the shelf run by one tile.
+ */
+export function isAisleEnd(tiles: Uint8Array, cols: number, c: number, r: number): boolean {
+  if (tiles[r * cols + c] !== TILE_CODE.FLOOR) {
+    return false;
+  }
+  for (const dir of CARDINAL_DIRS) {
+    const behind = tiles[(r - dir.row) * cols + (c - dir.col)];
+    const ahead = tiles[(r + dir.row) * cols + (c + dir.col)];
+    if (behind === TILE_CODE.SHELF && isWalkableCode(ahead)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function countShelfOverlap(tiles: Uint8Array, cols: number, c: number, r: number, size: Footprint): number {
   let count = 0;
-  for (let dr = 0; dr < 2; dr += 1) {
-    for (let dc = 0; dc < 2; dc += 1) {
+  for (let dr = 0; dr < size.h; dr += 1) {
+    for (let dc = 0; dc < size.w; dc += 1) {
       if (tiles[(r + dr) * cols + (c + dc)] === TILE_CODE.SHELF) {
         count += 1;
       }
@@ -129,11 +177,18 @@ function countShelfOverlap(tiles: Uint8Array, cols: number, c: number, r: number
   return count;
 }
 
-function createsLocalDeadEnd(scratch: Uint8Array, cols: number, rows: number, c: number, r: number): boolean {
+function createsLocalDeadEnd(
+  scratch: Uint8Array,
+  cols: number,
+  rows: number,
+  c: number,
+  r: number,
+  size: Footprint,
+): boolean {
   const minC = Math.max(1, c - 1);
-  const maxC = Math.min(cols - 2, c + 2);
+  const maxC = Math.min(cols - 2, c + size.w);
   const minR = Math.max(1, r - 1);
-  const maxR = Math.min(rows - 2, r + 2);
+  const maxR = Math.min(rows - 2, r + size.h);
 
   for (let row = minR; row <= maxR; row += 1) {
     for (let col = minC; col <= maxC; col += 1) {
@@ -159,38 +214,39 @@ function isBaseCandidateValid(
   tiles: Uint8Array,
   c: number,
   r: number,
+  size: Footprint,
   chosen: readonly LandmarkPlacement[],
 ): boolean {
   const { cols, rows, spawn, cake, candidateAnchors } = maze;
 
   // Never overlap or touch spawn's 3x3 bay.
-  if (overlapsOrTouchesCoord(c, r, spawn, 1)) {
+  if (overlapsOrTouchesCoord(c, r, size, spawn, 1)) {
     return false;
   }
 
   // Never overlap or touch cake's 3x3 clearing (and stay outside 5x5 cake box).
-  if (overlapsOrTouchesCoord(c, r, cake, 2)) {
+  if (overlapsOrTouchesCoord(c, r, size, cake, 2)) {
     return false;
   }
-  if (touchesClearingTile(tiles, cols, rows, c, r)) {
+  if (touchesClearingTile(tiles, cols, rows, c, r, size)) {
     return false;
   }
 
   // Keep >= 1 tile clearance from every candidate anchor.
   for (const anchor of candidateAnchors) {
-    if (overlapsOrTouchesCoord(c, r, anchor, 1)) {
+    if (overlapsOrTouchesCoord(c, r, size, anchor, 1)) {
       return false;
     }
   }
 
   // Keep >= 2 tiles separation from already-chosen landmarks.
-  if (isNearExistingLandmark(c, r, chosen)) {
+  if (isNearExistingLandmark(c, r, size, chosen)) {
     return false;
   }
 
   // Never overwrite perimeter walls.
-  for (let dr = 0; dr < 2; dr += 1) {
-    for (let dc = 0; dc < 2; dc += 1) {
+  for (let dr = 0; dr < size.h; dr += 1) {
+    for (let dc = 0; dc < size.w; dc += 1) {
       if (tiles[(r + dr) * cols + (c + dc)] === TILE_CODE.WALL) {
         return false;
       }
@@ -205,17 +261,19 @@ function tryAcceptCandidate(
   workingTiles: Uint8Array,
   candidate: CandidateCell,
   landmarkId: string,
+  size: Footprint,
 ): LandmarkPlacement | null {
   const { cols, rows } = maze;
   const { col, row } = candidate;
 
   const scratch = new Uint8Array(workingTiles);
-  scratch[row * cols + col] = TILE_CODE.SHELF;
-  scratch[row * cols + (col + 1)] = TILE_CODE.SHELF;
-  scratch[(row + 1) * cols + col] = TILE_CODE.SHELF;
-  scratch[(row + 1) * cols + (col + 1)] = TILE_CODE.SHELF;
+  for (let dr = 0; dr < size.h; dr += 1) {
+    for (let dc = 0; dc < size.w; dc += 1) {
+      scratch[(row + dr) * cols + (col + dc)] = TILE_CODE.SHELF;
+    }
+  }
 
-  if (createsLocalDeadEnd(scratch, cols, rows, col, row)) {
+  if (createsLocalDeadEnd(scratch, cols, rows, col, row, size)) {
     return null;
   }
 
@@ -241,8 +299,8 @@ function tryAcceptCandidate(
     landmarkId,
     col,
     row,
-    widthTiles: 2,
-    heightTiles: 2,
+    widthTiles: size.w,
+    heightTiles: size.h,
   };
 }
 
@@ -250,23 +308,25 @@ function collectCandidates(
   maze: MazeData,
   workingTiles: Uint8Array,
   chosen: readonly LandmarkPlacement[],
+  size: Footprint,
   filter: (col: number, row: number) => boolean,
 ): CandidateCell[] {
   const { cols, rows } = maze;
   const result: CandidateCell[] = [];
 
-  for (let r = 2; r <= rows - 4; r += 1) {
-    for (let c = 2; c <= cols - 4; c += 1) {
+  // Keep the footprint one tile in from the perimeter wall's inner ring.
+  for (let r = 2; r <= rows - 2 - size.h; r += 1) {
+    for (let c = 2; c <= cols - 2 - size.w; c += 1) {
       if (!filter(c, r)) {
         continue;
       }
-      if (!isBaseCandidateValid(maze, workingTiles, c, r, chosen)) {
+      if (!isBaseCandidateValid(maze, workingTiles, c, r, size, chosen)) {
         continue;
       }
       result.push({
         col: c,
         row: r,
-        shelfOverlap: countShelfOverlap(workingTiles, cols, c, r),
+        shelfOverlap: countShelfOverlap(workingTiles, cols, c, r, size),
       });
     }
   }
@@ -281,8 +341,9 @@ function pickAndCommitPlacement(
   landmarkId: string,
   rng: Rng,
   filter: (col: number, row: number) => boolean,
+  size: Footprint = STAND,
 ): LandmarkPlacement | null {
-  const all = collectCandidates(maze, workingTiles, chosen, filter);
+  const all = collectCandidates(maze, workingTiles, chosen, size, filter);
   if (all.length === 0) {
     return null;
   }
@@ -291,14 +352,14 @@ function pickAndCommitPlacement(
   const openFloor = rng.shuffle(all.filter((cand) => cand.shelfOverlap === 0));
 
   for (const cand of shelfAnchored) {
-    const accepted = tryAcceptCandidate(maze, workingTiles, cand, landmarkId);
+    const accepted = tryAcceptCandidate(maze, workingTiles, cand, landmarkId, size);
     if (accepted) {
       return accepted;
     }
   }
 
   for (const cand of openFloor) {
-    const accepted = tryAcceptCandidate(maze, workingTiles, cand, landmarkId);
+    const accepted = tryAcceptCandidate(maze, workingTiles, cand, landmarkId, size);
     if (accepted) {
       return accepted;
     }
@@ -389,6 +450,23 @@ export function selectLandmarkPlacements(
   for (let i = 0; i < maxLandmarks; i += 1) {
     const landmarkId = orderedIds[i];
     const placed = pickAndCommitPlacement(maze, workingTiles, placements, landmarkId, rng, () => true);
+    if (placed) {
+      placements.push(placed);
+    }
+  }
+
+  // Then any single-tile landmarks, each capping the end of a shelf run (#82). They draw from the
+  // rng only after the stands, so the stands land exactly where they did before.
+  for (const landmarkId of blueprint.singleTileLandmarkIds ?? []) {
+    const placed = pickAndCommitPlacement(
+      maze,
+      workingTiles,
+      placements,
+      landmarkId,
+      rng,
+      (c, r) => isAisleEnd(workingTiles, maze.cols, c, r),
+      SINGLE_TILE,
+    );
     if (placed) {
       placements.push(placed);
     }

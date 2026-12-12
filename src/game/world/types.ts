@@ -85,6 +85,8 @@ export interface LevelBlueprint {
   readonly department: string;
   readonly themeId: DepartmentThemeId;
   readonly landmarkIds: readonly string[];
+  /** 1x1 landmarks placed after the stands, each at the end of an aisle (#82's artichoke). */
+  readonly singleTileLandmarkIds?: readonly string[];
   readonly cols: number;
   readonly rows: number;
   readonly targetClearSec: number;

@@ -1139,8 +1139,8 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     for (const placement of placements) {
-      const centerX = (placement.col + 1) * TILE_SIZE;
-      const centerY = (placement.row + 1) * TILE_SIZE;
+      const centerX = (placement.col + placement.widthTiles / 2) * TILE_SIZE;
+      const centerY = (placement.row + placement.heightTiles / 2) * TILE_SIZE;
       const animKey = getLandmarkAnimKey(placement.landmarkId);
 
       if (animKey && this.textures.exists(placement.landmarkId)) {

@@ -50,8 +50,9 @@ function hashLevel(blueprint: LevelBlueprint): string {
 }
 
 // Levels 1–6 regenerated deliberately in #11 (cake placed by fire distance); level 7 unchanged.
+// Level 1 regenerated deliberately in #82: the artichoke turns one floor tile into shelving.
 const EXPECTED_HASHES: Readonly<Record<number, string>> = {
-  1: '91cee2e3',
+  1: 'ba000056',
   2: '6fcd433d',
   3: '710842c1',
   4: 'f87a17d3',

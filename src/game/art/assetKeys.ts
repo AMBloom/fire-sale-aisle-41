@@ -214,6 +214,8 @@ export function resolveAisle41ZoneTheme(
 export const LANDMARK_KEYS = {
   produceAvocados: 'landmark-produce-avocados',
   produceBananas: 'landmark-produce-bananas',
+  /** #82: a single-tile (32x32) easter egg, unlike the 64x64 stands. */
+  produceArtichoke: 'landmark-produce-artichoke',
   bakeryRotisserie: 'landmark-bakery-rotisserie',
   bakeryCroissants: 'landmark-bakery-croissants',
   techTvWall: 'landmark-tech-tv-wall',

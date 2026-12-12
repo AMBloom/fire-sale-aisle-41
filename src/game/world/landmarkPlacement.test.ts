@@ -3,7 +3,7 @@ import { Rng } from '../../util/Rng.ts';
 import { LANDMARK_KEYS, resolveAisle41ZoneTheme } from '../art/assetKeys.ts';
 import { LEVEL_BLUEPRINTS } from './LevelBlueprints.ts';
 import { generateMaze, validateMazeSolvability } from './MazeGenerator.ts';
-import { applyLandmarkPlacements, selectLandmarkPlacements } from './landmarkPlacement.ts';
+import { applyLandmarkPlacements, landmarkAt, selectLandmarkPlacements } from './landmarkPlacement.ts';
 import { FIRE_PATTERN, TILE_CODE } from './types.ts';
 
 function countWalkableNeighbors(
@@ -152,5 +152,38 @@ describe('landmarkPlacement', () => {
         expect(validation.unreachableAnchors).toEqual([]);
       }
     }
+  });
+});
+
+describe('landmarkAt', () => {
+  const stand = { landmarkId: 'stand', col: 4, row: 6, widthTiles: 2, heightTiles: 2 } as const;
+  const artichoke = { landmarkId: 'artichoke', col: 10, row: 3, widthTiles: 1, heightTiles: 1 };
+  const placements = [stand, artichoke];
+
+  it('finds a 2x2 landmark from any of its four tiles', () => {
+    for (const [col, row] of [
+      [4, 6],
+      [5, 6],
+      [4, 7],
+      [5, 7],
+    ]) {
+      expect(landmarkAt(col, row, placements)).toBe(stand);
+    }
+  });
+
+  it('misses the tiles just outside a footprint', () => {
+    for (const [col, row] of [
+      [3, 6],
+      [6, 6],
+      [4, 5],
+      [4, 8],
+      [11, 3],
+    ]) {
+      expect(landmarkAt(col, row, placements)).toBeNull();
+    }
+  });
+
+  it('finds a 1x1 landmark', () => {
+    expect(landmarkAt(10, 3, placements)).toBe(artichoke);
   });
 });

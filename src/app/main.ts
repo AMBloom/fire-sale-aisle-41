@@ -5,6 +5,7 @@ import { createGame } from '../game/engine.ts';
 import { SCENE_KEYS } from '../game/scenes/keys.ts';
 import type { EndScene } from '../game/scenes/EndScene.ts';
 import type { WarehousePlayStatus, WarehouseScene } from '../game/scenes/WarehouseScene.ts';
+import { eventBus } from '../state/eventBus.ts';
 import { store } from '../state/store.ts';
 
 export interface FireSaleTestBridge {
@@ -49,6 +50,14 @@ export interface FireSaleTestBridge {
   readonly pauseActive: boolean;
   readonly endActive: boolean;
   readonly endToast: string | null;
+  readonly memory: {
+    readonly listeners: number;
+    readonly textures: number;
+    readonly warehouseObjects: number;
+  };
+  readonly debug: {
+    endLevel(outcome: 'clear' | 'fail'): void;
+  };
 }
 
 declare global {
@@ -214,6 +223,22 @@ function bootstrap(): void {
           return null;
         }
         return (game.scene.getScene(SCENE_KEYS.END) as EndScene).getVisibleToast();
+      },
+      memory: {
+        get listeners(): number {
+          return eventBus.listenerCount();
+        },
+        get textures(): number {
+          return game.textures.getTextureKeys().length;
+        },
+        get warehouseObjects(): number {
+          return getWarehouseScene()?.children.length ?? 0;
+        },
+      },
+      debug: {
+        endLevel(outcome: 'clear' | 'fail'): void {
+          getWarehouseScene()?.debugEndLevel(outcome);
+        },
       },
     };
   }

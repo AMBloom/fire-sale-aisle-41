@@ -1,14 +1,11 @@
 import * as Tone from 'tone';
+import { clamp } from '../util/math.ts';
 import type { AudioEngineListener, AudioEngineState } from './types.ts';
 
 const MIN_BPM = 40;
 const MAX_BPM = 240;
 const MIN_DB = -60;
 const MAX_DB = 6;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 function mapContextState(rawState: AudioContextState): AudioEngineState {
   if (rawState === 'running') {

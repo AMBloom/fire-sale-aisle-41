@@ -1,5 +1,23 @@
 import type Phaser from 'phaser';
 
+/** Fills a `w`x`h` block at (`x`, `y`), relative to the drawer's origin, with `hex`. */
+export type PixelDrawFn = (x: number, y: number, w: number, h: number, hex: string) => void;
+
+/**
+ * Returns a `PixelDrawFn` that draws into `ctx` offset by (`originX`, `originY`), the top-left of the
+ * frame being drawn in a spritesheet (0, 0 for a single texture).
+ */
+export function makePixelDrawer(
+  ctx: CanvasRenderingContext2D,
+  originX: number,
+  originY: number,
+): PixelDrawFn {
+  return (x: number, y: number, w: number, h: number, hex: string): void => {
+    ctx.fillStyle = hex;
+    ctx.fillRect(originX + x, originY + y, w, h);
+  };
+}
+
 /**
  * Creates a crisp nearest-neighbor `CanvasTexture` if `key` does not already exist.
  */

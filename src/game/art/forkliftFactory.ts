@@ -1,20 +1,11 @@
 import type Phaser from 'phaser';
 import { CARDINAL_DIRECTIONS, SPRITE_KEYS, type CardinalDirection } from './assetKeys.ts';
 import { PALETTE } from './palette.ts';
-import { createPixelSpritesheet } from './pixelCanvas.ts';
+import { createPixelSpritesheet, makePixelDrawer, type PixelDrawFn } from './pixelCanvas.ts';
 
 export const FORKLIFT_FRAME_SIZE = 32;
 export const FORKLIFT_ATLAS_COLS = 4;
 export const FORKLIFT_ATLAS_ROWS = 2;
-
-type PixelDrawFn = (x: number, y: number, w: number, h: number, hex: string) => void;
-
-function makePixelDrawer(ctx: CanvasRenderingContext2D, originX: number, originY: number): PixelDrawFn {
-  return (x: number, y: number, w: number, h: number, hex: string): void => {
-    ctx.fillStyle = hex;
-    ctx.fillRect(originX + x, originY + y, w, h);
-  };
-}
 
 function drawBeacon(px: PixelDrawFn, x: number, y: number, beaconPhase: 0 | 1): void {
   px(x, y, 4, 4, PALETTE.outline);

@@ -4,15 +4,17 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 
 ## Summary
 
-| ID       | Severity            | Area                      | Summary                                                                                         | Status |
-| :------- | :------------------ | :------------------------ | :---------------------------------------------------------------------------------------------- | :----- |
-| `QA-001` | P0 — Major Gameplay | Level Generation / Fire   | Cake spawns too close to initial fire fronts, causing unfairly fast `cake_burned` losses        | `Open` |
-| `QA-002` | P1 — High           | Audio                     | Audio silent on initial load until hard refresh (`AudioContext` autoplay/unlock race)           | `Open` |
-| `QA-003` | P1 — High           | Viewport & HUD Layout     | Fixed HUD overlays obscure playfield edges while `960×540` canvas leaves unused sidebars        | `Open` |
-| `QA-004` | P1 — High           | UI Overlap                | Cat points popup and Forty's cat-rescue flavor quip collide in world space                      | `Open` |
-| `QA-005` | P2 — Polish         | Character Art / Animation | Brandon sprite movement frames do not strongly convey pushing the shopping cart                 | `Open` |
-| `QA-006` | P2 — Investigation  | Dev Environment           | `npm run dev` (`localhost:3000`) renders blank while `npm run preview` (`localhost:4173`) works | `Open` |
-| `QA-007` | P2 — Polish         | UI Polish (Sprint 5 Nits) | Pause double arrows, narrow thermal receipt spacing, and clipboard fallback toast accuracy      | `Open` |
+> Live status for each entry is on the GitHub issue tracker; the numbers below link each entry to its issue. This log records what was found in the Sprint 5 playtest and is not updated as work progresses.
+
+| ID       | Severity            | Area                      | Summary                                                                                         | Tracker       |
+| :------- | :------------------ | :------------------------ | :---------------------------------------------------------------------------------------------- | :------------ |
+| `QA-001` | P0 — Major Gameplay | Level Generation / Fire   | Cake spawns too close to initial fire fronts, causing unfairly fast `cake_burned` losses        | #2            |
+| `QA-002` | P1 — High           | Audio                     | Audio silent on initial load until hard refresh (`AudioContext` autoplay/unlock race)           | #3            |
+| `QA-003` | P1 — High           | Viewport & HUD Layout     | Fixed HUD overlays obscure playfield edges while `960×540` canvas leaves unused sidebars        | #20           |
+| `QA-004` | P1 — High           | UI Overlap                | Cat points popup and Forty's cat-rescue flavor quip collide in world space                      | #21           |
+| `QA-005` | P2 — Polish         | Character Art / Animation | Brandon sprite movement frames do not strongly convey pushing the shopping cart                 | #36           |
+| `QA-006` | P2 — Investigation  | Dev Environment           | `npm run dev` (`localhost:3000`) renders blank while `npm run preview` (`localhost:4173`) works | #25           |
+| `QA-007` | P2 — Polish         | UI Polish (Sprint 5 Nits) | Pause double arrows, narrow thermal receipt spacing, and clipboard fallback toast accuracy      | #22, #23, #24 |
 
 ---
 
@@ -21,6 +23,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-001` — Cake Spawns Too Close to Fire Fronts (Unfairly Fast Cake-Burn Losses)
 
 - **ID:** `QA-001`
+- **Tracker:** #2
 - **Severity:** P0 — Major Gameplay
 - **Area:** Level Generation / Fire Progression
 - **Status:** `Open`
@@ -45,6 +48,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-002` — Audio Silent on Initial Load Until Hard Refresh
 
 - **ID:** `QA-002`
+- **Tracker:** #3
 - **Severity:** P1 — High
 - **Area:** Audio / Web Audio Autoplay Unlock
 - **Status:** `Open`
@@ -64,6 +68,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-003` — HUD Elements Obscure Critical Playfield Space & Unused Sidebars on Laptop Screen
 
 - **ID:** `QA-003`
+- **Tracker:** #20
 - **Severity:** P1 — High
 - **Area:** Viewport & HUD Layout
 - **Status:** `Open`
@@ -80,6 +85,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-004` — Cat Points Popup & Forty Cat-Pickup Flavor Text Collide
 
 - **ID:** `QA-004`
+- **Tracker:** #21
 - **Severity:** P1 — High
 - **Area:** UI Overlap / World-Space Floating Text
 - **Status:** `Open`
@@ -98,6 +104,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-005` — Brandon Sprite Animation Should Visibly "Push" the Cart in Each Direction
 
 - **ID:** `QA-005`
+- **Tracker:** #36
 - **Severity:** P2 — Polish
 - **Area:** Character Art / Animation
 - **Status:** `Open`
@@ -113,6 +120,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-006` — `npm run dev` (`localhost:3000`) Renders Blank While `npm run preview` (`localhost:4173`) Works
 
 - **ID:** `QA-006`
+- **Tracker:** #25
 - **Severity:** P2 — Investigation
 - **Area:** Dev Environment / Vite
 - **Status:** `Open`
@@ -128,6 +136,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 ### `QA-007` — Pause Double Arrows & Narrow Thermal Receipt Polish (Pre-Logged Sprint 5 Nits)
 
 - **ID:** `QA-007`
+- **Tracker:** #22, #23, #24
 - **Severity:** P2 — Polish
 - **Area:** UI Polish (Pause & End Scenes)
 - **Status:** `Open`

@@ -14,13 +14,9 @@ import {
   stepCatAi,
   triggerCatPspspsLure,
 } from './catAi.ts';
+import { makeGridSolidLookup } from './testGrid.testHelper.ts';
 
 const NO_WALLS: SolidTileLookup = () => false;
-
-function makeGridSolidLookup(solidCells: ReadonlyArray<readonly [number, number]>): SolidTileLookup {
-  const keys = new Set(solidCells.map(([c, r]) => `${c},${r}`));
-  return (col: number, row: number) => keys.has(`${col},${row}`);
-}
 
 describe('catAi', () => {
   it('wanders at CAT_WANDER_SPEED and avoids solid walls cleanly', () => {

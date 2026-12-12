@@ -61,6 +61,12 @@ export interface CartStepResult {
   readonly triggeredDrift: boolean;
   readonly triggeredPspsps: boolean;
   readonly pspspsRadiusPx: number;
+  /**
+   * Which way the cart was pushing when a wall stopped it this step, per axis: -1, 1, or 0 when
+   * that axis wasn't blocked. Bump quips (#83) use it to find the tile the cart ran into.
+   */
+  readonly blockedX: -1 | 0 | 1;
+  readonly blockedY: -1 | 0 | 1;
 }
 
 /**
@@ -243,6 +249,8 @@ export function stepCartPhysics(
       triggeredDrift: false,
       triggeredPspsps: false,
       pspspsRadiusPx: PSPSPS_RADIUS_PX,
+      blockedX: 0,
+      blockedY: 0,
     };
   }
 
@@ -415,6 +423,8 @@ export function stepCartPhysics(
     triggeredDrift,
     triggeredPspsps,
     pspspsRadiusPx: PSPSPS_RADIUS_PX,
+    blockedX: blockedX ? (stepDx > 0 ? 1 : -1) : 0,
+    blockedY: blockedY ? (stepDy > 0 ? 1 : -1) : 0,
   };
 }
 

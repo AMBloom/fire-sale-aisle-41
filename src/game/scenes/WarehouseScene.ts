@@ -88,6 +88,7 @@ import {
 } from '../world/types.ts';
 import { computePaddedCameraBounds } from './hudLayout.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { bindMenuKeys, type MenuKeys } from '../input/menuKeys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
 const FIRE_PROXIMITY_EMIT_INTERVAL_SEC = 0.25;
@@ -98,6 +99,16 @@ const MAX_DELTA_SEC = 0.05;
 const FLOATING_QUIP_LIFETIME_SEC = 2.1;
 const FLOATING_QUIP_RISE_PX = 26;
 const CAT_COATS: readonly CatCoat[] = ['tuxedo', 'tabby', 'calico', 'void'];
+
+/** Esc and P stay separate bindings so each keeps its own held state, as before. */
+const WAREHOUSE_KEYS = {
+  enter: [Phaser.Input.Keyboard.KeyCodes.ENTER],
+  retry: [Phaser.Input.Keyboard.KeyCodes.R],
+  cashout: [Phaser.Input.Keyboard.KeyCodes.C],
+  esc: [Phaser.Input.Keyboard.KeyCodes.ESC],
+  p: [Phaser.Input.Keyboard.KeyCodes.P],
+} as const;
+type WarehouseKeyId = keyof typeof WAREHOUSE_KEYS;
 
 export type WarehousePlayStatus = 'playing' | 'cleared' | 'failed';
 
@@ -201,43 +212,11 @@ export class WarehouseScene extends Phaser.Scene {
   private hudDebugText: Phaser.GameObjects.Text | null = null;
   private bannerContainer: Phaser.GameObjects.Container | null = null;
 
-  private enterKey: Phaser.Input.Keyboard.Key | null = null;
-  private rKey: Phaser.Input.Keyboard.Key | null = null;
-  private cKey: Phaser.Input.Keyboard.Key | null = null;
-  private escKey: Phaser.Input.Keyboard.Key | null = null;
-  private pKey: Phaser.Input.Keyboard.Key | null = null;
-  private prevEnterDown = false;
-  private prevRDown = false;
-  private prevCDown = false;
-  private prevEscDown = false;
-  private prevPDown = false;
-  private pendingEnterPress = false;
-  private pendingRPress = false;
-  private pendingCashoutPress = false;
-  private pendingPausePress = false;
+  private sceneKeys: MenuKeys | null = null;
+  /** Fresh presses since the last update(), which reads and clears them. */
+  private readonly pressed = new Set<WarehouseKeyId>();
 
   private readonly unsubscribers: Array<() => void> = [];
-
-  private readonly onEnterKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
-      this.pendingEnterPress = true;
-    }
-  };
-  private readonly onRKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
-      this.pendingRPress = true;
-    }
-  };
-  private readonly onCKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
-      this.pendingCashoutPress = true;
-    }
-  };
-  private readonly onPauseKeyDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!event?.repeat) {
-      this.pendingPausePress = true;
-    }
-  };
 
   constructor() {
     super({ key: SCENE_KEYS.WAREHOUSE });
@@ -299,31 +278,15 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     if (store.isEffectivelyPaused) {
-      this.syncKeyEdgesWithoutFiring();
+      this.resetKeyPresses();
       return;
     }
 
-    const enterDown = this.enterKey?.isDown ?? false;
-    const rDown = this.rKey?.isDown ?? false;
-    const cDown = this.cKey?.isDown ?? false;
-    const escDown = this.escKey?.isDown ?? false;
-    const pDown = this.pKey?.isDown ?? false;
-
-    const enterJustPressed = this.pendingEnterPress || (enterDown && !this.prevEnterDown);
-    const rJustPressed = this.pendingRPress || (rDown && !this.prevRDown);
-    const cashoutJustPressed = this.pendingCashoutPress || (cDown && !this.prevCDown);
-    const pauseJustPressed =
-      this.pendingPausePress || (escDown && !this.prevEscDown) || (pDown && !this.prevPDown);
-
-    this.pendingEnterPress = false;
-    this.pendingRPress = false;
-    this.pendingCashoutPress = false;
-    this.pendingPausePress = false;
-    this.prevEnterDown = enterDown;
-    this.prevRDown = rDown;
-    this.prevCDown = cDown;
-    this.prevEscDown = escDown;
-    this.prevPDown = pDown;
+    const enterJustPressed = this.pressed.has('enter');
+    const rJustPressed = this.pressed.has('retry');
+    const cashoutJustPressed = this.pressed.has('cashout');
+    const pauseJustPressed = this.pressed.has('esc') || this.pressed.has('p');
+    this.resetKeyPresses();
 
     if (
       pauseJustPressed &&
@@ -565,12 +528,12 @@ export class WarehouseScene extends Phaser.Scene {
           store.setDialoguePaused(true);
         }
         this.brandon?.clearPendingInputs();
-        this.syncKeyEdgesWithoutFiring();
+        this.resetKeyPresses();
       }),
       eventBus.on('GAME_PAUSE', ({ isPaused }) => {
         if (!isPaused) {
           this.brandon?.clearPendingInputs();
-          this.syncKeyEdgesWithoutFiring();
+          this.resetKeyPresses();
         }
       }),
       eventBus.on('PAUSE_REQUEST', () => {
@@ -616,16 +579,10 @@ export class WarehouseScene extends Phaser.Scene {
     this.scene.bringToTop(SCENE_KEYS.DIALOGUE);
   }
 
-  private syncKeyEdgesWithoutFiring(): void {
-    this.pendingEnterPress = false;
-    this.pendingRPress = false;
-    this.pendingCashoutPress = false;
-    this.pendingPausePress = false;
-    this.prevEnterDown = this.enterKey?.isDown ?? false;
-    this.prevRDown = this.rKey?.isDown ?? false;
-    this.prevCDown = this.cKey?.isDown ?? false;
-    this.prevEscDown = this.escKey?.isDown ?? false;
-    this.prevPDown = this.pKey?.isDown ?? false;
+  /** Drops presses not yet acted on and re-reads which keys are held, so a held key won't fire. */
+  private resetKeyPresses(): void {
+    this.pressed.clear();
+    this.sceneKeys?.sync();
   }
 
   private bindSceneKeys(): void {
@@ -633,17 +590,11 @@ export class WarehouseScene extends Phaser.Scene {
     if (!keyboard) {
       return;
     }
-    this.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
-    this.rKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
-    this.cKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C);
-    this.escKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-    this.pKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P);
-    this.enterKey.on('down', this.onEnterKeyDown);
-    this.rKey.on('down', this.onRKeyDown);
-    this.cKey.on('down', this.onCKeyDown);
-    this.escKey.on('down', this.onPauseKeyDown);
-    this.pKey.on('down', this.onPauseKeyDown);
-    this.syncKeyEdgesWithoutFiring();
+    this.sceneKeys = bindMenuKeys(keyboard, WAREHOUSE_KEYS, (id) => this.pressed.add(id), undefined, {
+      capture: true,
+      removeOnDestroy: true,
+    });
+    this.resetKeyPresses();
   }
 
   private createDebugStrip(): void {
@@ -682,7 +633,7 @@ export class WarehouseScene extends Phaser.Scene {
     this.lastUrgency = 0;
     this.visitedCells.clear();
 
-    this.syncKeyEdgesWithoutFiring();
+    this.resetKeyPresses();
 
     this.blueprint = getLevelBlueprint(level);
     const rootRng = new Rng(this.currentSeed).fork(`level-${level}`);
@@ -1482,7 +1433,7 @@ export class WarehouseScene extends Phaser.Scene {
     if (this.scene.isActive(SCENE_KEYS.PAUSE)) {
       return;
     }
-    this.syncKeyEdgesWithoutFiring();
+    this.resetKeyPresses();
     this.brandon?.clearPendingInputs();
     this.scene.launch(SCENE_KEYS.PAUSE);
     this.scene.bringToTop(SCENE_KEYS.PAUSE);
@@ -1496,7 +1447,7 @@ export class WarehouseScene extends Phaser.Scene {
     switch (action.action) {
       case 'resume':
         this.brandon?.clearPendingInputs();
-        this.syncKeyEdgesWithoutFiring();
+        this.resetKeyPresses();
         return;
       case 'restart_level':
         this.handleRetryLevel();
@@ -1711,44 +1662,9 @@ export class WarehouseScene extends Phaser.Scene {
       this.scene.stop(SCENE_KEYS.HUD);
     }
 
-    const keyboard = this.input?.keyboard ?? null;
-    if (this.enterKey) {
-      this.enterKey.off('down', this.onEnterKeyDown);
-    }
-    if (this.rKey) {
-      this.rKey.off('down', this.onRKeyDown);
-    }
-    if (this.cKey) {
-      this.cKey.off('down', this.onCKeyDown);
-    }
-    if (this.escKey) {
-      this.escKey.off('down', this.onPauseKeyDown);
-    }
-    if (this.pKey) {
-      this.pKey.off('down', this.onPauseKeyDown);
-    }
-    if (keyboard) {
-      if (this.enterKey) {
-        keyboard.removeKey(this.enterKey, false);
-      }
-      if (this.rKey) {
-        keyboard.removeKey(this.rKey, false);
-      }
-      if (this.cKey) {
-        keyboard.removeKey(this.cKey, false);
-      }
-      if (this.escKey) {
-        keyboard.removeKey(this.escKey, false);
-      }
-      if (this.pKey) {
-        keyboard.removeKey(this.pKey, false);
-      }
-    }
-    this.enterKey = null;
-    this.rKey = null;
-    this.cKey = null;
-    this.escKey = null;
-    this.pKey = null;
+    this.sceneKeys?.destroy();
+    this.sceneKeys = null;
+    this.pressed.clear();
 
     this.debugBackdrop?.destroy();
     this.debugBackdrop = null;

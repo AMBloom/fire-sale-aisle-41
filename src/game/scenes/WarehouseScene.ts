@@ -31,7 +31,6 @@ import {
 import {
   canUse,
   DECOY_DURATION_SEC,
-  EMPTY_SLOT,
   pickUp,
   POWER_UPS,
   powerUpDropsForLevel,
@@ -39,7 +38,6 @@ import {
   tickSlot,
   use,
   type PowerUpId,
-  type PowerUpSlot,
 } from '../data/powerUps.ts';
 import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
 import { getShoppingItemById, selectLevelShoppingItems } from '../data/shoppingList.ts';
@@ -58,7 +56,6 @@ import { SampleElder } from '../entities/SampleElder.ts';
 import { drawPowerUpIcon, PowerUpPickup } from '../entities/PowerUpPickup.ts';
 import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
 import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
-import { BumpQuipCooldown } from '../systems/bumpQuips.ts';
 import { PLAYER_HALF_SIZE } from '../systems/cartPhysics.ts';
 import { coneCells, douseArea } from '../systems/foam.ts';
 import { LANDMARK_QUIPS } from '../data/landmarkQuips.ts';
@@ -81,13 +78,13 @@ import {
   TILE_SIZE,
   gridToWorldCenter,
   type GridCoord,
-  type LevelBlueprint,
   type LevelEnvironmentData,
   type MazeData,
   type WorldPoint,
 } from '../world/types.ts';
 import { computePaddedCameraBounds } from './hudLayout.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { LevelRun, type FloatingQuipVisual, type WarehousePlayStatus } from './levelRun.ts';
 import { bindMenuKeys, type MenuKeys } from '../input/menuKeys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -110,7 +107,7 @@ const WAREHOUSE_KEYS = {
 } as const;
 type WarehouseKeyId = keyof typeof WAREHOUSE_KEYS;
 
-export type WarehousePlayStatus = 'playing' | 'cleared' | 'failed';
+export type { WarehousePlayStatus } from './levelRun.ts';
 
 export interface WarehouseTelemetrySnapshot {
   readonly level: number;
@@ -147,12 +144,6 @@ export interface WarehouseTelemetrySnapshot {
   }[];
 }
 
-interface FloatingQuipVisual {
-  readonly container: Phaser.GameObjects.Container;
-  readonly startY: number;
-  elapsedSec: number;
-}
-
 /**
  * Sprint 2 interactive greybox warehouse sandbox:
  * - Baked RenderTexture static tiles + persistent RenderTexture cart/paw tracks
@@ -164,45 +155,8 @@ interface FloatingQuipVisual {
 export class WarehouseScene extends Phaser.Scene {
   private flags: AppFlags = readFlags('');
   private audioBridge: AudioBridge | undefined;
-  private currentLevel = 1;
-  private currentSeed = 41;
-  private status: WarehousePlayStatus = 'playing';
-  private lastFailCause: LevelFailCause = 'fire';
-  private elapsedSec = 0;
-  private autoVictoryTimerSec = -1;
-  private proximityAccumulatorSec = 0;
-  private hudSyncAccumulatorSec = 0;
-  private initialHudSynced = false;
-  private lastUrgency = 0;
-
-  private blueprint: LevelBlueprint = getLevelBlueprint(1);
-  private maze: MazeData | null = null;
-  private environment: LevelEnvironmentData | null = null;
-  private floorSprite: Phaser.GameObjects.TileSprite | null = null;
-  private floorRt: Phaser.GameObjects.RenderTexture | null = null;
-  private surfaceOverlayGfx: Phaser.GameObjects.Graphics | null = null;
-  private sprinklerDropsGfx: Phaser.GameObjects.Graphics | null = null;
-  private staticTileRt: Phaser.GameObjects.RenderTexture | null = null;
-  private landmarkSprites: Phaser.GameObjects.Sprite[] = [];
-  private landmarkPlacements: readonly LandmarkPlacement[] = [];
-  private readonly bumpQuips = new BumpQuipCooldown();
-  private bumpQuipCount = 0;
-  private lastBumpQuip: { landmarkId: string; text: string } | null = null;
-  private cakeContainer: Phaser.GameObjects.Container | null = null;
-  private trackCanvas: TrackCanvas | null = null;
-  private fireEngine: FireEngine | null = null;
-  private fireRenderer: FireRenderer | null = null;
-  private brandon: Brandon | null = null;
-  private forklifts: ForkliftHazard[] = [];
-  private strayCats: StrayCat[] = [];
-  private sampleElders: SampleElder[] = [];
-  private shoppingPickups: ShoppingItemPickup[] = [];
-  private powerUpPickups: PowerUpPickup[] = [];
-  private powerUpSlot: PowerUpSlot = EMPTY_SLOT;
-  private powerUpUses = 0;
-  private decoy: { point: WorldPoint; remainingSec: number; gfx: Phaser.GameObjects.Graphics } | null = null;
-  private floatingQuips: FloatingQuipVisual[] = [];
-  private readonly visitedCells = new Set<number>();
+  /** The level being played: everything it owns, built fresh per level. */
+  private run = new LevelRun();
   private readonly shownLevelIntros = new Set<number>();
   private readonly dialogueQueue: DialogueRequest[] = [];
   private dialogueLaunchPending = false;
@@ -210,7 +164,6 @@ export class WarehouseScene extends Phaser.Scene {
 
   private debugBackdrop: Phaser.GameObjects.Rectangle | null = null;
   private hudDebugText: Phaser.GameObjects.Text | null = null;
-  private bannerContainer: Phaser.GameObjects.Container | null = null;
 
   private sceneKeys: MenuKeys | null = null;
   /** Fresh presses since the last update(), which reads and clears them. */
@@ -257,8 +210,8 @@ export class WarehouseScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dtSec = Math.min(MAX_DELTA_SEC, Math.max(0, delta / 1000));
 
-    if (!this.initialHudSynced && this.scene.isActive(SCENE_KEYS.HUD)) {
-      this.initialHudSynced = true;
+    if (!this.run.initialHudSynced && this.scene.isActive(SCENE_KEYS.HUD)) {
+      this.run.initialHudSynced = true;
       this.emitHudMinimapSync();
     }
 
@@ -290,7 +243,7 @@ export class WarehouseScene extends Phaser.Scene {
 
     if (
       pauseJustPressed &&
-      this.status === 'playing' &&
+      this.run.status === 'playing' &&
       !store.isDialoguePaused &&
       !this.scene.isActive(SCENE_KEYS.DIALOGUE) &&
       !this.scene.isActive(SCENE_KEYS.PAUSE)
@@ -299,15 +252,15 @@ export class WarehouseScene extends Phaser.Scene {
       return;
     }
 
-    if (this.status === 'cleared') {
-      if (isFinalLevel(this.currentLevel)) {
+    if (this.run.status === 'cleared') {
+      if (isFinalLevel(this.run.level)) {
         if (enterJustPressed || cashoutJustPressed) {
           this.transitionToEndScene('victory');
           return;
         }
-        if (this.autoVictoryTimerSec > 0) {
-          this.autoVictoryTimerSec -= dtSec;
-          if (this.autoVictoryTimerSec <= 0) {
+        if (this.run.autoVictoryTimerSec > 0) {
+          this.run.autoVictoryTimerSec -= dtSec;
+          if (this.run.autoVictoryTimerSec <= 0) {
             this.transitionToEndScene('victory');
             return;
           }
@@ -330,42 +283,48 @@ export class WarehouseScene extends Phaser.Scene {
       return;
     }
 
-    if (this.status === 'failed') {
+    if (this.run.status === 'failed') {
       if (enterJustPressed || rJustPressed) {
         this.handleRetryLevel();
         return;
       }
       if (cashoutJustPressed) {
-        this.transitionToEndScene('toasted', this.lastFailCause);
+        this.transitionToEndScene('toasted', this.run.lastFailCause);
         return;
       }
       this.updateDebugStrip(0);
       return;
     }
 
-    if (!this.maze || !this.brandon || !this.fireEngine || !this.fireRenderer || !this.trackCanvas) {
+    if (
+      !this.run.maze ||
+      !this.run.brandon ||
+      !this.run.fireEngine ||
+      !this.run.fireRenderer ||
+      !this.run.trackCanvas
+    ) {
       return;
     }
 
-    this.elapsedSec += dtSec;
+    this.run.elapsedSec += dtSec;
     store.addElapsedSec(dtSec);
     store.tickSampleModifiers(dtSec);
 
-    const maze = this.maze;
+    const maze = this.run.maze;
     const isSolid = (col: number, row: number): boolean => maze.isSolid(col, row);
 
-    const prevPlayerPos = this.brandon.getWorldPos();
-    const preStepGrid = this.brandon.getGridCoord();
+    const prevPlayerPos = this.run.brandon.getWorldPos();
+    const preStepGrid = this.run.brandon.getGridCoord();
     const isPlayerOnIce =
-      this.environment !== null &&
+      this.run.environment !== null &&
       preStepGrid.col >= 0 &&
       preStepGrid.col < maze.cols &&
       preStepGrid.row >= 0 &&
       preStepGrid.row < maze.rows &&
-      this.environment.surfaces[preStepGrid.row * maze.cols + preStepGrid.col] === SURFACE_CODE.ICE;
+      this.run.environment.surfaces[preStepGrid.row * maze.cols + preStepGrid.col] === SURFACE_CODE.ICE;
 
     let hasPursuitSnag = false;
-    for (const elder of this.sampleElders) {
+    for (const elder of this.run.sampleElders) {
       if (elder.isSnaggingPlayer(prevPlayerPos)) {
         hasPursuitSnag = true;
         break;
@@ -379,7 +338,7 @@ export class WarehouseScene extends Phaser.Scene {
     const directorRunning = this.audioBridge?.getDirectorSnapshot().isRunning ?? false;
     const beatPulse = directorRunning ? this.audioBridge?.getBeatPulse() : undefined;
 
-    const step = this.brandon.update(dtSec, isSolid, {
+    const step = this.run.brandon.update(dtSec, isSolid, {
       modifiers: cartMods,
       catsRescued: store.catsRescued,
       hasSampleComa,
@@ -387,34 +346,34 @@ export class WarehouseScene extends Phaser.Scene {
       onIce: isPlayerOnIce,
     });
     if (step.movedDistancePx > 0) {
-      this.trackCanvas.stampCartGroove(step.prevX, step.prevY, step.x, step.y, step.isDrifting);
+      this.run.trackCanvas.stampCartGroove(step.prevX, step.prevY, step.x, step.y, step.isDrifting);
     }
 
     const playerPos = { x: step.x, y: step.y };
-    const playerFacing = this.brandon.getFacing();
-    const playerGrid = this.brandon.getGridCoord();
+    const playerFacing = this.run.brandon.getFacing();
+    const playerGrid = this.run.brandon.getGridCoord();
     this.updatePowerUpSlot(dtSec, playerPos, playerFacing, playerGrid);
     if (step.blockedX !== 0 || step.blockedY !== 0) {
       this.checkLandmarkBump(playerPos, step.blockedX, step.blockedY);
     }
-    const decoyPoint = this.decoy?.point ?? null;
+    const decoyPoint = this.run.decoy?.point ?? null;
     this.recordVisitedArea(playerGrid.col, playerGrid.row);
 
     let hitByForklift = false;
-    for (const forklift of this.forklifts) {
+    for (const forklift of this.run.forklifts) {
       const fResult = forklift.update(dtSec, playerPos);
       if (fResult.hitPlayer) {
         hitByForklift = true;
       }
     }
 
-    for (const cat of this.strayCats) {
+    for (const cat of this.run.strayCats) {
       cat.update(dtSec, playerPos, cartMods.hasCatnipMagnet, isSolid, decoyPoint);
     }
-    for (const elder of this.sampleElders) {
-      elder.update(dtSec, playerPos, playerFacing, isSolid, this.fireEngine, decoyPoint);
+    for (const elder of this.run.sampleElders) {
+      elder.update(dtSec, playerPos, playerFacing, isSolid, this.run.fireEngine, decoyPoint);
     }
-    for (const pickup of this.shoppingPickups) {
+    for (const pickup of this.run.shoppingPickups) {
       pickup.update(dtSec, playerPos);
     }
     this.updatePowerUpPickups(dtSec, playerPos);
@@ -422,70 +381,70 @@ export class WarehouseScene extends Phaser.Scene {
 
     this.updateCameraTarget();
 
-    this.fireEngine.update(dtSec);
-    this.fireRenderer.update(this.elapsedSec);
+    this.run.fireEngine.update(dtSec);
+    this.run.fireRenderer.update(this.run.elapsedSec);
     this.updateSprinklerSprayVfx();
 
-    this.proximityAccumulatorSec += dtSec;
-    if (this.proximityAccumulatorSec >= FIRE_PROXIMITY_EMIT_INTERVAL_SEC) {
-      this.proximityAccumulatorSec -= FIRE_PROXIMITY_EMIT_INTERVAL_SEC;
-      const { minTileDistance, urgency } = this.fireEngine.getMinFlameDistance(
+    this.run.proximityAccumulatorSec += dtSec;
+    if (this.run.proximityAccumulatorSec >= FIRE_PROXIMITY_EMIT_INTERVAL_SEC) {
+      this.run.proximityAccumulatorSec -= FIRE_PROXIMITY_EMIT_INTERVAL_SEC;
+      const { minTileDistance, urgency } = this.run.fireEngine.getMinFlameDistance(
         playerGrid.col,
         playerGrid.row,
       );
-      this.lastUrgency = urgency;
+      this.run.lastUrgency = urgency;
       eventBus.emit('FIRE_PROXIMITY', { minTileDistance, urgency });
     }
 
-    this.hudSyncAccumulatorSec += dtSec;
-    if (this.hudSyncAccumulatorSec >= HUD_SYNC_INTERVAL_SEC || step.triggeredPspsps) {
-      this.hudSyncAccumulatorSec = 0;
+    this.run.hudSyncAccumulatorSec += dtSec;
+    if (this.run.hudSyncAccumulatorSec >= HUD_SYNC_INTERVAL_SEC || step.triggeredPspsps) {
+      this.run.hudSyncAccumulatorSec = 0;
       this.emitHudMinimapSync();
     }
 
     if (hitByForklift && !this.flags.godmode) {
       this.triggerLevelFailed('forklift');
-      this.updateDebugStrip(this.lastUrgency);
+      this.updateDebugStrip(this.run.lastUrgency);
       return;
     }
 
-    if (this.fireEngine.isCakeConsumed()) {
+    if (this.run.fireEngine.isCakeConsumed()) {
       this.triggerLevelFailed('cake_burned');
-      this.updateDebugStrip(this.lastUrgency);
+      this.updateDebugStrip(this.run.lastUrgency);
       return;
     }
 
     if (
       !this.flags.godmode &&
       !cartMods.isFireproof &&
-      this.fireEngine.isTileLethal(playerGrid.col, playerGrid.row)
+      this.run.fireEngine.isTileLethal(playerGrid.col, playerGrid.row)
     ) {
       this.triggerLevelFailed('fire');
-      this.updateDebugStrip(this.lastUrgency);
+      this.updateDebugStrip(this.run.lastUrgency);
       return;
     }
 
-    if (playerGrid.col === this.maze.cake.col && playerGrid.row === this.maze.cake.row) {
+    if (playerGrid.col === this.run.maze.cake.col && playerGrid.row === this.run.maze.cake.row) {
       this.triggerLevelCleared();
-      this.updateDebugStrip(this.lastUrgency);
+      this.updateDebugStrip(this.run.lastUrgency);
       return;
     }
 
-    this.updateDebugStrip(this.lastUrgency);
+    this.updateDebugStrip(this.run.lastUrgency);
   }
 
   /**
    * Returns a read-only telemetry snapshot for `?test=1` automation probes.
    */
   getTelemetrySnapshot(): WarehouseTelemetrySnapshot {
-    const pos = this.brandon?.getWorldPos() ?? { x: 0, y: 0 };
-    const grid = this.brandon?.getGridCoord() ?? { col: 0, row: 0 };
-    const fireCounts = this.fireEngine?.getCounts() ?? { smolderCount: 0, flameCount: 0, wetCount: 0 };
-    const counts = this.brandon?.getTelemetryCounts() ?? { driftCount: 0, pspspsCount: 0 };
+    const pos = this.run.brandon?.getWorldPos() ?? { x: 0, y: 0 };
+    const grid = this.run.brandon?.getGridCoord() ?? { col: 0, row: 0 };
+    const fireCounts = this.run.fireEngine?.getCounts() ?? { smolderCount: 0, flameCount: 0, wetCount: 0 };
+    const counts = this.run.brandon?.getTelemetryCounts() ?? { driftCount: 0, pspspsCount: 0 };
 
     return {
-      level: this.currentLevel,
-      status: this.status,
+      level: this.run.level,
+      status: this.run.status,
       player: {
         x: Math.round(pos.x * 100) / 100,
         y: Math.round(pos.y * 100) / 100,
@@ -498,16 +457,16 @@ export class WarehouseScene extends Phaser.Scene {
       },
       driftCount: counts.driftCount,
       pspspsCount: counts.pspspsCount,
-      forkliftCount: this.forklifts.length,
+      forkliftCount: this.run.forklifts.length,
       powerUp: {
-        tool: this.powerUpSlot.tool,
-        cooldownRemaining: Math.round(this.powerUpSlot.cooldownSec * 100) / 100,
-        uses: this.powerUpUses,
+        tool: this.run.powerUpSlot.tool,
+        cooldownRemaining: Math.round(this.run.powerUpSlot.cooldownSec * 100) / 100,
+        uses: this.run.powerUpUses,
       },
-      powerUpPickups: this.powerUpPickups.map((pickup) => ({ id: pickup.id, ...pickup.getGridCoord() })),
-      bumpQuipCount: this.bumpQuipCount,
-      lastBumpQuip: this.lastBumpQuip,
-      landmarks: this.landmarkPlacements.map((p) => ({
+      powerUpPickups: this.run.powerUpPickups.map((pickup) => ({ id: pickup.id, ...pickup.getGridCoord() })),
+      bumpQuipCount: this.run.bumpQuipCount,
+      lastBumpQuip: this.run.lastBumpQuip,
+      landmarks: this.run.landmarkPlacements.map((p) => ({
         id: p.landmarkId,
         col: p.col,
         row: p.row,
@@ -527,18 +486,18 @@ export class WarehouseScene extends Phaser.Scene {
         if (this.dialogueQueue.length > 0) {
           store.setDialoguePaused(true);
         }
-        this.brandon?.clearPendingInputs();
+        this.run.brandon?.clearPendingInputs();
         this.resetKeyPresses();
       }),
       eventBus.on('GAME_PAUSE', ({ isPaused }) => {
         if (!isPaused) {
-          this.brandon?.clearPendingInputs();
+          this.run.brandon?.clearPendingInputs();
           this.resetKeyPresses();
         }
       }),
       eventBus.on('PAUSE_REQUEST', () => {
         if (
-          this.status === 'playing' &&
+          this.run.status === 'playing' &&
           !store.isDialoguePaused &&
           !store.isPaused &&
           !this.scene.isActive(SCENE_KEYS.DIALOGUE) &&
@@ -621,55 +580,46 @@ export class WarehouseScene extends Phaser.Scene {
   private buildLevel(level: number, seed: number): void {
     this.teardownLevel();
 
-    this.currentLevel = level;
-    this.currentSeed = seed >>> 0;
-    this.status = 'playing';
-    this.lastFailCause = 'fire';
-    this.elapsedSec = 0;
-    this.autoVictoryTimerSec = -1;
-    this.proximityAccumulatorSec = 0;
-    this.hudSyncAccumulatorSec = 0;
-    this.initialHudSynced = false;
-    this.lastUrgency = 0;
-    this.visitedCells.clear();
+    this.run.level = level;
+    this.run.seed = seed >>> 0;
 
     this.resetKeyPresses();
 
-    this.blueprint = getLevelBlueprint(level);
-    const rootRng = new Rng(this.currentSeed).fork(`level-${level}`);
-    const maze = generateMaze(this.blueprint, rootRng.fork('maze'));
-    const placements = selectLandmarkPlacements(maze, this.blueprint, rootRng.fork('landmarks'));
-    this.landmarkPlacements = placements;
+    this.run.blueprint = getLevelBlueprint(level);
+    const rootRng = new Rng(this.run.seed).fork(`level-${level}`);
+    const maze = generateMaze(this.run.blueprint, rootRng.fork('maze'));
+    const placements = selectLandmarkPlacements(maze, this.run.blueprint, rootRng.fork('landmarks'));
+    this.run.landmarkPlacements = placements;
     const landmarkOccupied = applyLandmarkPlacements(maze, placements);
-    const environment = buildLevelEnvironment(maze, this.blueprint, placements, rootRng.fork('env'));
-    this.maze = maze;
-    this.environment = environment;
+    const environment = buildLevelEnvironment(maze, this.run.blueprint, placements, rootRng.fork('env'));
+    this.run.maze = maze;
+    this.run.environment = environment;
 
     const worldWidth = maze.cols * TILE_SIZE;
     const worldHeight = maze.rows * TILE_SIZE;
 
     this.buildFloorLayer(maze, environment);
 
-    this.trackCanvas = new TrackCanvas(this, maze.cols, maze.rows, 1);
+    this.run.trackCanvas = new TrackCanvas(this, maze.cols, maze.rows, 1);
     this.buildStaticTileLayer(maze, placements, landmarkOccupied, rootRng.fork('tiles'));
 
-    this.fireEngine = new FireEngine(maze, this.blueprint, rootRng.fork('fire'), {
+    this.run.fireEngine = new FireEngine(maze, this.run.blueprint, rootRng.fork('fire'), {
       nofire: this.flags.nofire,
       environment,
     });
-    this.fireRenderer = new FireRenderer(this, this.fireEngine, maze.cols, maze.rows, {
+    this.run.fireRenderer = new FireRenderer(this, this.run.fireEngine, maze.cols, maze.rows, {
       depth: 4,
       reducedMotion: this.flags.reducedMotion,
     });
-    this.sprinklerDropsGfx = this.add.graphics().setDepth(5);
+    this.run.sprinklerDropsGfx = this.add.graphics().setDepth(5);
 
-    this.brandon = new Brandon(this, maze.spawn, {
+    this.run.brandon = new Brandon(this, maze.spawn, {
       reducedMotion: this.flags.reducedMotion,
     });
     this.recordVisitedArea(maze.spawn.col, maze.spawn.row);
 
     for (const spec of environment.forkliftSpecs) {
-      this.forklifts.push(
+      this.run.forklifts.push(
         new ForkliftHazard(this, spec, {
           reducedMotion: this.flags.reducedMotion,
         }),
@@ -682,20 +632,20 @@ export class WarehouseScene extends Phaser.Scene {
     this.updateDebugStrip(0);
 
     eventBus.emit('LEVEL_START', {
-      level: this.currentLevel,
-      department: this.blueprint.department,
-      seed: this.currentSeed,
+      level: this.run.level,
+      department: this.run.blueprint.department,
+      seed: this.run.seed,
     });
 
     this.emitHudMinimapSync();
 
-    if (!this.shownLevelIntros.has(this.currentLevel)) {
-      this.shownLevelIntros.add(this.currentLevel);
+    if (!this.shownLevelIntros.has(this.run.level)) {
+      this.shownLevelIntros.add(this.run.level);
       eventBus.emit('DIALOGUE_REQUEST', {
         speaker: 'forty',
         speakerName: 'FORTY // WAREHOUSE PA',
         portraitKey: SPRITE_KEYS.portraitForty,
-        lines: getFortyLevelIntroLines(this.currentLevel, this.blueprint.department),
+        lines: getFortyLevelIntroLines(this.run.level, this.run.blueprint.department),
       });
     }
   }
@@ -704,16 +654,12 @@ export class WarehouseScene extends Phaser.Scene {
     const catsRng = rootRng.fork('cats');
     const samplesRng = rootRng.fork('samples');
 
-    const itemCount = this.currentLevel === 1 ? 1 : 2;
-    const selectedItems = selectLevelShoppingItems(
-      this.currentLevel,
-      store.shoppingListCollectedIds,
-      itemCount,
-    );
+    const itemCount = this.run.level === 1 ? 1 : 2;
+    const selectedItems = selectLevelShoppingItems(this.run.level, store.shoppingListCollectedIds, itemCount);
     store.setShoppingListTargets(selectedItems.map((item) => item.id));
 
     const catCount = 3;
-    const elderCount = this.currentLevel <= 2 ? 2 : this.currentLevel <= 5 ? 3 : 4;
+    const elderCount = this.run.level <= 2 ? 2 : this.run.level <= 5 ? 3 : 4;
     const neededAnchors = selectedItems.length + catCount + elderCount;
     const pool = this.buildAnchorPool(maze, neededAnchors, samplesRng);
 
@@ -725,7 +671,7 @@ export class WarehouseScene extends Phaser.Scene {
         break;
       }
       cursor += 1;
-      this.shoppingPickups.push(
+      this.run.shoppingPickups.push(
         new ShoppingItemPickup(this, anchor, item, {
           reducedMotion: this.flags.reducedMotion,
         }),
@@ -733,7 +679,7 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     const shuffledCoats = catsRng.shuffle(CAT_COATS);
-    const trackCanvas = this.trackCanvas;
+    const trackCanvas = this.run.trackCanvas;
     if (trackCanvas) {
       for (let i = 0; i < catCount; i += 1) {
         const anchor = pool[cursor];
@@ -742,9 +688,9 @@ export class WarehouseScene extends Phaser.Scene {
         }
         cursor += 1;
         const coat = shuffledCoats[i % shuffledCoats.length];
-        this.strayCats.push(
+        this.run.strayCats.push(
           new StrayCat(this, anchor, trackCanvas, catsRng.fork(`cat-${i}`), {
-            catId: `lvl${this.currentLevel}-cat-${i + 1}`,
+            catId: `lvl${this.run.level}-cat-${i + 1}`,
             coat,
             reducedMotion: this.flags.reducedMotion,
           }),
@@ -758,10 +704,10 @@ export class WarehouseScene extends Phaser.Scene {
         break;
       }
       cursor += 1;
-      this.sampleElders.push(
+      this.run.sampleElders.push(
         new SampleElder(this, anchor, samplesRng.fork(`elder-${i}`), {
-          elderId: `lvl${this.currentLevel}-elder-${i + 1}`,
-          level: this.currentLevel,
+          elderId: `lvl${this.run.level}-elder-${i + 1}`,
+          level: this.run.level,
           reducedMotion: this.flags.reducedMotion,
         }),
       );
@@ -776,9 +722,9 @@ export class WarehouseScene extends Phaser.Scene {
    */
   private spawnPowerUpPickups(spareAnchors: readonly GridCoord[], rng: Rng): void {
     const anchors = rng.shuffle([...spareAnchors]);
-    const drops = powerUpDropsForLevel(this.currentLevel);
+    const drops = powerUpDropsForLevel(this.run.level);
     for (let i = 0; i < drops.length && i < anchors.length; i += 1) {
-      this.powerUpPickups.push(
+      this.run.powerUpPickups.push(
         new PowerUpPickup(this, anchors[i], drops[i], { reducedMotion: this.flags.reducedMotion }),
       );
     }
@@ -803,18 +749,18 @@ export class WarehouseScene extends Phaser.Scene {
       const landmark = landmarkAt(
         Math.floor(probe.x / TILE_SIZE),
         Math.floor(probe.y / TILE_SIZE),
-        this.landmarkPlacements,
+        this.run.landmarkPlacements,
       );
       if (!landmark) {
         continue;
       }
       const lines = LANDMARK_QUIPS[landmark.landmarkId as keyof typeof LANDMARK_QUIPS] ?? [];
-      const text = this.bumpQuips.tryFire(landmark.landmarkId, lines, this.elapsedSec);
+      const text = this.run.bumpQuips.tryFire(landmark.landmarkId, lines, this.run.elapsedSec);
       if (text === null) {
         continue;
       }
-      this.bumpQuipCount += 1;
-      this.lastBumpQuip = { landmarkId: landmark.landmarkId, text };
+      this.run.bumpQuipCount += 1;
+      this.run.lastBumpQuip = { landmarkId: landmark.landmarkId, text };
       eventBus.emit('FLOATING_QUIP', {
         x: Math.round((landmark.col + landmark.widthTiles / 2) * TILE_SIZE),
         y: landmark.row * TILE_SIZE - 6,
@@ -832,27 +778,27 @@ export class WarehouseScene extends Phaser.Scene {
     playerFacing: WorldPoint,
     playerGrid: GridCoord,
   ): void {
-    this.powerUpSlot = tickSlot(this.powerUpSlot, dtSec);
+    this.run.powerUpSlot = tickSlot(this.run.powerUpSlot, dtSec);
 
-    if (this.decoy) {
-      this.decoy.remainingSec -= dtSec;
-      if (this.decoy.remainingSec <= 0) {
+    if (this.run.decoy) {
+      this.run.decoy.remainingSec -= dtSec;
+      if (this.run.decoy.remainingSec <= 0) {
         this.clearDecoy();
       }
     }
 
-    const pressed = this.brandon?.consumeSlotPress() ?? false;
-    const tool = this.powerUpSlot.tool;
-    if (!pressed || tool === null || !canUse(this.powerUpSlot)) {
+    const pressed = this.run.brandon?.consumeSlotPress() ?? false;
+    const tool = this.run.powerUpSlot.tool;
+    if (!pressed || tool === null || !canUse(this.run.powerUpSlot)) {
       return;
     }
-    this.powerUpSlot = use(this.powerUpSlot);
-    this.powerUpUses += 1;
+    this.run.powerUpSlot = use(this.run.powerUpSlot);
+    this.run.powerUpUses += 1;
 
     if (tool === 'mini_foam_spritz') {
-      if (this.fireEngine) {
+      if (this.run.fireEngine) {
         douseArea(
-          this.fireEngine,
+          this.run.fireEngine,
           coneCells(playerGrid, playerFacing, SPRITZ_LENGTH_TILES, (s) => (s >= 2 ? 1 : 0)),
         );
       }
@@ -867,7 +813,7 @@ export class WarehouseScene extends Phaser.Scene {
       const point = { x: Math.round(playerPos.x), y: Math.round(playerPos.y) };
       const gfx = this.add.graphics().setDepth(7);
       drawPowerUpIcon(gfx, 'rotisserie_decoy', point.x, point.y);
-      this.decoy = { point, remainingSec: DECOY_DURATION_SEC, gfx };
+      this.run.decoy = { point, remainingSec: DECOY_DURATION_SEC, gfx };
       eventBus.emit('FLOATING_QUIP', {
         x: point.x,
         y: point.y - 20,
@@ -878,20 +824,20 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private clearDecoy(): void {
-    this.decoy?.gfx.destroy();
-    this.decoy = null;
+    this.run.decoy?.gfx.destroy();
+    this.run.decoy = null;
   }
 
   private updatePowerUpPickups(dtSec: number, playerPos: WorldPoint): void {
-    for (const pickup of this.powerUpPickups) {
+    for (const pickup of this.run.powerUpPickups) {
       if (!pickup.update(dtSec, playerPos)) {
         continue;
       }
-      const { slot, taken } = pickUp(this.powerUpSlot, pickup.id);
+      const { slot, taken } = pickUp(this.run.powerUpSlot, pickup.id);
       if (!taken) {
         continue;
       }
-      this.powerUpSlot = slot;
+      this.run.powerUpSlot = slot;
       pickup.take();
       const at = pickup.getWorldPos();
       eventBus.emit('FLOATING_QUIP', {
@@ -901,7 +847,7 @@ export class WarehouseScene extends Phaser.Scene {
         accentHex: PALETTE.crtMint,
       });
     }
-    this.powerUpPickups = this.powerUpPickups.filter((pickup) => !pickup.isTaken());
+    this.run.powerUpPickups = this.run.powerUpPickups.filter((pickup) => !pickup.isTaken());
   }
 
   private buildAnchorPool(maze: MazeData, minCount: number, rng: Rng): GridCoord[] {
@@ -942,10 +888,10 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private resolveTileTheme(col: number, row: number, cols: number, rows: number): DepartmentThemeId {
-    if (this.blueprint.themeId === DEPARTMENT_THEME.AISLE41) {
+    if (this.run.blueprint.themeId === DEPARTMENT_THEME.AISLE41) {
       return resolveAisle41ZoneTheme(col, row, cols, rows);
     }
-    return this.blueprint.themeId;
+    return this.run.blueprint.themeId;
   }
 
   private buildFloorLayer(maze: MazeData, environment: LevelEnvironmentData): void {
@@ -953,7 +899,7 @@ export class WarehouseScene extends Phaser.Scene {
     const worldWidth = cols * TILE_SIZE;
     const worldHeight = rows * TILE_SIZE;
 
-    if (this.blueprint.themeId === DEPARTMENT_THEME.AISLE41) {
+    if (this.run.blueprint.themeId === DEPARTMENT_THEME.AISLE41) {
       const floorRt = this.add.renderTexture(0, 0, worldWidth, worldHeight).setOrigin(0, 0).setDepth(0);
       const hubKeys = getDepartmentTileKeys(DEPARTMENT_THEME.AISLE41);
       const hasSprinklerTex = this.textures.exists(hubKeys.sprinkler);
@@ -981,15 +927,15 @@ export class WarehouseScene extends Phaser.Scene {
         }
       }
       floorRt.render();
-      this.floorRt = floorRt;
-      this.surfaceOverlayGfx = overlayGfx;
+      this.run.floorRt = floorRt;
+      this.run.surfaceOverlayGfx = overlayGfx;
       return;
     }
 
-    const themeKeys = getDepartmentTileKeys(this.blueprint.themeId);
+    const themeKeys = getDepartmentTileKeys(this.run.blueprint.themeId);
     const floorKey = this.textures.exists(themeKeys.floor) ? themeKeys.floor : GREYBOX_TEXTURES.floor;
 
-    if (this.blueprint.themeId === DEPARTMENT_THEME.BUTCHER && this.textures.exists(themeKeys.ice)) {
+    if (this.run.blueprint.themeId === DEPARTMENT_THEME.BUTCHER && this.textures.exists(themeKeys.ice)) {
       const floorRt = this.add.renderTexture(0, 0, worldWidth, worldHeight).setOrigin(0, 0).setDepth(0);
       for (let row = 0; row < rows; row += 1) {
         for (let col = 0; col < cols; col += 1) {
@@ -1002,15 +948,15 @@ export class WarehouseScene extends Phaser.Scene {
         }
       }
       floorRt.render();
-      this.floorRt = floorRt;
+      this.run.floorRt = floorRt;
       return;
     }
 
-    this.floorSprite = this.add
+    this.run.floorSprite = this.add
       .tileSprite(worldWidth / 2, worldHeight / 2, worldWidth, worldHeight, floorKey)
       .setDepth(0);
 
-    if (this.blueprint.themeId === DEPARTMENT_THEME.PET) {
+    if (this.run.blueprint.themeId === DEPARTMENT_THEME.PET) {
       const overlayGfx = this.add.graphics().setDepth(1);
       const cardboardColor = toColorNumber(PALETTE.cardboardWarm);
       const amberColor = toColorNumber(PALETTE.amberGold);
@@ -1041,7 +987,7 @@ export class WarehouseScene extends Phaser.Scene {
           overlayGfx.fillRect(tx + 19, ty + 20, 4, 3);
         }
       }
-      this.surfaceOverlayGfx = overlayGfx;
+      this.run.surfaceOverlayGfx = overlayGfx;
     }
   }
 
@@ -1099,14 +1045,14 @@ export class WarehouseScene extends Phaser.Scene {
         if (!this.flags.reducedMotion && this.anims.exists(animKey)) {
           sprite.play(animKey);
         }
-        this.landmarkSprites.push(sprite);
+        this.run.landmarkSprites.push(sprite);
       } else if (this.textures.exists(placement.landmarkId)) {
         rt.stamp(placement.landmarkId, undefined, centerX, centerY, { scale: 1, alpha: 1 });
       }
     }
 
     rt.render();
-    this.staticTileRt = rt;
+    this.run.staticTileRt = rt;
 
     const cakeCenter = gridToWorldCenter(maze.cake);
     const hasMegaCake = this.textures.exists(SPRITE_KEYS.cakeMega41);
@@ -1127,7 +1073,7 @@ export class WarehouseScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.cakeContainer = this.add.container(0, 0, [cakeSprite, cakeTag]).setDepth(3);
+    this.run.cakeContainer = this.add.container(0, 0, [cakeSprite, cakeTag]).setDepth(3);
   }
 
   private configureCamera(worldWidth: number, worldHeight: number, maze: MazeData): void {
@@ -1145,40 +1091,40 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private updateCameraTarget(): void {
-    if (!this.brandon) {
+    if (!this.run.brandon) {
       return;
     }
-    const pos = this.brandon.getWorldPos();
-    const facing = this.brandon.getFacing();
+    const pos = this.run.brandon.getWorldPos();
+    const facing = this.run.brandon.getFacing();
     const lookahead = this.flags.reducedMotion ? 0 : CAMERA_LOOKAHEAD_PX;
     this.cameraTarget.x = Math.round(pos.x + facing.x * lookahead);
     this.cameraTarget.y = Math.round(pos.y + facing.y * lookahead);
   }
 
   private recordVisitedArea(centerCol: number, centerRow: number): void {
-    if (!this.maze) {
+    if (!this.run.maze) {
       return;
     }
-    const { cols, rows } = this.maze;
+    const { cols, rows } = this.run.maze;
     for (let dr = -1; dr <= 1; dr += 1) {
       for (let dc = -1; dc <= 1; dc += 1) {
         const c = centerCol + dc;
         const r = centerRow + dr;
         if (c >= 0 && c < cols && r >= 0 && r < rows) {
-          this.visitedCells.add(r * cols + c);
+          this.run.visitedCells.add(r * cols + c);
         }
       }
     }
   }
 
   private emitHudMinimapSync(): void {
-    if (!this.maze || !this.fireEngine || !this.brandon) {
+    if (!this.run.maze || !this.run.fireEngine || !this.run.brandon) {
       return;
     }
 
-    const playerGrid = this.brandon.getGridCoord();
+    const playerGrid = this.run.brandon.getGridCoord();
     const catPings: MinimapCatPing[] = [];
-    for (const cat of this.strayCats) {
+    for (const cat of this.run.strayCats) {
       const ping = cat.getMinimapPing();
       if (ping) {
         catPings.push(ping);
@@ -1196,25 +1142,25 @@ export class WarehouseScene extends Phaser.Scene {
     });
 
     eventBus.emit('HUD_MINIMAP_SYNC', {
-      cols: this.maze.cols,
-      rows: this.maze.rows,
-      tiles: this.maze.tiles,
-      fireCodes: this.fireEngine.getFireCodes(),
+      cols: this.run.maze.cols,
+      rows: this.run.maze.rows,
+      tiles: this.run.maze.tiles,
+      fireCodes: this.run.fireEngine.getFireCodes(),
       playerCol: playerGrid.col,
       playerRow: playerGrid.row,
-      cakeCol: this.maze.cake.col,
-      cakeRow: this.maze.cake.row,
+      cakeCol: this.run.maze.cake.col,
+      cakeRow: this.run.maze.cake.row,
       catPings,
-      visitedTileIndices: Array.from(this.visitedCells),
-      department: this.blueprint.department,
+      visitedTileIndices: Array.from(this.run.visitedCells),
+      department: this.run.blueprint.department,
       shoppingTargets,
       actionSnapshot: {
-        ...this.brandon.getActionSnapshot(),
-        slotTool: this.powerUpSlot.tool,
-        slotCooldownRemaining: this.powerUpSlot.cooldownSec,
-        slotCooldownTotal: this.powerUpSlot.tool ? POWER_UPS[this.powerUpSlot.tool].cooldownSec : 1,
+        ...this.run.brandon.getActionSnapshot(),
+        slotTool: this.run.powerUpSlot.tool,
+        slotCooldownRemaining: this.run.powerUpSlot.cooldownSec,
+        slotCooldownTotal: this.run.powerUpSlot.tool ? POWER_UPS[this.run.powerUpSlot.tool].cooldownSec : 1,
       },
-      forklifts: this.forklifts.map((forklift) => forklift.getGridCoord()),
+      forklifts: this.run.forklifts.map((forklift) => forklift.getGridCoord()),
     });
   }
 
@@ -1222,7 +1168,7 @@ export class WarehouseScene extends Phaser.Scene {
    * One notification per rescue, above Brandon: the score line, plus Forty's line on the 1st and 3rd cat.
    */
   private spawnCatRescueQuip(totalRescued: number): void {
-    const pos = this.brandon?.getWorldPos();
+    const pos = this.run.brandon?.getWorldPos();
     if (!pos) {
       return;
     }
@@ -1230,10 +1176,10 @@ export class WarehouseScene extends Phaser.Scene {
     let fortyLine: string | null = null;
     let accentHex: string = PALETTE.crtMint;
     if (totalRescued === 1) {
-      fortyLine = pickFortyLine(FORTY_FIRST_CAT_QUIPS, this.currentLevel - 1);
+      fortyLine = pickFortyLine(FORTY_FIRST_CAT_QUIPS, this.run.level - 1);
       accentHex = PALETTE.crtBrightGreen;
     } else if (totalRescued === 3) {
-      fortyLine = pickFortyLine(FORTY_FULL_CART_QUIPS, this.currentLevel - 1);
+      fortyLine = pickFortyLine(FORTY_FULL_CART_QUIPS, this.run.level - 1);
     }
     this.spawnFloatingQuip({
       x: pos.x,
@@ -1270,25 +1216,25 @@ export class WarehouseScene extends Phaser.Scene {
 
     const container = this.add.container(startX, startY, [bg, border, textObj]).setDepth(30);
 
-    this.floatingQuips.push({
+    this.run.floatingQuips.push({
       container,
       startY,
       elapsedSec: 0,
     });
 
-    if (this.floatingQuips.length > 6) {
-      const oldest = this.floatingQuips.shift();
+    if (this.run.floatingQuips.length > 6) {
+      const oldest = this.run.floatingQuips.shift();
       oldest?.container.destroy();
     }
   }
 
   private updateFloatingQuips(dtSec: number): void {
-    if (this.floatingQuips.length === 0) {
+    if (this.run.floatingQuips.length === 0) {
       return;
     }
 
     const kept: FloatingQuipVisual[] = [];
-    for (const quip of this.floatingQuips) {
+    for (const quip of this.run.floatingQuips) {
       quip.elapsedSec += dtSec;
       const progress = quip.elapsedSec / FLOATING_QUIP_LIFETIME_SEC;
       if (progress >= 1) {
@@ -1304,30 +1250,30 @@ export class WarehouseScene extends Phaser.Scene {
       }
       kept.push(quip);
     }
-    this.floatingQuips = kept;
+    this.run.floatingQuips = kept;
   }
 
   private updateDebugStrip(urgency: number): void {
-    if (!this.hudDebugText || !this.flags.debug || !this.maze || !this.fireEngine) {
+    if (!this.hudDebugText || !this.flags.debug || !this.run.maze || !this.run.fireEngine) {
       return;
     }
-    const fireCounts = this.fireEngine.getCounts();
+    const fireCounts = this.run.fireEngine.getCounts();
     this.hudDebugText.setText(
-      `SEED ${this.currentSeed} | GRID ${this.maze.cols}x${this.maze.rows} | BFS ${this.maze.shortestPathLength} | TICK ${this.fireEngine.getSpreadTickSec().toFixed(2)}s | SMOLDER ${fireCounts.smolderCount} | FLAME ${fireCounts.flameCount} | URG ${(urgency * 100).toFixed(0)}%`,
+      `SEED ${this.run.seed} | GRID ${this.run.maze.cols}x${this.run.maze.rows} | BFS ${this.run.maze.shortestPathLength} | TICK ${this.run.fireEngine.getSpreadTickSec().toFixed(2)}s | SMOLDER ${fireCounts.smolderCount} | FLAME ${fireCounts.flameCount} | URG ${(urgency * 100).toFixed(0)}%`,
     );
   }
 
   /** Test bridge only (?test=1): end the running level without playing it, for the memory soak. */
   /** Test bridge only: moves Brandon onto the centre of a tile. */
   debugPlacePlayerAt(col: number, row: number): void {
-    if (this.status !== 'playing') {
+    if (this.run.status !== 'playing') {
       return;
     }
-    this.brandon?.debugPlaceAt(gridToWorldCenter({ col, row }));
+    this.run.brandon?.debugPlaceAt(gridToWorldCenter({ col, row }));
   }
 
   debugEndLevel(outcome: 'clear' | 'fail'): void {
-    if (this.status !== 'playing') {
+    if (this.run.status !== 'playing') {
       return;
     }
     if (outcome === 'clear') {
@@ -1338,27 +1284,27 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private triggerLevelCleared(): void {
-    this.status = 'cleared';
-    this.brandon?.playVictoryCake();
-    const timeBonus = Math.max(0, Math.round((this.blueprint.targetClearSec - this.elapsedSec) * 25));
+    this.run.status = 'cleared';
+    this.run.brandon?.playVictoryCake();
+    const timeBonus = Math.max(0, Math.round((this.run.blueprint.targetClearSec - this.run.elapsedSec) * 25));
     const clearBonus = 1000 + timeBonus;
     store.addScore(clearBonus);
     store.incrementLevelsCleared(1);
-    const fireCounts = this.fireEngine?.getCounts();
+    const fireCounts = this.run.fireEngine?.getCounts();
     if (fireCounts) {
       store.addFireDamageLiability(Math.round(fireCounts.flameCount * 12500));
     }
-    store.completeLevel(this.currentLevel, store.score);
+    store.completeLevel(this.run.level, store.score);
 
     eventBus.emit('LEVEL_COMPLETE', {
-      level: this.currentLevel,
+      level: this.run.level,
       score: store.score,
       catsRescued: store.catsRescued,
-      elapsedSec: Math.round(this.elapsedSec * 100) / 100,
+      elapsedSec: Math.round(this.run.elapsedSec * 100) / 100,
     });
 
-    if (isFinalLevel(this.currentLevel)) {
-      this.autoVictoryTimerSec = 2.4;
+    if (isFinalLevel(this.run.level)) {
+      this.run.autoVictoryTimerSec = 2.4;
       this.showBanner(
         'AISLE 41 CONQUERED! HAPPY 41ST BIRTHDAY BRANDON!',
         '[ENTER: PRINT RECEIPT]',
@@ -1368,52 +1314,52 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     this.showBanner(
-      `LEVEL CLEAR! (${this.elapsedSec.toFixed(1)}s)`,
+      `LEVEL CLEAR! (${this.run.elapsedSec.toFixed(1)}s)`,
       '[ENTER: NEXT LEVEL  |  R: RETRY  |  C: RECEIPT]',
       PALETTE.crtBrightGreen,
     );
   }
 
   private triggerLevelFailed(cause: LevelFailCause): void {
-    this.status = 'failed';
-    this.lastFailCause = cause;
-    this.brandon?.playToasted();
+    this.run.status = 'failed';
+    this.run.lastFailCause = cause;
+    this.run.brandon?.playToasted();
 
-    const fireCounts = this.fireEngine?.getCounts();
+    const fireCounts = this.run.fireEngine?.getCounts();
     if (fireCounts) {
       store.addFireDamageLiability(Math.round(fireCounts.flameCount * 12500));
     }
 
     eventBus.emit('LEVEL_FAILED', {
-      level: this.currentLevel,
+      level: this.run.level,
       cause,
-      elapsedSec: Math.round(this.elapsedSec * 100) / 100,
+      elapsedSec: Math.round(this.run.elapsedSec * 100) / 100,
     });
 
     const headline =
       cause === 'cake_burned'
-        ? `CAKE INCINERATED IN AISLE ${this.currentLevel}`
+        ? `CAKE INCINERATED IN AISLE ${this.run.level}`
         : cause === 'forklift'
           ? 'FLATTENED BY ROGUE FORKLIFT IN AISLE 7!'
-          : `TOASTED IN AISLE ${this.currentLevel}`;
+          : `TOASTED IN AISLE ${this.run.level}`;
 
     this.showBanner(headline, '[ENTER: INSTANT RETRY  |  C: CASH OUT RECEIPT]', PALETTE.flameGold);
   }
 
   private updateSprinklerSprayVfx(): void {
-    const gfx = this.sprinklerDropsGfx;
-    if (!gfx || !this.fireEngine) {
+    const gfx = this.run.sprinklerDropsGfx;
+    if (!gfx || !this.run.fireEngine) {
       return;
     }
     gfx.clear();
-    const activeHeads = this.fireEngine.getActiveSprinklerHeads();
+    const activeHeads = this.run.fireEngine.getActiveSprinklerHeads();
     if (activeHeads.length === 0) {
       return;
     }
 
     const dropColor = toColorNumber(PALETTE.crtMint);
     const glintColor = toColorNumber(PALETTE.paperWhite);
-    const phase = this.flags.reducedMotion ? 0 : Math.floor(this.elapsedSec * 10) % 4;
+    const phase = this.flags.reducedMotion ? 0 : Math.floor(this.run.elapsedSec * 10) % 4;
 
     for (const head of activeHeads) {
       const cx = head.col * TILE_SIZE + TILE_SIZE / 2;
@@ -1434,7 +1380,7 @@ export class WarehouseScene extends Phaser.Scene {
       return;
     }
     this.resetKeyPresses();
-    this.brandon?.clearPendingInputs();
+    this.run.brandon?.clearPendingInputs();
     this.scene.launch(SCENE_KEYS.PAUSE);
     this.scene.bringToTop(SCENE_KEYS.PAUSE);
   }
@@ -1446,15 +1392,15 @@ export class WarehouseScene extends Phaser.Scene {
 
     switch (action.action) {
       case 'resume':
-        this.brandon?.clearPendingInputs();
+        this.run.brandon?.clearPendingInputs();
         this.resetKeyPresses();
         return;
       case 'restart_level':
         this.handleRetryLevel();
         return;
       case 'select_level':
-        store.startLevel(action.level, this.currentSeed);
-        this.buildLevel(action.level, this.currentSeed);
+        store.startLevel(action.level, this.run.seed);
+        this.buildLevel(action.level, this.run.seed);
         return;
       case 'cashout':
         this.transitionToEndScene('cashout');
@@ -1484,7 +1430,7 @@ export class WarehouseScene extends Phaser.Scene {
     this.stopOverlayScenes();
     this.scene.start(SCENE_KEYS.END, {
       mode,
-      level: this.currentLevel,
+      level: this.run.level,
       cause,
     });
   }
@@ -1495,7 +1441,7 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private showBanner(title: string, subtitle: string, accentHex: string): void {
-    this.bannerContainer?.destroy();
+    this.run.bannerContainer?.destroy();
 
     const cx = Math.round(GAME_WIDTH / 2);
     const cy = Math.round(GAME_HEIGHT / 2);
@@ -1526,28 +1472,28 @@ export class WarehouseScene extends Phaser.Scene {
       .setStrokeStyle(2, toColorNumber(accentHex), 1)
       .setFillStyle(0, 0);
 
-    this.bannerContainer = this.add
+    this.run.bannerContainer = this.add
       .container(0, 0, [outer, inner, border, titleText, subText])
       .setScrollFactor(0)
       .setDepth(60);
   }
 
   private handleNextLevel(): void {
-    const nextLevel = this.currentLevel < 7 ? this.currentLevel + 1 : 1;
-    store.startLevel(nextLevel, this.currentSeed);
-    this.buildLevel(nextLevel, this.currentSeed);
+    const nextLevel = this.run.level < 7 ? this.run.level + 1 : 1;
+    store.startLevel(nextLevel, this.run.seed);
+    this.buildLevel(nextLevel, this.run.seed);
   }
 
   private handleRetryLevel(): void {
     store.incrementRetriesUsed(1);
-    store.startLevel(this.currentLevel, this.currentSeed);
+    store.startLevel(this.run.level, this.run.seed);
     eventBus.emit('GAME_RETRY', {
-      level: this.currentLevel,
-      seed: this.currentSeed,
+      level: this.run.level,
+      seed: this.run.seed,
     });
-    this.buildLevel(this.currentLevel, this.currentSeed);
+    this.buildLevel(this.run.level, this.run.seed);
 
-    const pos = this.brandon?.getWorldPos();
+    const pos = this.run.brandon?.getWorldPos();
     if (pos) {
       this.spawnFloatingQuip({
         x: pos.x,
@@ -1561,84 +1507,8 @@ export class WarehouseScene extends Phaser.Scene {
   private teardownLevel(): void {
     this.dialogueQueue.length = 0;
     this.dialogueLaunchPending = false;
-
-    this.bannerContainer?.destroy();
-    this.bannerContainer = null;
-
-    for (const quip of this.floatingQuips) {
-      quip.container.destroy();
-    }
-    this.floatingQuips = [];
-
-    for (const forklift of this.forklifts) {
-      forklift.destroy();
-    }
-    this.forklifts = [];
-
-    for (const cat of this.strayCats) {
-      cat.destroy();
-    }
-    this.strayCats = [];
-
-    for (const elder of this.sampleElders) {
-      elder.destroy();
-    }
-    this.sampleElders = [];
-
-    for (const pickup of this.shoppingPickups) {
-      pickup.destroy();
-    }
-    this.shoppingPickups = [];
-
-    for (const pickup of this.powerUpPickups) {
-      pickup.destroy();
-    }
-    this.powerUpPickups = [];
-    this.powerUpSlot = EMPTY_SLOT;
-    this.powerUpUses = 0;
-    this.clearDecoy();
-
-    this.landmarkPlacements = [];
-    this.bumpQuips.reset();
-    this.bumpQuipCount = 0;
-    this.lastBumpQuip = null;
-
-    this.brandon?.destroy();
-    this.brandon = null;
-
-    this.sprinklerDropsGfx?.destroy();
-    this.sprinklerDropsGfx = null;
-
-    this.fireRenderer?.destroy();
-    this.fireRenderer = null;
-
-    this.fireEngine = null;
-
-    this.trackCanvas?.destroy();
-    this.trackCanvas = null;
-
-    this.cakeContainer?.destroy();
-    this.cakeContainer = null;
-
-    for (const sprite of this.landmarkSprites) {
-      sprite.destroy();
-    }
-    this.landmarkSprites = [];
-
-    this.staticTileRt?.destroy();
-    this.staticTileRt = null;
-
-    this.surfaceOverlayGfx?.destroy();
-    this.surfaceOverlayGfx = null;
-
-    this.floorRt?.destroy();
-    this.floorRt = null;
-
-    this.floorSprite?.destroy();
-    this.floorSprite = null;
-
-    this.environment = null;
-    this.maze = null;
+    this.run.destroy();
+    this.run = new LevelRun();
   }
 
   private teardownAll(): void {

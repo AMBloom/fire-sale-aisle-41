@@ -8,7 +8,8 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
+  // In CI, annotations for failures plus the list, so the log shows each test's time.
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: deployedBaseUrl ?? 'http://localhost:4173',
     trace: 'retain-on-failure',
@@ -21,10 +22,23 @@ export default defineConfig({
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },
+  // Two workers, and the soak first in its own project: it starts at once on one worker while the
+  // other runs every other spec, instead of running alone at the end.
+  workers: 2,
   projects: [
     {
+      name: 'soak',
+      testMatch: /soak\.spec/,
+      use: {
+        browserName: 'chromium',
+        launchOptions: {
+          args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader'],
+        },
+      },
+    },
+    {
       name: 'chromium',
-      testIgnore: /autoplay\.spec/,
+      testIgnore: [/autoplay\.spec/, /soak\.spec/],
       use: {
         browserName: 'chromium',
         launchOptions: {

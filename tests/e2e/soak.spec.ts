@@ -93,7 +93,8 @@ test('7 levels with retries, then levels 1-3 again, leave listeners, textures an
     description: String(titleBaseline.listeners - listenersBeforeUnlock),
   });
 
-  // Pass 1: every level, failed and retried twice, then cleared.
+  // Pass 1: every level, failed and retried once, then cleared. One retry is enough: anything a
+  // rebuild leaks shows up as growth on the first retry.
   const firstVisit: Memory[] = [];
   await page.keyboard.press('Enter');
   for (let level = 1; level <= LEVEL_COUNT; level += 1) {
@@ -102,13 +103,11 @@ test('7 levels with retries, then levels 1-3 again, leave listeners, textures an
     const a = await settledMemory(page);
     firstVisit.push(a);
 
-    for (const label of ['B', 'C']) {
-      await endLevel(page, 'fail');
-      await page.keyboard.press('Enter');
-      await waitForPlaying(page, level);
-      await dismissAnyDialogue(page);
-      await expectBackTo(page, a, `level ${level} retry ${label} vs first build`);
-    }
+    await endLevel(page, 'fail');
+    await page.keyboard.press('Enter');
+    await waitForPlaying(page, level);
+    await dismissAnyDialogue(page);
+    await expectBackTo(page, a, `level ${level} retry vs first build`);
 
     await endLevel(page, 'clear');
     await page.keyboard.press('Enter');

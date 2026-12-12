@@ -1,9 +1,10 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { tone } from '../tone.ts';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard } from './BaseSynth.ts';
 
 /** The audio clock the time guards floor start times at. */
-const audioClock = (): number => Tone.getContext().currentTime;
+const audioClock = (): number => tone().getContext().currentTime;
 
 interface DrumStylePreset {
   readonly kickPitch: string;
@@ -173,7 +174,7 @@ export class HiphopDrums {
 
     const preset = DRUM_STYLE_PRESETS[this.currentStyle];
 
-    const kick = new Tone.MembraneSynth({
+    const kick = new (tone().MembraneSynth)({
       volume: -7,
       pitchDecay: preset.kickPitchDecay,
       octaves: preset.kickOctaves,
@@ -182,7 +183,7 @@ export class HiphopDrums {
     });
     kick.connect(drumsBus);
 
-    const snareBody = new Tone.MembraneSynth({
+    const snareBody = new (tone().MembraneSynth)({
       volume: -13,
       pitchDecay: 0.025,
       octaves: 3,
@@ -191,63 +192,63 @@ export class HiphopDrums {
     });
     snareBody.connect(drumsBus);
 
-    const snareFilter = new Tone.Filter({
+    const snareFilter = new (tone().Filter)({
       type: preset.snareFilterType,
       frequency: preset.snareFilterHz,
       Q: 1.1,
     });
     snareFilter.connect(drumsBus);
 
-    const snareNoise = new Tone.NoiseSynth({
+    const snareNoise = new (tone().NoiseSynth)({
       volume: -10,
       noise: { type: 'white' },
       envelope: { attack: 0.002, decay: preset.snareNoiseDecay, sustain: 0, release: 0.04 },
     });
     snareNoise.connect(snareFilter);
 
-    const clapFilter = new Tone.Filter({
+    const clapFilter = new (tone().Filter)({
       type: 'bandpass',
       frequency: preset.clapFilterHz,
       Q: 1.6,
     });
     clapFilter.connect(drumsBus);
 
-    const clapNoise = new Tone.NoiseSynth({
+    const clapNoise = new (tone().NoiseSynth)({
       volume: -11,
       noise: { type: 'white' },
       envelope: { attack: 0.003, decay: preset.clapDecay, sustain: 0, release: 0.05 },
     });
     clapNoise.connect(clapFilter);
 
-    const hatFilter = new Tone.Filter({
+    const hatFilter = new (tone().Filter)({
       type: 'highpass',
       frequency: preset.hatFilterHz,
       Q: 0.8,
     });
     hatFilter.connect(hatsBus);
 
-    const hatClosed = new Tone.NoiseSynth({
+    const hatClosed = new (tone().NoiseSynth)({
       volume: -14,
       noise: { type: 'white' },
       envelope: { attack: 0.001, decay: preset.hatClosedDecay, sustain: 0, release: 0.02 },
     });
     hatClosed.connect(hatFilter);
 
-    const hatOpen = new Tone.NoiseSynth({
+    const hatOpen = new (tone().NoiseSynth)({
       volume: -14,
       noise: { type: 'white' },
       envelope: { attack: 0.002, decay: preset.hatOpenDecay, sustain: 0, release: 0.06 },
     });
     hatOpen.connect(hatFilter);
 
-    const crackleFilter = new Tone.Filter({
+    const crackleFilter = new (tone().Filter)({
       type: 'bandpass',
       frequency: 2600,
       Q: 1.8,
     });
     crackleFilter.connect(hatsBus);
 
-    const lofiCrackle = new Tone.NoiseSynth({
+    const lofiCrackle = new (tone().NoiseSynth)({
       volume: -28,
       noise: { type: 'pink' },
       envelope: { attack: 0.002, decay: 0.018, sustain: 0, release: 0.01 },

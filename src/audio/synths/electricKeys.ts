@@ -1,9 +1,10 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { tone } from '../tone.ts';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
 /** The audio clock the time guards floor start times at. */
-const audioClock = (): number => Tone.getContext().currentTime;
+const audioClock = (): number => tone().getContext().currentTime;
 
 type KeysVoiceMode = 'rhodes' | 'brass';
 
@@ -75,7 +76,7 @@ export class ElectricKeys implements ProceduralSynth {
 
     const preset = KEYS_STYLE_PRESETS[this.currentStyle];
 
-    const keysFilter = new Tone.Filter({
+    const keysFilter = new (tone().Filter)({
       type: 'lowpass',
       frequency: preset.filterHz,
       rolloff: -12,
@@ -83,7 +84,7 @@ export class ElectricKeys implements ProceduralSynth {
     });
     keysFilter.connect(keysBus);
 
-    const rhodesSynth = new Tone.PolySynth(Tone.FMSynth, {
+    const rhodesSynth = new (tone().PolySynth)(tone().FMSynth, {
       volume: -12,
       harmonicity: 2,
       modulationIndex: preset.modulationIndex,
@@ -95,7 +96,7 @@ export class ElectricKeys implements ProceduralSynth {
     rhodesSynth.maxPolyphony = 6;
     rhodesSynth.connect(keysFilter);
 
-    const brassSynth = new Tone.PolySynth(Tone.Synth, {
+    const brassSynth = new (tone().PolySynth)(tone().Synth, {
       volume: -13,
       oscillator: { type: 'fatsawtooth', count: 2, spread: 14 },
       envelope: { attack: 0.015, decay: 0.18, sustain: 0.42, release: preset.release },

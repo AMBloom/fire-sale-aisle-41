@@ -1,9 +1,10 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { tone } from '../tone.ts';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
 /** The audio clock the time guards floor start times at. */
-const audioClock = (): number => Tone.getContext().currentTime;
+const audioClock = (): number => tone().getContext().currentTime;
 
 interface SubBassPreset {
   readonly oscType: 'sine' | 'triangle' | 'sawtooth';
@@ -104,7 +105,7 @@ export class SubBass implements ProceduralSynth {
     this.dispose();
 
     const preset = SUB_BASS_PRESETS[this.currentStyle];
-    const synth = new Tone.MonoSynth({
+    const synth = new (tone().MonoSynth)({
       volume: -8,
       portamento: preset.portamento,
       oscillator: { type: preset.oscType },

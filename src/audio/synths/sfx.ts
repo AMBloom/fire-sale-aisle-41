@@ -1,4 +1,5 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { tone } from '../tone.ts';
 
 export const DIALOGUE_BLIP_MIN_INTERVAL_MS = 45;
 
@@ -130,7 +131,7 @@ export class SfxEngine {
   init(sfxBus: Tone.ToneAudioNode): void {
     this.dispose();
 
-    const driftSynth = new Tone.MonoSynth({
+    const driftSynth = new (tone().MonoSynth)({
       oscillator: { type: 'square' },
       filter: { Q: 2, type: 'bandpass', rolloff: -12 },
       envelope: { attack: 0.004, decay: 0.07, sustain: 0.05, release: 0.03 },
@@ -145,47 +146,47 @@ export class SfxEngine {
       volume: -13,
     }).connect(sfxBus);
 
-    const driftNoiseFilter = new Tone.Filter({
+    const driftNoiseFilter = new (tone().Filter)({
       type: 'bandpass',
       frequency: 1850,
       Q: 1.2,
     }).connect(sfxBus);
-    const driftNoise = new Tone.NoiseSynth({
+    const driftNoise = new (tone().NoiseSynth)({
       noise: { type: 'white' },
       envelope: { attack: 0.002, decay: 0.055, sustain: 0, release: 0.02 },
       volume: -15,
     }).connect(driftNoiseFilter);
 
-    const pspspsFilter = new Tone.Filter({
+    const pspspsFilter = new (tone().Filter)({
       type: 'highpass',
       frequency: 3800,
       Q: 1.4,
     }).connect(sfxBus);
-    const pspspsNoise = new Tone.NoiseSynth({
+    const pspspsNoise = new (tone().NoiseSynth)({
       noise: { type: 'white' },
       envelope: { attack: 0.001, decay: 0.028, sustain: 0, release: 0.01 },
       volume: -12,
     }).connect(pspspsFilter);
 
-    const meowSynth = new Tone.Synth({
+    const meowSynth = new (tone().Synth)({
       oscillator: { type: 'triangle' },
       envelope: { attack: 0.012, decay: 0.11, sustain: 0.25, release: 0.06 },
       volume: -11,
     }).connect(sfxBus);
 
-    const chimeSynth = new Tone.Synth({
+    const chimeSynth = new (tone().Synth)({
       oscillator: { type: 'square' },
       envelope: { attack: 0.004, decay: 0.09, sustain: 0.12, release: 0.06 },
       volume: -12,
     }).connect(sfxBus);
 
-    const fanfareSynth = new Tone.Synth({
+    const fanfareSynth = new (tone().Synth)({
       oscillator: { type: 'square' },
       envelope: { attack: 0.006, decay: 0.14, sustain: 0.28, release: 0.12 },
       volume: -10,
     }).connect(sfxBus);
 
-    const tromboneSynth = new Tone.MonoSynth({
+    const tromboneSynth = new (tone().MonoSynth)({
       oscillator: { type: 'sawtooth' },
       filter: { Q: 2.5, type: 'lowpass', rolloff: -12 },
       envelope: { attack: 0.015, decay: 0.16, sustain: 0.3, release: 0.1 },
@@ -200,29 +201,29 @@ export class SfxEngine {
       volume: -11,
     }).connect(sfxBus);
 
-    const blipSynth = new Tone.Synth({
+    const blipSynth = new (tone().Synth)({
       oscillator: { type: 'triangle' },
       envelope: { attack: 0.002, decay: 0.026, sustain: 0, release: 0.01 },
       volume: -14,
     }).connect(sfxBus);
 
-    const utilitySynth = new Tone.Synth({
+    const utilitySynth = new (tone().Synth)({
       oscillator: { type: 'square' },
       envelope: { attack: 0.004, decay: 0.07, sustain: 0.2, release: 0.03 },
       volume: -12,
     }).connect(sfxBus);
 
-    const printerFilter = new Tone.Filter({
+    const printerFilter = new (tone().Filter)({
       type: 'highpass',
       frequency: 2800,
       Q: 1.2,
     }).connect(sfxBus);
-    const printerNoise = new Tone.NoiseSynth({
+    const printerNoise = new (tone().NoiseSynth)({
       noise: { type: 'white' },
       envelope: { attack: 0.001, decay: 0.014, sustain: 0, release: 0.006 },
       volume: -14,
     }).connect(printerFilter);
-    const printerClickSynth = new Tone.MembraneSynth({
+    const printerClickSynth = new (tone().MembraneSynth)({
       pitchDecay: 0.008,
       octaves: 3,
       oscillator: { type: 'sine' },
@@ -230,25 +231,25 @@ export class SfxEngine {
       volume: -15,
     }).connect(sfxBus);
 
-    const whooshFilter = new Tone.Filter({
+    const whooshFilter = new (tone().Filter)({
       type: 'bandpass',
       frequency: 950,
       Q: 1.1,
     }).connect(sfxBus);
-    const whooshNoise = new Tone.NoiseSynth({
+    const whooshNoise = new (tone().NoiseSynth)({
       noise: { type: 'pink' },
       envelope: { attack: 0.02, decay: 0.24, sustain: 0.08, release: 0.12 },
       volume: -11,
     }).connect(whooshFilter);
 
-    const fireVolume = new Tone.Volume(-60);
+    const fireVolume = new (tone().Volume)(-60);
     fireVolume.mute = true;
-    const fireFilter = new Tone.Filter({
+    const fireFilter = new (tone().Filter)({
       type: 'bandpass',
       frequency: 1200,
       Q: 1.4,
     });
-    const fireNoise = new Tone.Noise('pink');
+    const fireNoise = new (tone().Noise)('pink');
     fireNoise.chain(fireFilter, fireVolume, sfxBus);
 
     this.driftSynth = driftSynth;
@@ -287,7 +288,7 @@ export class SfxEngine {
     if (!this.initialized) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
 
     if (this.driftSynth) {
       const t = this.driftSynthGuard.nextSafeTime(now);
@@ -313,7 +314,7 @@ export class SfxEngine {
     if (!this.pspspsNoise) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
     const offsets = [0, 0.065, 0.13];
     const velocities = [0.6, 0.72, 0.8];
 
@@ -330,7 +331,7 @@ export class SfxEngine {
     if (!this.initialized) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
     const clampedIndex = Math.max(
       0,
       Math.min(2, (Number.isFinite(totalRescued) ? Math.floor(totalRescued) : 1) - 1),
@@ -366,7 +367,7 @@ export class SfxEngine {
     if (!this.chimeSynth) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
 
     const scanTime = this.chimeSynthGuard.nextSafeTime(now);
     this.chimeSynth.triggerAttackRelease(1760, 0.042, scanTime, 0.6);
@@ -385,7 +386,7 @@ export class SfxEngine {
     if (!this.initialized) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
 
     if (kind === 'buff') {
       if (!this.chimeSynth) {
@@ -433,7 +434,7 @@ export class SfxEngine {
       return;
     }
     const baseHz = SPEAKER_BLIP_PITCH_HZ[speaker];
-    const t = this.blipSynthGuard.nextSafeTime(Tone.now());
+    const t = this.blipSynthGuard.nextSafeTime(tone().now());
     this.blipSynth.triggerAttackRelease(baseHz, 0.028, t, 0.52);
   }
 
@@ -444,7 +445,7 @@ export class SfxEngine {
     if (!this.initialized) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
 
     if (this.whooshFilter && this.whooshNoise) {
       const wt = this.whooshNoiseGuard.nextSafeTime(now);
@@ -475,7 +476,7 @@ export class SfxEngine {
     if (!this.initialized) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
 
     if (this.whooshFilter && this.whooshNoise) {
       const wt = this.whooshNoiseGuard.nextSafeTime(now);
@@ -509,7 +510,7 @@ export class SfxEngine {
     if (!this.utilitySynth) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
     const first = this.utilitySynthGuard.nextSafeTime(now);
     this.utilitySynth.triggerAttackRelease(1100, 0.08, first, 0.65);
 
@@ -524,7 +525,7 @@ export class SfxEngine {
     if (!this.initialized) {
       return;
     }
-    const now = Tone.now();
+    const now = tone().now();
 
     if (this.printerNoise) {
       const nt = this.printerNoiseGuard.nextSafeTime(now);
@@ -556,7 +557,7 @@ export class SfxEngine {
     }
 
     if (!this.fireStarted) {
-      const startTime = this.fireGuard.nextSafeTime(Tone.now());
+      const startTime = this.fireGuard.nextSafeTime(tone().now());
       this.fireNoise.start(startTime);
       this.fireStarted = true;
     }

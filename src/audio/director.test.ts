@@ -1,9 +1,10 @@
 import type * as Tone from 'tone';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eventBus } from '../state/eventBus.ts';
 import { AudioDirector } from './director.ts';
 import { audioEngine, type AudioEngine } from './engine.ts';
 import { StemMixer } from './mixer.ts';
+import { loadTone } from './tone.ts';
 
 const { mockTransport } = vi.hoisted(() => ({
   mockTransport: {
@@ -56,6 +57,11 @@ function makeStubbedDirector(engine: AudioEngine): AudioDirector {
   }
   return director;
 }
+
+// The stub engine never runs init(), which is what loads Tone (the mock above) in the game.
+beforeAll(async () => {
+  await loadTone();
+});
 
 describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
   let director: AudioDirector | null = null;

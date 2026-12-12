@@ -1,4 +1,5 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { loadTone, tone } from './tone.ts';
 import { clamp } from '../util/math.ts';
 import type { AudioEngineListener, AudioEngineState } from './types.ts';
 
@@ -64,24 +65,28 @@ export class AudioEngine {
 
     this.initPromise = (async () => {
       try {
-        await Tone.start();
+        // Tone is loaded here, inside the unlocking gesture, not at page load (#17).
+        await loadTone();
+        await tone().start();
 
         if (this.masterGain === null) {
           // Follow the context from here on: Tone.start() can resolve while it is still suspended,
           // and it may only start running a moment later (or be suspended again by the browser).
-          Tone.getContext().on('statechange', () => {
-            this.setState(mapContextState(Tone.getContext().state));
-          });
-          this.masterGain = new Tone.Gain(1);
-          this.masterVolume = new Tone.Volume(this.currentMasterDb);
-          this.masterLimiter = new Tone.Limiter(-1);
-          this.masterGain.chain(this.masterVolume, this.masterLimiter, Tone.getDestination());
+          tone()
+            .getContext()
+            .on('statechange', () => {
+              this.setState(mapContextState(tone().getContext().state));
+            });
+          this.masterGain = new (tone().Gain)(1);
+          this.masterVolume = new (tone().Volume)(this.currentMasterDb);
+          this.masterLimiter = new (tone().Limiter)(-1);
+          this.masterGain.chain(this.masterVolume, this.masterLimiter, tone().getDestination());
         }
 
-        const transport = Tone.getTransport();
+        const transport = tone().getTransport();
         transport.bpm.value = this.currentBpm;
 
-        const nextState = mapContextState(Tone.getContext().state);
+        const nextState = mapContextState(tone().getContext().state);
         this.setState(nextState);
       } finally {
         this.initPromise = null;
@@ -103,7 +108,7 @@ export class AudioEngine {
     if (this._state !== 'running') {
       return false;
     }
-    const transport = Tone.getTransport();
+    const transport = tone().getTransport();
     if (transport.state !== 'started') {
       transport.start();
     }
@@ -114,14 +119,14 @@ export class AudioEngine {
     if (this._state === 'uninitialized' || this._state === 'closed') {
       return;
     }
-    Tone.getTransport().pause();
+    tone().getTransport().pause();
   }
 
   stopTransport(): void {
     if (this._state === 'uninitialized' || this._state === 'closed') {
       return;
     }
-    Tone.getTransport().stop();
+    tone().getTransport().stop();
   }
 
   setBpm(bpm: number, rampTime?: number): void {
@@ -132,7 +137,7 @@ export class AudioEngine {
       return;
     }
 
-    const transport = Tone.getTransport();
+    const transport = tone().getTransport();
     if (rampTime !== undefined && rampTime > 0) {
       transport.bpm.rampTo(nextBpm, rampTime);
     } else {
@@ -142,7 +147,7 @@ export class AudioEngine {
 
   getBpm(): number {
     if (this._state !== 'uninitialized' && this._state !== 'closed') {
-      return Tone.getTransport().bpm.value;
+      return tone().getTransport().bpm.value;
     }
     return this.currentBpm;
   }

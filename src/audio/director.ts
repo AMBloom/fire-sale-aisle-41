@@ -1,4 +1,4 @@
-import * as Tone from 'tone';
+import { tone } from './tone.ts';
 import { eventBus } from '../state/eventBus.ts';
 import {
   computeUrgencyModulation,
@@ -264,7 +264,7 @@ export class AudioDirector {
     }
     const groove = this.currentGroove;
 
-    const transport = Tone.getTransport();
+    const transport = tone().getTransport();
     transport.swing = groove.swing;
     transport.swingSubdivision = '16n';
     this.engine.setBpm(groove.bpm);

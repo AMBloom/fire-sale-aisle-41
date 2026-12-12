@@ -28,6 +28,8 @@ import {
   MINIMAP_PANEL_Y,
   NOTEPAD_CX,
   NOTEPAD_H,
+  NOTEPAD_ROW_H,
+  NOTEPAD_ROWS,
   NOTEPAD_W,
   NOTEPAD_X,
   NOTEPAD_Y,
@@ -47,7 +49,7 @@ const MAX_SAMPLE_PILLS = 6;
 // Region 2 extras: Active Sample Pills under the notepad
 const SAMPLE_AREA_MIN_X = 294;
 const SAMPLE_AREA_MAX_X = 758;
-const SAMPLE_PILLS_Y = 66;
+const SAMPLE_PILLS_Y = NOTEPAD_Y + NOTEPAD_H + 6;
 const SAMPLE_PILL_W = 144;
 const SAMPLE_PILL_H = 24;
 const SAMPLE_PILL_GAP = 8;
@@ -321,12 +323,13 @@ export class HudScene extends Phaser.Scene {
     padGfx.fillStyle(toColorNumber(PALETTE.hazardRed), 0.45);
     padGfx.fillRect(NOTEPAD_X + 18, NOTEPAD_Y + 9, 1, NOTEPAD_H - 13);
     padGfx.fillStyle(toColorNumber(PALETTE.cardboardWarm), 0.5);
-    padGfx.fillRect(NOTEPAD_X + 6, NOTEPAD_Y + 29, NOTEPAD_W - 12, 1);
-    padGfx.fillRect(NOTEPAD_X + 6, NOTEPAD_Y + 45, NOTEPAD_W - 12, 1);
+    for (let i = 0; i < NOTEPAD_ROWS; i += 1) {
+      padGfx.fillRect(NOTEPAD_X + 6, NOTEPAD_Y + 29 + i * 16, NOTEPAD_W - 12, 1);
+    }
 
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < NOTEPAD_ROWS; i += 1) {
       const lineText = this.add
-        .text(NOTEPAD_X + 24, NOTEPAD_Y + 14 + i * 17, '', {
+        .text(NOTEPAD_X + 24, NOTEPAD_Y + 14 + i * NOTEPAD_ROW_H, '', {
           fontFamily: MONO_FONT,
           fontSize: '11px',
           fontStyle: 'bold',
@@ -338,7 +341,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.notepadEmptyText = this.add
-      .text(NOTEPAD_CX, NOTEPAD_Y + 29, 'SHOPPING LIST CLEAR', {
+      .text(NOTEPAD_CX, NOTEPAD_Y + Math.round((NOTEPAD_H + 6) / 2), 'SHOPPING LIST CLEAR', {
         fontFamily: MONO_FONT,
         fontSize: '11px',
         fontStyle: 'bold',
@@ -678,14 +681,14 @@ export class HudScene extends Phaser.Scene {
     const snapshotTargets = this.latestSnapshot?.shoppingTargets;
 
     if (snapshotTargets && snapshotTargets.length > 0) {
-      return snapshotTargets.slice(0, 2).map((item) => ({
+      return snapshotTargets.slice(0, NOTEPAD_ROWS).map((item) => ({
         id: item.id,
         shortLabel: item.shortLabel,
         collected: item.collected || collectedIds.includes(item.id),
       }));
     }
 
-    return store.shoppingListTargetIds.slice(0, 2).map((id) => ({
+    return store.shoppingListTargetIds.slice(0, NOTEPAD_ROWS).map((id) => ({
       id,
       shortLabel: formatFallbackItemLabel(id),
       collected: collectedIds.includes(id),
@@ -729,7 +732,7 @@ export class HudScene extends Phaser.Scene {
     gfx.clear();
 
     const strikeColor = toColorNumber(PALETTE.hazardRed);
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < NOTEPAD_ROWS; i += 1) {
       const target = targets[i];
       const textObj = this.notepadLineTexts[i];
       if (!target || !target.collected || !textObj || !textObj.visible) {

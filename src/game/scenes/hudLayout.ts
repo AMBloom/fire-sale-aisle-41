@@ -16,7 +16,10 @@ export const MEMBER_H = 72;
 // Region 2: Top-Center Legal Notepad
 export const NOTEPAD_CX = 492;
 export const NOTEPAD_W = 290;
-export const NOTEPAD_H = 52;
+/** Rows on the notepad: one per shopping list item, so at least the most a level offers. */
+export const NOTEPAD_ROWS = 3;
+export const NOTEPAD_ROW_H = 17;
+export const NOTEPAD_H = 18 + NOTEPAD_ROWS * NOTEPAD_ROW_H; // 69
 export const NOTEPAD_X = Math.round(NOTEPAD_CX - NOTEPAD_W / 2); // 347
 export const NOTEPAD_Y = 8;
 

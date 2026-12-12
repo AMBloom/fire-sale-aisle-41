@@ -2,10 +2,15 @@ import type { ShoppingListItem } from './types.ts';
 import { clampLevel } from '../world/LevelBlueprints.ts';
 
 const MIN_COUNT = 1;
-const MAX_COUNT = 2;
+const MAX_COUNT = 3;
+
+/** Items offered on levels 1–7: one to start, three on the last three levels. */
+const ITEM_COUNT_BY_LEVEL = [1, 2, 2, 2, 3, 3, 3] as const;
 
 /**
- * Canonical catalog of 10 obscure wholesale items available across runs.
+ * Canonical catalog of 17 obscure wholesale items available across runs: enough that a player who
+ * collects everything still gets a full list on every level (the per-level counts sum to 16).
+ * The receipt lists every item collected, so its paper caps the catalogue (receiptFormatter.test.ts).
  */
 export const SHOPPING_LIST_ITEMS: readonly ShoppingListItem[] = [
   {
@@ -78,6 +83,56 @@ export const SHOPPING_LIST_ITEMS: readonly ShoppingListItem[] = [
     priceUsd: 16.41,
     levelAffinity: 7,
   },
+  // TODO(Andrew): placeholder items from here down, for #78; replace with the real list.
+  {
+    id: 'vhs_rewinders',
+    label: '36-Pack of Industrial VHS Rewinders (Tech Wall Overstock)',
+    shortLabel: 'VHS Rewinders x36',
+    priceUsd: 39.99,
+    levelAffinity: 3,
+  },
+  {
+    id: 'expired_coupons',
+    label: 'Bulk Crate of Expired Coupons (Still Alphabetized)',
+    shortLabel: 'Expired Coupon Crate',
+    priceUsd: 12.99,
+    levelAffinity: 5,
+  },
+  {
+    id: 'indoor_gravel',
+    label: '200-Pound Sack of Decorative Gravel (Indoor Use Only)',
+    shortLabel: 'Indoor Gravel 200-lb',
+    priceUsd: 27.5,
+    levelAffinity: 5,
+  },
+  {
+    id: 'mystery_cables',
+    label: 'Bin of Unlabeled Charging Cables (Some Fit Something)',
+    shortLabel: 'Mystery Cable Bin',
+    priceUsd: 22.49,
+    levelAffinity: 6,
+  },
+  {
+    id: 'foam_gavels',
+    label: '24-Pack of Novelty Foam Gavels (Not Admissible)',
+    shortLabel: 'Foam Gavels x24',
+    priceUsd: 31.99,
+    levelAffinity: 6,
+  },
+  {
+    id: 'happy_40th_hats',
+    label: 'Gross of "Happy 40th" Party Hats (Marked Down)',
+    shortLabel: 'Happy 40th Hats x144',
+    priceUsd: 19.41,
+    levelAffinity: 7,
+  },
+  {
+    id: 'decorative_extinguisher',
+    label: 'Decorative Fire Extinguisher (Not Rated For Fire)',
+    shortLabel: 'Decor Extinguisher',
+    priceUsd: 64.99,
+    levelAffinity: 7,
+  },
 ] as const;
 
 function clampRange(value: number, min: number, max: number, fallback: number): number {
@@ -85,6 +140,11 @@ function clampRange(value: number, min: number, max: number, fallback: number): 
     return fallback;
   }
   return Math.max(min, Math.min(max, Math.trunc(value)));
+}
+
+/** How many shopping list items `level` offers (clamped to 1..7). */
+export function itemCountForLevel(level: number): number {
+  return ITEM_COUNT_BY_LEVEL[clampLevel(level) - 1] ?? MIN_COUNT;
 }
 
 /**
@@ -95,7 +155,7 @@ export function getShoppingItemById(id: string): ShoppingListItem | undefined {
 }
 
 /**
- * Deterministically picks up to `count` (clamped to `1..2`) uncollected items for `level`
+ * Deterministically picks up to `count` (clamped to `1..3`) uncollected items for `level`
  * (`1..7`), preferring items with `levelAffinity === clampedLevel` and filling remaining
  * slots from a `(clampedLevel * 3) % remaining.length` rotated list.
  */

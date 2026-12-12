@@ -73,7 +73,7 @@ Keyboard covers the complete gameplay loop; mouse clicks work across menus, paus
 | **Reversed Aisles ("Where's the Exit?")** | Nerf | ~4.5s | Temporarily mirrors directional input with spinning dizzy stars over Brandon's head and a clear warning SFX. |
 
 * **Persistent Obscure Shopping List:**
-  * Run-spanning list of 10 absurd wholesale items (1–2 placed per level, highlighted by a subtle golden aisle glint). Collecting at least one list item per level crosses it off the HUD notepad and applies a score multiplier.
+  * Run-spanning list of 17 absurd wholesale items (1 placed on level 1, 2 on levels 2–4, 3 on levels 5–7, highlighted by a subtle golden aisle glint; #78). Seventeen is enough that a player who collects everything still gets a full list on every level, and the most the end-of-run receipt can print. Collecting at least one list item per level crosses it off the HUD notepad and applies a score multiplier.
   * Editable starter item pool (`src/game/data/shoppingList.ts`):
     1. *48-Pack of Strictly Left-Handed Scissors*
     2. *5-Gallon Drum of Unidentified Beige Sauce*
@@ -85,6 +85,7 @@ Keyboard covers the complete gameplay loop; mouse clicks work across menus, paus
     8. *12-Pack of Matching Shoes (Returned: Mismatched)*
     9. *Emergency 96-Roll Toilet Paper Fortress Kit*
     10. *41st Birthday Candles (40-Count Box — "Close Enough")*
+    11–17. Placeholders added for #78, for Andrew to replace (#100).
 
 * **Progression & Level-Retry Model:**
   * Reaching the Birthday Cake clearing triggers a celebratory freeze-frame, candle-blowout SFX, level summary popup, and an intercom check-in from Forty before loading the next department.

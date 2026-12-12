@@ -326,6 +326,8 @@ export class Brandon {
         triggeredDrift: false,
         triggeredPspsps: false,
         pspspsRadiusPx: PSPSPS_RADIUS_PX,
+        blockedX: 0,
+        blockedY: 0,
       };
     }
 

@@ -425,3 +425,31 @@ export function applyLandmarkPlacements(
 
   return occupied;
 }
+
+/** The footprint `landmarkAt` needs: any size, so #82's single-tile artichoke fits too. */
+export interface LandmarkFootprint {
+  readonly landmarkId: string;
+  readonly col: number;
+  readonly row: number;
+  readonly widthTiles: number;
+  readonly heightTiles: number;
+}
+
+/** The landmark covering tile (`col`, `row`), or null. */
+export function landmarkAt<T extends LandmarkFootprint>(
+  col: number,
+  row: number,
+  placements: readonly T[],
+): T | null {
+  for (const placement of placements) {
+    if (
+      col >= placement.col &&
+      col < placement.col + placement.widthTiles &&
+      row >= placement.row &&
+      row < placement.row + placement.heightTiles
+    ) {
+      return placement;
+    }
+  }
+  return null;
+}

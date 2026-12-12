@@ -107,6 +107,8 @@ The campaign consists of **6 progressively larger themed department levels** (~3
 | **6** | **Butcher & Cold Storage** | `66 × 50` | ~140–165s | *Walk-In Freezer Curtain*; Industrial Deli Slicer Island | Fast grease-fire waves + slippery freezer ice patches (extended cart drift!) + cold zones that briefly stall fire. | Heavy 808 Sub-Bass Trap-Hop (112 BPM) |
 | **7** | **FINAL: Aisle 41 — Full Complex Meltdown** | `88 × 66` | ~150–180s (**INTENSE**) | **All 6 department wings** radiating around the **Central Food Court**, a **$1.50 Hot Dog Monolith**, and the **41-Candle Mega-Cake** | **Shrinking 4-edge ring of fire** closing inward toward center; sputtering overhead sprinklers creating temporary safe puddles; **2 rogue patrolling Forklifts** with flashing amber beacons circling the central ring aisle. | Full-Throttle Hyphy Climax + Double-Time 808s & Brass Stabs (118 BPM) |
 
+**Bump Quips (#83):** Running the cart into a signature landmark floats a short line above the stand (`src/game/data/landmarkQuips.ts`, cycling in order). Each landmark rests 4.5s before quipping again, so brushing past doesn't stack bubbles.
+
 **Scope Efficiency on Level 7:** Stitching together tileset chunks and landmarks already created for Levels 1–6 (adding only the central Food Court / Checkout hub and Forklift sprites) delivers an epic sense of complex-wide scale without multiplying art asset production.
 
 ---

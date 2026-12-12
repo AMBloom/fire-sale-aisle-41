@@ -96,6 +96,53 @@ describe('cartPhysics', () => {
     expect(state.vx).toBe(0);
   });
 
+  it('reports which way the cart was pushing when a wall blocks each axis (#83)', () => {
+    // Wall column to the right (col 5) and wall row above (row 2) of a cart at (4, 4).
+    const walls: [number, number][] = [];
+    for (let i = 0; i <= 8; i++) {
+      walls.push([5, i], [i, 2]);
+    }
+    const isSolid = makeGridSolidLookup(walls);
+    const dt = 1 / 60;
+    const push = (moveX: number, moveY: number) => {
+      const state = createCartPhysicsState(gridToWorldCenter({ col: 4, row: 4 }));
+      let last = stepCartPhysics(
+        state,
+        { moveX, moveY, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        isSolid,
+      );
+      for (let i = 0; i < 90; i++) {
+        last = stepCartPhysics(
+          state,
+          { moveX, moveY, driftJustPressed: false, pspspsJustPressed: false },
+          dt,
+          isSolid,
+        );
+      }
+      return last;
+    };
+
+    const right = push(1, 0);
+    expect(right.blockedX).toBe(1);
+    expect(right.blockedY).toBe(0);
+
+    const up = push(0, -1);
+    expect(up.blockedX).toBe(0);
+    expect(up.blockedY).toBe(-1);
+
+    // Open floor: nothing blocks.
+    const freeState = createCartPhysicsState(gridToWorldCenter({ col: 4, row: 4 }));
+    const free = stepCartPhysics(
+      freeState,
+      { moveX: -1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+      dt,
+      isSolid,
+    );
+    expect(free.blockedX).toBe(0);
+    expect(free.blockedY).toBe(0);
+  });
+
   it('slides around shelf corners when misaligned by <= 6px and blocks when > 6px', () => {
     // Gap at row = 4, col = 5; solid shelves above (row 3) and below (row 5)
     // Wait: gap is row 4 (y = 128..160). Shelf at (5, 3) ends at y = 128.

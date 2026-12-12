@@ -7,9 +7,7 @@ import { HudScene } from './scenes/HudScene.ts';
 import { PauseScene } from './scenes/PauseScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
 import { WarehouseScene } from './scenes/WarehouseScene.ts';
-
-export const GAME_WIDTH = 960;
-export const GAME_HEIGHT = 540;
+import { GAME_HEIGHT, GAME_WIDTH } from './viewport.ts';
 
 /**
  * Builds the Phaser 4 GameConfig locked to a crisp 960x540 integer pixel viewport.

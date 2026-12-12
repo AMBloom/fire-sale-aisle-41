@@ -6,7 +6,7 @@ import { store } from '../../state/store.ts';
 import { BRANDON_FRAMES, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { BOOT_TEXTURES } from '../art/textureFactory.ts';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import {
   BIRTHDAY_NOTE_LINES,
   buildThermalReceiptLines,

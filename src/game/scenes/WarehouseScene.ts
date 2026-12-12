@@ -20,7 +20,7 @@ import { generateLandmarkTextures, getLandmarkAnimKey } from '../art/landmarks.t
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { generateWarehouseTextures } from '../art/textureFactory.ts';
 import { generateVfxTextures, registerAllAnimations } from '../art/vfxFactory.ts';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import {
   FORTY_FIRST_CAT_QUIPS,
   FORTY_FULL_CART_QUIPS,

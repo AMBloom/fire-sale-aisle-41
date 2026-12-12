@@ -86,10 +86,10 @@ Want to author or tweak level beats? Check out the [Groove Authoring Guide](src/
 # 1. Install dependencies
 npm install
 
-# 2. Start the Vite dev server (http://localhost:3000)
+# 2. Start the Vite dev server (open http://127.0.0.1:3000; http://localhost:3000 also works)
 npm run dev
 
-# 3. Or build and preview the production bundle (http://localhost:4173)
+# 3. Or build and preview the production bundle (http://127.0.0.1:4173)
 npm run build
 npm run preview
 ```

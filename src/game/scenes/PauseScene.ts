@@ -6,7 +6,7 @@ import { store } from '../../state/store.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import type { PauseMenuAction } from '../data/types.ts';
-import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
+import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -160,7 +160,10 @@ export class PauseScene extends Phaser.Scene {
 
     this.maxSelectableLevel = Math.max(
       1,
-      Math.min(7, this.flags.debug ? 7 : Math.max(store.highestUnlockedLevel, store.levelIndex)),
+      Math.min(
+        FINAL_LEVEL,
+        this.flags.debug ? FINAL_LEVEL : Math.max(store.highestUnlockedLevel, store.levelIndex),
+      ),
     );
     this.selectedLevel = Math.max(1, Math.min(this.maxSelectableLevel, store.levelIndex || 1));
 

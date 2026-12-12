@@ -7,7 +7,7 @@ import { ANIM_KEYS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { BOOT_TEXTURES } from '../art/textureFactory.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
-import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
+import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -151,7 +151,10 @@ export class TitleScene extends Phaser.Scene {
 
     this.maxSelectableLevel = Math.max(
       1,
-      Math.min(7, this.flags.debug ? 7 : Math.max(store.highestUnlockedLevel, this.flags.level)),
+      Math.min(
+        FINAL_LEVEL,
+        this.flags.debug ? FINAL_LEVEL : Math.max(store.highestUnlockedLevel, this.flags.level),
+      ),
     );
     this.selectedLevel = Math.max(1, Math.min(this.maxSelectableLevel, this.flags.level));
 

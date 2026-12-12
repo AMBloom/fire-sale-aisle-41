@@ -18,6 +18,7 @@ import {
   type ThermalReceiptLine,
 } from '../data/receiptFormatter.ts';
 import type { EndSceneData, EndSceneMode } from '../data/types.ts';
+import { clampLevel } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';
 import { copyTextToClipboard } from '../../util/clipboard.ts';
 
@@ -44,12 +45,7 @@ function normalizeMode(rawMode: EndSceneMode | undefined): EndSceneMode {
 }
 
 function normalizeLevel(rawLevel: number | undefined): number {
-  const fallback = store.levelIndex || 1;
-  const candidate = rawLevel ?? fallback;
-  if (!Number.isFinite(candidate)) {
-    return 1;
-  }
-  return Math.max(1, Math.min(7, Math.trunc(candidate)));
+  return clampLevel(rawLevel ?? (store.levelIndex || 1));
 }
 
 /**

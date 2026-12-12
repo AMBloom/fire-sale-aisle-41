@@ -1160,6 +1160,18 @@ export class WarehouseScene extends Phaser.Scene {
     );
   }
 
+  /** Test bridge only (?test=1): end the running level without playing it, for the memory soak. */
+  debugEndLevel(outcome: 'clear' | 'fail'): void {
+    if (this.status !== 'playing') {
+      return;
+    }
+    if (outcome === 'clear') {
+      this.triggerLevelCleared();
+    } else {
+      this.triggerLevelFailed('fire');
+    }
+  }
+
   private triggerLevelCleared(): void {
     this.status = 'cleared';
     this.brandon?.playVictoryCake();

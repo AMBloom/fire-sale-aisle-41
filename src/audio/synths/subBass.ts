@@ -2,6 +2,9 @@ import * as Tone from 'tone';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
+/** The audio clock the time guards floor start times at. */
+const audioClock = (): number => Tone.getContext().currentTime;
+
 interface SubBassPreset {
   readonly oscType: 'sine' | 'triangle' | 'sawtooth';
   readonly portamento: number;
@@ -91,7 +94,7 @@ export class SubBass implements ProceduralSynth {
   private initialized = false;
   private currentStyle: DrumStyle = 'boombap';
   private synth: Tone.MonoSynth | null = null;
-  private readonly guard = new MonotonicTimeGuard();
+  private readonly guard = new MonotonicTimeGuard(audioClock);
 
   get isInitialized(): boolean {
     return this.initialized;

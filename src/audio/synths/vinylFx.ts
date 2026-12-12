@@ -1,6 +1,9 @@
 import * as Tone from 'tone';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
+/** The audio clock the time guards floor start times at. */
+const audioClock = (): number => Tone.getContext().currentTime;
+
 export type ScratchVariant = 'intro' | 'retry' | 'clear';
 
 interface ScratchStroke {
@@ -96,9 +99,9 @@ export class VinylFx implements ProceduralSynth {
   private noiseSynth: Tone.NoiseSynth | null = null;
   private toneSynth: Tone.MonoSynth | null = null;
 
-  private readonly noiseGuard = new MonotonicTimeGuard();
-  private readonly toneGuard = new MonotonicTimeGuard();
-  private readonly filterGuard = new MonotonicTimeGuard();
+  private readonly noiseGuard = new MonotonicTimeGuard(audioClock);
+  private readonly toneGuard = new MonotonicTimeGuard(audioClock);
+  private readonly filterGuard = new MonotonicTimeGuard(audioClock);
 
   get isInitialized(): boolean {
     return this.initialized;

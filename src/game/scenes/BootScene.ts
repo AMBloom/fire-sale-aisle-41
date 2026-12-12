@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ensureFallbackTextures, preloadSprint3Assets } from '../art/assetLoader.ts';
+import { generateCameoTextures } from '../art/cameoFactory.ts';
 import { generateCartTextures } from '../art/cartFactory.ts';
 import { generateDepartmentTiles } from '../art/departmentTiles.ts';
 import { generateForkliftTextures } from '../art/forkliftFactory.ts';
@@ -27,6 +28,7 @@ export class BootScene extends Phaser.Scene {
     ensureFallbackTextures(this);
     generateDepartmentTiles(this);
     generateLandmarkTextures(this);
+    generateCameoTextures(this);
     generateCartTextures(this);
     generateForkliftTextures(this);
     generateVfxTextures(this);

@@ -1,5 +1,5 @@
 /**
- * Third-slot power-ups (#77): ground pickups that fill one reusable slot, fired with Q / F.
+ * Third-slot power-ups (#77, #110): ground pickups that fill one reusable slot, fired with E / F.
  * Pure data and slot rules; WarehouseScene applies the effects.
  */
 
@@ -8,7 +8,7 @@ export type PowerUpId = 'rotisserie_decoy' | 'mini_foam_spritz';
 export interface PowerUpSpec {
   readonly id: PowerUpId;
   readonly name: string;
-  /** Fits the HUD cooldown row after `Q: `. */
+  /** Fits the HUD cooldown row after `E: `. */
   readonly shortLabel: string;
   readonly cooldownSec: number;
   /** The first level whose floor drops this tool. */

@@ -774,7 +774,7 @@ export class WarehouseScene extends Phaser.Scene {
     }
   }
 
-  /** Ticks the slot and the dropped decoy, and fires the held tool on Q / F (#77). */
+  /** Ticks the slot and the dropped decoy, and fires the held tool on E / F (#77, #110). */
   private updatePowerUpSlot(
     dtSec: number,
     playerPos: WorldPoint,
@@ -846,7 +846,7 @@ export class WarehouseScene extends Phaser.Scene {
       eventBus.emit('FLOATING_QUIP', {
         x: at.x,
         y: at.y - 16,
-        text: `Q: ${POWER_UPS[pickup.id].name.toUpperCase()}`,
+        text: `E: ${POWER_UPS[pickup.id].name.toUpperCase()}`,
         accentHex: PALETTE.crtMint,
       });
     }

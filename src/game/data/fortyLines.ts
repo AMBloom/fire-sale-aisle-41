@@ -6,10 +6,10 @@
 const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
   1: [
     'Aisle check, Vallejo style! Brandon, my LEGAL-ADJACENT brother, grab that cart and dodge the sparks in Produce & Entry!',
-    'Scoop stray cats with [E] pspsps, watch those mystery free samples, and roll straight for the birthday cake!',
+    'Scoop stray cats with [SPACE] pspsps, watch those mystery free samples, and roll straight for the birthday cake!',
   ],
   2: [
-    'Sprinkle the PA! Bakery & Rotisserie is toasting harder than a Friday sideshow—keep your wheels slick with [SPACE] drift!',
+    'Sprinkle the PA! Bakery & Rotisserie is toasting harder than a Friday sideshow—keep your wheels slick with [SHIFT] drift!',
     'Save the warehouse kitties, dodge any sketchy sample trays, and claim that frosted birthday cake before it melts!',
   ],
   3: [
@@ -22,7 +22,7 @@ const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
   ],
   5: [
     'Paper towers and kibble bags popping off in Pet Supplies & Paper! Every stray cat in here is calling your name!',
-    "Your LEGAL-ADJACENT resume says 'crisis logistics' now—hit [E] pspsps and hustle to the birthday cake!",
+    "Your LEGAL-ADJACENT resume says 'crisis logistics' now—hit [SPACE] pspsps and hustle to the birthday cake!",
   ],
   6: [
     'Frosty meat lockers vs. grease-wave flames in Butcher & Cold Storage—this warehouse is straight upside down!',
@@ -47,7 +47,7 @@ export function getFortyLevelIntroLines(level: number, department: string): read
   const deptLabel = department.trim().length > 0 ? department.trim() : `Sector ${normalizedLevel}`;
   return [
     `Warehouse PA live in ${deptLabel}! Brandon, keep that LEGAL-ADJACENT cart rolling past the smoke!`,
-    'Call the stray cats with [E], dodge the wild free samples, and secure that birthday cake!',
+    'Call the stray cats with [SPACE], dodge the wild free samples, and secure that birthday cake!',
   ];
 }
 
@@ -68,7 +68,7 @@ export const FORTY_FULL_CART_QUIPS: readonly string[] = [
 export const FORTY_RETRY_PEP_TALKS: readonly string[] = [
   'Run it back! Even a Bay Area legend needs a fresh cart and clean bearings!',
   "Shake off the soot, my LEGAL-ADJACENT friend—that cake isn't gonna rescue itself!",
-  'New aisle layout, same iron will! Hit [SPACE] to drift early and scoop them cats!',
+  'New aisle layout, same iron will! Hit [SHIFT] to drift early and scoop them cats!',
   'PA system still hot, sneakers still mismatched—clock back in and beat the blaze!',
 ];
 

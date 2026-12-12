@@ -461,21 +461,22 @@ export class TitleScene extends Phaser.Scene {
       'OBJECTIVE: Push your cart through burning wholesale aisles to reach',
       '           the 41ST BIRTHDAY CAKE before the fire gets you or the cake!',
       '',
-      'STRAY CATS: Press [E] (PSPSPS) to lure cats into your basket (+12% speed/cat).',
+      'STRAY CATS: Press [SPACE] (PSPSPS) to lure cats into your basket (+12% speed/cat).',
       'BULK ITEMS: Scan obscure shopping items on your yellow legal notepad.',
       'FREE SAMPLES: Sample tables & Elders grant wild buffs or questionable nerfs.',
       '',
       'CONTROLS:',
-      '  [WASD / ARROWS] Steer Cart      [SPACE] Cart Drift Boost',
-      '  [E] Pspsps Cat Call             [ESC / P] Pause   [M] Mute Audio',
+      '  [WASD / ARROWS] Steer Cart      [SHIFT / Z] Cart Drift Boost',
+      '  [SPACE / X] Pspsps Cat Call     [E / F] Use Power-Up',
+      '  [ESC / P] Pause Game            [M] Mute Audio',
     ].join('\n');
 
     const body = this.add
-      .text(cx - 324, cy - 88, bodyLines, {
+      .text(cx - 324, cy - 94, bodyLines, {
         fontFamily: MONO_FONT,
         fontSize: '14px',
         color: PALETTE.paperWhite,
-        lineSpacing: 8,
+        lineSpacing: 6,
       })
       .setOrigin(0, 0);
 

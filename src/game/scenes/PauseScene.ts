@@ -439,7 +439,7 @@ export class PauseScene extends Phaser.Scene {
       .text(
         BOX_CX,
         BOX_TOP + BOX_H - 26,
-        'ARROWS/WASD MOVE | SPACE DRIFT | E PSPSPS | M MUTE | ESC/P PAUSE',
+        'ARROWS/WASD MOVE | SHIFT DRIFT | SPACE PSPSPS | E ITEM | M MUTE | ESC/P PAUSE',
         {
           fontFamily: MONO_FONT,
           fontSize: '11px',

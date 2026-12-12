@@ -28,6 +28,7 @@ export const SPRITE_KEYS = {
   brandonFinal: 'brandon-final',
   brandonSpotlight: 'brandon-spotlight',
   cartAtlas: 'cart-atlas',
+  forkliftAtlas: 'forklift-atlas',
   catsSheet: 'cats-sheet',
   sampleElderSheet: 'sample-elder-sheet',
   portraitBrandon: 'portrait-brandon',

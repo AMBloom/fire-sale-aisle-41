@@ -107,6 +107,7 @@ export interface BrandonStepStatus {
   readonly catsRescued?: number;
   readonly hasSampleComa?: boolean;
   readonly beatPulse?: boolean | number;
+  readonly onIce?: boolean;
 }
 
 interface BrandonKeys {
@@ -338,13 +339,16 @@ export class Brandon {
     };
 
     const modifiers = status?.modifiers;
-    const physModifiers: CartPhysicsModifiers | undefined = modifiers
-      ? {
-          speedMultiplier: modifiers.speedMultiplier,
-          invertInput: modifiers.invertInput,
-          lateralPullX: modifiers.lateralPullX,
-        }
-      : undefined;
+    const onIce = status?.onIce;
+    const physModifiers: CartPhysicsModifiers | undefined =
+      modifiers || onIce !== undefined
+        ? {
+            speedMultiplier: modifiers?.speedMultiplier,
+            invertInput: modifiers?.invertInput,
+            lateralPullX: modifiers?.lateralPullX,
+            onIce,
+          }
+        : undefined;
 
     const result = stepCartPhysics(this.physics, input, dtSec, isSolid, physModifiers);
 

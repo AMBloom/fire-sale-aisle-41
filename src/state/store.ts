@@ -20,11 +20,13 @@ export interface ReceiptTelemetry {
   fireDamageLiability: number;
   totalCatsRescued: number;
   retriesUsed: number;
+  levelsClearedInRun: number;
 }
 
 export interface PersistedProgress {
   highestUnlockedLevel: number;
   personalBests: Record<number, number>;
+  hasCompletedCampaign: boolean;
 }
 
 export interface RunLedger {
@@ -69,6 +71,7 @@ function createEmptyTelemetry(): ReceiptTelemetry {
     fireDamageLiability: 0,
     totalCatsRescued: 0,
     retriesUsed: 0,
+    levelsClearedInRun: 0,
   };
 }
 
@@ -115,6 +118,7 @@ export class GameStore {
 
   private _highestUnlockedLevel: number = MIN_LEVEL;
   private _personalBests: Record<number, number> = {};
+  private _hasCompletedCampaign: boolean = false;
   private ledger: RunLedger = createInitialLedger();
 
   constructor(storage?: StorageLike | null, storageKey: string = DEFAULT_STORAGE_KEY) {
@@ -125,6 +129,10 @@ export class GameStore {
 
   get highestUnlockedLevel(): number {
     return this._highestUnlockedLevel;
+  }
+
+  get hasCompletedCampaign(): boolean {
+    return this._hasCompletedCampaign;
   }
 
   get personalBests(): Readonly<Record<number, number>> {
@@ -199,6 +207,7 @@ export class GameStore {
     return {
       highestUnlockedLevel: this._highestUnlockedLevel,
       personalBests: { ...this._personalBests },
+      hasCompletedCampaign: this._hasCompletedCampaign,
     };
   }
 
@@ -359,6 +368,14 @@ export class GameStore {
     }
   }
 
+  incrementLevelsCleared(count: number = 1): void {
+    const increment = Math.max(0, Math.trunc(count));
+    if (increment > 0) {
+      this.ledger.receiptTelemetry.levelsClearedInRun += increment;
+      this.notify();
+    }
+  }
+
   addFootageDrifted(feet: number): void {
     if (Number.isFinite(feet) && feet > 0) {
       this.ledger.receiptTelemetry.footageDrifted += feet;
@@ -434,6 +451,11 @@ export class GameStore {
       changed = true;
     }
 
+    if (normalized === MAX_LEVEL && !this._hasCompletedCampaign) {
+      this._hasCompletedCampaign = true;
+      changed = true;
+    }
+
     if (changed) {
       this.savePersistedProgress();
       this.notify();
@@ -469,6 +491,9 @@ export class GameStore {
       if (typeof record.highestUnlockedLevel === 'number') {
         this._highestUnlockedLevel = clampLevel(record.highestUnlockedLevel);
       }
+      if (typeof record.hasCompletedCampaign === 'boolean') {
+        this._hasCompletedCampaign = record.hasCompletedCampaign;
+      }
       if (typeof record.personalBests === 'object' && record.personalBests !== null) {
         const bests: Record<number, number> = {};
         for (const [key, value] of Object.entries(record.personalBests as Record<string, unknown>)) {
@@ -499,6 +524,7 @@ export class GameStore {
       const payload: PersistedProgress = {
         highestUnlockedLevel: this._highestUnlockedLevel,
         personalBests: this._personalBests,
+        hasCompletedCampaign: this._hasCompletedCampaign,
       };
       this.storage.setItem(this.storageKey, JSON.stringify(payload));
     } catch {

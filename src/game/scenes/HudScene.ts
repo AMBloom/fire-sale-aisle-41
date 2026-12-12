@@ -167,6 +167,7 @@ export class HudScene extends Phaser.Scene {
   private audioMasterText: Phaser.GameObjects.Text | null = null;
   private audioMusicText: Phaser.GameObjects.Text | null = null;
   private audioSfxText: Phaser.GameObjects.Text | null = null;
+  private pauseBtnContainer: Phaser.GameObjects.Container | null = null;
 
   // Subscriptions
   private unsubStore: (() => void) | null = null;
@@ -201,6 +202,7 @@ export class HudScene extends Phaser.Scene {
     this.buildMemberPanel();
     this.buildNotepadAndSamples();
     this.buildMinimapPanel();
+    this.buildPauseButton();
     this.buildCooldownPanel();
     this.buildAudioPill();
 
@@ -402,6 +404,42 @@ export class HudScene extends Phaser.Scene {
     this.minimapDynamicGfx = this.add.graphics().setDepth(52);
   }
 
+  private buildPauseButton(): void {
+    const btnX = MINIMAP_PANEL_X;
+    const btnY = MINIMAP_PANEL_Y + MINIMAP_PANEL_H + 6;
+    const btnW = MINIMAP_PANEL_W;
+    const btnH = 24;
+
+    const container = this.add.container(btnX, btnY).setDepth(52);
+    const frameGfx = this.add.graphics();
+    drawPanelFrame(frameGfx, 0, 0, btnW, btnH);
+
+    const hitArea = this.add
+      .rectangle(2, 2, btnW - 4, btnH - 4, toColorNumber(PALETTE.voidBlack), 0.01)
+      .setOrigin(0, 0)
+      .setInteractive({ useHandCursor: true });
+
+    const label = this.add
+      .text(Math.round(btnW / 2), Math.round(btnH / 2), '[ESC] PAUSE MENU', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: PALETTE.flameGold,
+      })
+      .setOrigin(0.5);
+
+    hitArea.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      pointer.event.stopPropagation();
+      if (store.isPaused || store.isDialoguePaused) {
+        return;
+      }
+      eventBus.emit('PAUSE_REQUEST', { source: 'hud' });
+    });
+
+    container.add([frameGfx, hitArea, label]);
+    this.pauseBtnContainer = container;
+  }
+
   private buildCooldownPanel(): void {
     const frameGfx = this.add.graphics().setDepth(50);
     drawPanelFrame(frameGfx, COOLDOWN_X, COOLDOWN_Y, COOLDOWN_W, COOLDOWN_H);
@@ -560,6 +598,7 @@ export class HudScene extends Phaser.Scene {
     this.driftLabelText?.setVisible(showBottomPanels);
     this.pspspsLabelText?.setVisible(showBottomPanels);
     this.audioPillContainer?.setVisible(showBottomPanels);
+    this.pauseBtnContainer?.setVisible(showBottomPanels);
   }
 
   private syncAudioPillVisual(): void {
@@ -911,7 +950,25 @@ export class HudScene extends Phaser.Scene {
       gfx.fillRect(px, py, size, size);
     }
 
-    // 4. Cake beacon.
+    // 4. Patrolling Forklift blips (amber-gold beacons).
+    if (snapshot.forklifts && snapshot.forklifts.length > 0) {
+      const forkliftColor = toColorNumber(pulseAlt ? PALETTE.flameCore : PALETTE.amberGold);
+      const outlineColor = toColorNumber(PALETTE.outline);
+      for (const fl of snapshot.forklifts) {
+        if (fl.col < 0 || fl.col >= cols || fl.row < 0 || fl.row >= rows) {
+          continue;
+        }
+        const blipSize = Math.max(3, cellPx);
+        const fx = originX + fl.col * cellPx + Math.floor((cellPx - blipSize) / 2);
+        const fy = originY + fl.row * cellPx + Math.floor((cellPx - blipSize) / 2);
+        gfx.fillStyle(outlineColor, 1);
+        gfx.fillRect(fx - 1, fy - 1, blipSize + 2, blipSize + 2);
+        gfx.fillStyle(forkliftColor, 1);
+        gfx.fillRect(fx, fy, blipSize, blipSize);
+      }
+    }
+
+    // 5. Cake beacon.
     if (
       snapshot.cakeCol >= 0 &&
       snapshot.cakeCol < cols &&
@@ -1066,6 +1123,7 @@ export class HudScene extends Phaser.Scene {
     this.audioMasterText = null;
     this.audioMusicText = null;
     this.audioSfxText = null;
+    this.pauseBtnContainer = null;
 
     this.latestSnapshot = null;
     this.strikeProgressById.clear();

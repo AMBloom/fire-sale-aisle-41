@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-REPO_ROOT = Path("/home/andrew/fire-sale-aisle-41")
+REPO_ROOT = Path(__file__).resolve().parent.parent
 BASE_DIR = REPO_ROOT / ".tmp" / "spike" / "brandon-character"
 OUT_PATH = REPO_ROOT / "public" / "assets" / "sprites" / "brandon-atlas.png"
 
@@ -391,8 +391,8 @@ def make_victory_frames(south: Image.Image) -> list[Image.Image]:
         )
         draw_raised_arms(fr, arm_lift)
         px = fr.load()
-        for mx in range(21, 27):
-            px[mx, 11] = EYE_WHITE
+        for mx in range(22, 26):
+            px[mx, 13] = EYE_WHITE
         if hop_dy != 0:
             fr = shift_region(fr, 0, 3, CELL, CELL, 0, hop_dy, clear_src=True)
         frames.append(fr)

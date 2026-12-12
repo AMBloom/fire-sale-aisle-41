@@ -30,12 +30,16 @@ interface FireSaleSnapshot {
   };
   driftCount: number;
   pspspsCount: number;
+  forkliftCount: number;
   catsRescued: number;
   score: number;
+  highestUnlockedLevel: number;
   shoppingCollected: string[];
   activeSampleIds: string[];
   dialogueActive: boolean;
   hudActive: boolean;
+  pauseActive: boolean;
+  endActive: boolean;
 }
 
 test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
@@ -285,6 +289,180 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
 
   const warehouseScreenshot = await canvas.screenshot();
   expect(warehouseScreenshot.byteLength).toBeGreaterThan(2000);
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+test('supports Escape pause/resume toggle and Cash Out transition to EndScene thermal receipt', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const failedRequests: string[] = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on('pageerror', (err) => {
+    pageErrors.push(err.message);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      failedRequests.push(`${res.status()} ${res.url()}`);
+    }
+  });
+  page.on('requestfailed', (req) => {
+    failedRequests.push(`FAILED ${req.url()}`);
+  });
+
+  await page.goto('/?test=1&seed=41');
+
+  const canvas = page.locator('#game-container canvas');
+  await expect(canvas).toBeVisible();
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.activeScene === 'TitleScene';
+  });
+
+  await page.keyboard.press('Enter');
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.activeScene === 'WarehouseScene' && win.__fireSale?.dialogueActive === true;
+  });
+
+  for (let i = 0; i < 8; i += 1) {
+    const stillOpen = await page.evaluate(() => {
+      const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+      return Boolean(win.__fireSale?.dialogueActive);
+    });
+    if (!stillOpen) {
+      break;
+    }
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+  }
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.status === 'playing' && win.__fireSale?.dialogueActive === false;
+  });
+
+  // Escape opens PauseScene, and Escape again resumes cleanly.
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.pauseActive === true;
+  });
+
+  await page.waitForTimeout(80);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.pauseActive === false && win.__fireSale?.status === 'playing';
+  });
+
+  // Re-open PauseScene and select "CASH OUT RECEIPT" (index 6, two steps up from index 0).
+  await page.waitForTimeout(80);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.pauseActive === true;
+  });
+
+  await page.waitForTimeout(80);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(40);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(40);
+  await page.keyboard.press('Enter');
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.endActive === true && win.__fireSale?.activeScene === 'EndScene';
+  });
+
+  await page.waitForTimeout(200);
+  const receiptScreenshot = await canvas.screenshot();
+  expect(receiptScreenshot.byteLength).toBeGreaterThan(2000);
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+test('boots Level 7 Aisle 41 with 2 patrolling forklifts and clean runtime', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const failedRequests: string[] = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on('pageerror', (err) => {
+    pageErrors.push(err.message);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      failedRequests.push(`${res.status()} ${res.url()}`);
+    }
+  });
+  page.on('requestfailed', (req) => {
+    failedRequests.push(`FAILED ${req.url()}`);
+  });
+
+  await page.goto('/?test=1&level=7&seed=41');
+
+  const canvas = page.locator('#game-container canvas');
+  await expect(canvas).toBeVisible();
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return win.__fireSale?.activeScene === 'TitleScene';
+  });
+
+  await page.keyboard.press('Enter');
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return (
+      win.__fireSale?.activeScene === 'WarehouseScene' &&
+      win.__fireSale?.level === 7 &&
+      win.__fireSale?.dialogueActive === true
+    );
+  });
+
+  for (let i = 0; i < 8; i += 1) {
+    const stillOpen = await page.evaluate(() => {
+      const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+      return Boolean(win.__fireSale?.dialogueActive);
+    });
+    if (!stillOpen) {
+      break;
+    }
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+  }
+
+  await page.waitForFunction(() => {
+    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
+    return (
+      win.__fireSale?.status === 'playing' &&
+      win.__fireSale?.dialogueActive === false &&
+      win.__fireSale?.forkliftCount === 2
+    );
+  });
+
+  await page.waitForTimeout(250);
+  const level7Shot = await canvas.screenshot();
+  expect(level7Shot.byteLength).toBeGreaterThan(2000);
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

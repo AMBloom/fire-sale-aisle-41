@@ -1,4 +1,21 @@
-import type { PlayerActionSnapshot } from '../world/types.ts';
+import type { GridCoord, PlayerActionSnapshot } from '../world/types.ts';
+
+export type LevelFailCause = 'fire' | 'cake_burned' | 'forklift';
+
+export type EndSceneMode = 'victory' | 'toasted' | 'cashout';
+
+export interface EndSceneData {
+  readonly mode: EndSceneMode;
+  readonly level: number;
+  readonly cause?: LevelFailCause;
+}
+
+export type PauseMenuAction =
+  | { readonly action: 'resume' }
+  | { readonly action: 'restart_level' }
+  | { readonly action: 'select_level'; readonly level: number }
+  | { readonly action: 'cashout' }
+  | { readonly action: 'title' };
 
 export interface ShoppingListItem {
   readonly id: string;
@@ -73,6 +90,7 @@ export interface MinimapSnapshot {
   readonly department?: string;
   readonly shoppingTargets?: ReadonlyArray<HudShoppingTargetView>;
   readonly actionSnapshot?: PlayerActionSnapshot;
+  readonly forklifts?: ReadonlyArray<GridCoord>;
 }
 
 export interface FloatingQuipPayload {

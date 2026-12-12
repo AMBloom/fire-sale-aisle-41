@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-REPO_ROOT = Path("/home/andrew/fire-sale-aisle-41")
+REPO_ROOT = Path(__file__).resolve().parent.parent
 ELDER_BASE = REPO_ROOT / ".tmp" / "elder-base.png"
 CAT_BASE = REPO_ROOT / ".tmp" / "cat-side-tabby.png"
 OUT_ELDER = REPO_ROOT / "public" / "assets" / "sprites" / "sample-elder-sheet.png"

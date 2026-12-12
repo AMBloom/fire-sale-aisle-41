@@ -123,6 +123,12 @@ export class AudioDirector {
       eventBus.on('DIALOGUE_BLIP', ({ speaker }) => {
         this.sfx.playDialogueBlip(speaker);
       }),
+      eventBus.on('FORKLIFT_BEEP', () => {
+        this.sfx.playForkliftBeep();
+      }),
+      eventBus.on('RECEIPT_PRINT_TICK', () => {
+        this.sfx.playReceiptPrintTick();
+      }),
       eventBus.on('LEVEL_COMPLETE', () => {
         this.levelEnded = true;
         this.sfx.silenceAmbience();
@@ -270,6 +276,7 @@ export class AudioDirector {
     this.lead.setStyle(groove.drumStyle);
 
     this.barScheduler.stop();
+    this.engine.stopTransport();
     this.barScheduler.start();
 
     if (!this.isGamePaused && !this.levelEnded) {

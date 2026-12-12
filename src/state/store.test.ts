@@ -106,6 +106,7 @@ describe('GameStore', () => {
       fireDamageLiability: 4100000,
       totalCatsRescued: 0,
       retriesUsed: 0,
+      levelsClearedInRun: 0,
     });
 
     gameStore.setPaused(true);
@@ -187,5 +188,36 @@ describe('GameStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
 
     unsub();
+  });
+
+  it('persists hasCompletedCampaign on Level 7 completion and tracks levelsClearedInRun across levels', () => {
+    const storage = createMemoryStorage();
+    const gameStore = new GameStore(storage);
+    expect(gameStore.hasCompletedCampaign).toBe(false);
+
+    gameStore.startRun(1, 41);
+    expect(gameStore.receiptTelemetry.levelsClearedInRun).toBe(0);
+
+    gameStore.incrementLevelsCleared();
+    gameStore.startLevel(2, 41);
+    expect(gameStore.receiptTelemetry.levelsClearedInRun).toBe(1);
+
+    // Completing Level 6 does not mark campaign complete.
+    gameStore.completeLevel(6, 5000);
+    expect(gameStore.hasCompletedCampaign).toBe(false);
+    expect(gameStore.highestUnlockedLevel).toBe(7);
+
+    // Completing Level 7 flips hasCompletedCampaign to true and persists.
+    gameStore.completeLevel(7, 9999);
+    expect(gameStore.hasCompletedCampaign).toBe(true);
+    expect(gameStore.getPersistedProgress().hasCompletedCampaign).toBe(true);
+
+    const reloaded = new GameStore(storage);
+    expect(reloaded.hasCompletedCampaign).toBe(true);
+    expect(reloaded.highestUnlockedLevel).toBe(7);
+    expect(reloaded.getPersonalBest(7)).toBe(9999);
+
+    gameStore.startRun(1, 99);
+    expect(gameStore.receiptTelemetry.levelsClearedInRun).toBe(0);
   });
 });

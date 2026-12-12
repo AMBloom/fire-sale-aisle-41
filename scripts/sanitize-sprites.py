@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-REPO_ROOT = Path("/home/andrew/fire-sale-aisle-41")
+REPO_ROOT = Path(__file__).resolve().parent.parent
 SPRITES_DIR = REPO_ROOT / "public" / "assets" / "sprites"
 OUT_SHEET = REPO_ROOT / ".tmp" / "sprint3-contact-sheet.png"
 CONCRETE_RGBA = (0x8E, 0x94, 0x9E, 255)

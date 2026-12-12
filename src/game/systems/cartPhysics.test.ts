@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { gridToWorldCenter, TILE_SIZE } from '../world/types.ts';
 import {
   BASE_MAX_SPEED,
+  CART_ACCEL,
+  CART_DECEL,
   CORNER_SLIDE_MAX_PX,
   createCartPhysicsState,
   DRIFT_COOLDOWN_SEC,
   DRIFT_DURATION_SEC,
   DRIFT_SPEED_MULTIPLIER,
   getPlayerActionSnapshot,
+  ICE_ACCEL_MULTIPLIER,
+  ICE_DECEL_MULTIPLIER,
   isBoxColliding,
   PLAYER_HALF_SIZE,
   PSPSPS_COOLDOWN_SEC,
@@ -413,5 +417,71 @@ describe('cartPhysics', () => {
     }
     expect(wallState.x).toBeGreaterThanOrEqual(6 * TILE_SIZE + PLAYER_HALF_SIZE - 0.05);
     expect(isBoxColliding(wallState.x, wallState.y, PLAYER_HALF_SIZE, isSolid)).toBe(false);
+  });
+
+  it('reduces acceleration and deceleration on ice while preserving wall and corner-slide safety', () => {
+    const dryState = createCartPhysicsState({ x: 200, y: 200 });
+    const iceState = createCartPhysicsState({ x: 200, y: 200 });
+    const dt = 0.05;
+
+    // 1. Slower acceleration on ice (0.38x CART_ACCEL).
+    stepCartPhysics(
+      dryState,
+      { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+      dt,
+      NO_WALLS,
+      { onIce: false },
+    );
+    stepCartPhysics(
+      iceState,
+      { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+      dt,
+      NO_WALLS,
+      { onIce: true },
+    );
+    expect(dryState.vx).toBeCloseTo(CART_ACCEL * dt, 4);
+    expect(iceState.vx).toBeCloseTo(CART_ACCEL * ICE_ACCEL_MULTIPLIER * dt, 4);
+    expect(iceState.vx).toBeLessThan(dryState.vx);
+
+    // Bring both up to full speed, then release input to verify extended ice drift/coasting (0.22x CART_DECEL).
+    for (let i = 0; i < 20; i += 1) {
+      stepCartPhysics(
+        dryState,
+        { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        NO_WALLS,
+        { onIce: false },
+      );
+      stepCartPhysics(
+        iceState,
+        { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+        dt,
+        NO_WALLS,
+        { onIce: true },
+      );
+    }
+    expect(dryState.vx).toBeCloseTo(BASE_MAX_SPEED, 4);
+    expect(iceState.vx).toBeCloseTo(BASE_MAX_SPEED, 4);
+
+    stepCartPhysics(dryState, idleInput(), dt, NO_WALLS, { onIce: false });
+    stepCartPhysics(iceState, idleInput(), dt, NO_WALLS, { onIce: true });
+    expect(dryState.vx).toBeCloseTo(BASE_MAX_SPEED - CART_DECEL * dt, 4);
+    expect(iceState.vx).toBeCloseTo(BASE_MAX_SPEED - CART_DECEL * ICE_DECEL_MULTIPLIER * dt, 4);
+    expect(iceState.vx).toBeGreaterThan(dryState.vx);
+
+    // 2. Corner-slide and wall collision remain solid on ice.
+    const isSolid = makeGridSolidLookup([[5, 5]]);
+    const cornerIce = createCartPhysicsState({ x: 140, y: 154 });
+    for (let i = 0; i < 40; i += 1) {
+      stepCartPhysics(
+        cornerIce,
+        { moveX: 1, moveY: 0, driftJustPressed: false, pspspsJustPressed: false },
+        1 / 60,
+        isSolid,
+        { onIce: true },
+      );
+      expect(isBoxColliding(cornerIce.x, cornerIce.y, PLAYER_HALF_SIZE, isSolid)).toBe(false);
+    }
+    expect(cornerIce.x).toBeGreaterThan(160 + TILE_SIZE);
   });
 });

@@ -140,6 +140,34 @@ export interface MazeData {
   isSolid(col: number, row: number): boolean;
 }
 
+export const SURFACE_CODE = {
+  NORMAL: 0,
+  ICE: 1,
+  FLAMMABLE_PAPER: 2,
+  SPRINKLER: 3,
+} as const;
+
+export type SurfaceCode = (typeof SURFACE_CODE)[keyof typeof SURFACE_CODE];
+
+export interface SprinklerHead {
+  readonly col: number;
+  readonly row: number;
+  readonly phaseOffsetSec: number;
+}
+
+export interface ForkliftPatrolSpec {
+  readonly id: string;
+  readonly waypoints: readonly GridCoord[];
+  readonly speedPxSec: number;
+  readonly startIndex: number;
+}
+
+export interface LevelEnvironmentData {
+  readonly surfaces: Uint8Array;
+  readonly sprinklers: readonly SprinklerHead[];
+  readonly forkliftSpecs: readonly ForkliftPatrolSpec[];
+}
+
 export interface PlayerActionSnapshot {
   readonly driftCooldownRemaining: number;
   readonly driftCooldownTotal: number;

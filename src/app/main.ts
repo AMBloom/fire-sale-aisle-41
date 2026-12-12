@@ -36,12 +36,16 @@ export interface FireSaleTestBridge {
   };
   readonly driftCount: number;
   readonly pspspsCount: number;
+  readonly forkliftCount: number;
   readonly catsRescued: number;
   readonly score: number;
+  readonly highestUnlockedLevel: number;
   readonly shoppingCollected: readonly string[];
   readonly activeSampleIds: readonly string[];
   readonly dialogueActive: boolean;
   readonly hudActive: boolean;
+  readonly pauseActive: boolean;
+  readonly endActive: boolean;
 }
 
 declare global {
@@ -96,6 +100,9 @@ function bootstrap(): void {
 
     window.__fireSale = {
       get activeScene(): string | null {
+        if (game.scene.isActive(SCENE_KEYS.END)) {
+          return SCENE_KEYS.END;
+        }
         if (game.scene.isActive(SCENE_KEYS.WAREHOUSE)) {
           return SCENE_KEYS.WAREHOUSE;
         }
@@ -166,11 +173,17 @@ function bootstrap(): void {
       get pspspsCount(): number {
         return getWarehouseScene()?.getTelemetrySnapshot().pspspsCount ?? 0;
       },
+      get forkliftCount(): number {
+        return getWarehouseScene()?.getTelemetrySnapshot().forkliftCount ?? 0;
+      },
       get catsRescued(): number {
         return store.catsRescued;
       },
       get score(): number {
         return store.score;
+      },
+      get highestUnlockedLevel(): number {
+        return store.highestUnlockedLevel;
       },
       get shoppingCollected(): readonly string[] {
         return store.shoppingListCollectedIds;
@@ -183,6 +196,12 @@ function bootstrap(): void {
       },
       get hudActive(): boolean {
         return game.scene.isActive(SCENE_KEYS.HUD);
+      },
+      get pauseActive(): boolean {
+        return game.scene.isActive(SCENE_KEYS.PAUSE);
+      },
+      get endActive(): boolean {
+        return game.scene.isActive(SCENE_KEYS.END);
       },
     };
   }

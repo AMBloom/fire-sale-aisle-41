@@ -5,6 +5,8 @@ export const CORNER_SLIDE_MAX_PX = 6;
 export const BASE_MAX_SPEED = 168;
 export const CART_ACCEL = 1400;
 export const CART_DECEL = 1100;
+export const ICE_ACCEL_MULTIPLIER = 0.38;
+export const ICE_DECEL_MULTIPLIER = 0.22;
 export const DRIFT_SPEED_MULTIPLIER = 1.75;
 export const DRIFT_DURATION_SEC = 0.45;
 export const DRIFT_COOLDOWN_SEC = 2.5;
@@ -31,6 +33,7 @@ export interface CartPhysicsModifiers {
   readonly speedMultiplier?: number;
   readonly invertInput?: boolean;
   readonly lateralPullX?: number;
+  readonly onIce?: boolean;
 }
 
 export interface CartPhysicsState {
@@ -252,6 +255,9 @@ export function stepCartPhysics(
     modifiers?.lateralPullX !== undefined && Number.isFinite(modifiers.lateralPullX)
       ? modifiers.lateralPullX
       : 0;
+  const onIce = modifiers?.onIce ?? false;
+  const effAccel = onIce ? CART_ACCEL * ICE_ACCEL_MULTIPLIER : CART_ACCEL;
+  const effDecel = onIce ? CART_DECEL * ICE_DECEL_MULTIPLIER : CART_DECEL;
 
   const effMoveX = invertInput ? -input.moveX : input.moveX;
   const effMoveY = invertInput ? -input.moveY : input.moveY;
@@ -314,11 +320,11 @@ export function stepCartPhysics(
       state.vy = nextVel.vy;
     }
   } else if (hasInput) {
-    const nextVel = moveVecToward(state.vx, state.vy, normX * maxSpeed, normY * maxSpeed, CART_ACCEL * dtSec);
+    const nextVel = moveVecToward(state.vx, state.vy, normX * maxSpeed, normY * maxSpeed, effAccel * dtSec);
     state.vx = nextVel.vx;
     state.vy = nextVel.vy;
   } else {
-    const nextVel = moveVecToward(state.vx, state.vy, 0, 0, CART_DECEL * dtSec);
+    const nextVel = moveVecToward(state.vx, state.vy, 0, 0, effDecel * dtSec);
     state.vx = nextVel.vx;
     state.vy = nextVel.vy;
   }

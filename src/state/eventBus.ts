@@ -1,4 +1,13 @@
-import type { DialogueRequest, FloatingQuipPayload, MinimapSnapshot } from '../game/data/types.ts';
+import type {
+  DialogueRequest,
+  EndSceneData,
+  FloatingQuipPayload,
+  LevelFailCause,
+  MinimapSnapshot,
+  PauseMenuAction,
+} from '../game/data/types.ts';
+
+export type { EndSceneData, LevelFailCause, PauseMenuAction };
 
 export type SampleEffectKind = 'buff' | 'nerf';
 
@@ -7,7 +16,7 @@ export type CatCoat = 'tuxedo' | 'tabby' | 'calico' | 'void';
 export interface GameEventMap {
   LEVEL_START: { level: number; department: string; seed: number };
   LEVEL_COMPLETE: { level: number; score: number; catsRescued: number; elapsedSec: number };
-  LEVEL_FAILED: { level: number; cause: 'fire' | 'cake_burned'; elapsedSec: number };
+  LEVEL_FAILED: { level: number; cause: LevelFailCause; elapsedSec: number };
   GAME_RETRY: { level: number; seed: number };
   CAT_RESCUED: { catId: string; coat: CatCoat; totalRescued: number };
   SAMPLE_PICKED_UP: { effectId: string; kind: SampleEffectKind; isFirstOfRun: boolean; durationSec: number };
@@ -15,12 +24,16 @@ export interface GameEventMap {
   FIRE_PROXIMITY: { minTileDistance: number; urgency: number };
   CART_DRIFT: { x: number; y: number; dirX: number; dirY: number };
   PSPSPS_PULSE: { x: number; y: number; radiusPx: number };
+  FORKLIFT_BEEP: { forkliftId: string };
+  RECEIPT_PRINT_TICK: { lineIndex: number };
   DIALOGUE_PAUSE: { speaker: string };
   DIALOGUE_RESUME: { speaker: string };
   DIALOGUE_REQUEST: DialogueRequest;
   HUD_MINIMAP_SYNC: MinimapSnapshot;
   FLOATING_QUIP: FloatingQuipPayload;
   GAME_PAUSE: { isPaused: boolean };
+  PAUSE_REQUEST: { source: 'keyboard' | 'hud' };
+  PAUSE_ACTION: PauseMenuAction;
   AUDIO_UNLOCKED: { state: string };
   DIALOGUE_BLIP: { speaker: 'forty' | 'elder' | 'brandon'; charIndex: number };
   AUDIO_MUTE_CHANGED: { masterMuted: boolean; musicMuted: boolean; sfxMuted: boolean };

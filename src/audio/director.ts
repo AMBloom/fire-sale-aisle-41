@@ -19,6 +19,7 @@ import { VinylFx } from './synths/vinylFx.ts';
 import { STEM_IDS, type MusicDirectorSnapshot, type StemId } from './types.ts';
 
 const CALM_FILTER_CUTOFF_HZ = 1800;
+export const FORTY_PA_SCRATCH_DELAY_SEC = 0.12;
 
 function countHeldSteps<T>(pattern: readonly (T | null)[], startIndex: number, maxSteps: number): number {
   const len = pattern.length;
@@ -56,6 +57,7 @@ export class AudioDirector {
   private initialized = false;
   private disposed = false;
   private pendingStart = false;
+  private pendingFortyPaCue = false;
   private isGamePaused = false;
   private isDialoguePaused = false;
   private levelEnded = false;
@@ -82,6 +84,7 @@ export class AudioDirector {
         if (this.initialized && this.pendingStart && !this.levelEnded) {
           this.applyGrooveAndStart();
         }
+        this.flushPendingFortyPaCue();
       }),
       eventBus.on('LEVEL_START', ({ level }) => {
         this.handleLevelStart(level);
@@ -97,10 +100,12 @@ export class AudioDirector {
         this.mixer.setMusicDucking(true);
         this.sfx.silenceAmbience();
         if (speaker === 'forty') {
-          this.vinylFx.playScratch('intro');
+          this.pendingFortyPaCue = true;
+          this.flushPendingFortyPaCue();
         }
       }),
       eventBus.on('DIALOGUE_RESUME', () => {
+        this.pendingFortyPaCue = false;
         this.isDialoguePaused = false;
         this.mixer.setMusicDucking(false);
         this.syncFireAmbience();
@@ -131,6 +136,7 @@ export class AudioDirector {
       }),
       eventBus.on('LEVEL_COMPLETE', () => {
         this.levelEnded = true;
+        this.pendingFortyPaCue = false;
         this.sfx.silenceAmbience();
         this.mixer.setMusicFilterCutoff(12000, 0.15);
         this.vinylFx.playScratch('clear');
@@ -138,6 +144,7 @@ export class AudioDirector {
       }),
       eventBus.on('LEVEL_FAILED', () => {
         this.levelEnded = true;
+        this.pendingFortyPaCue = false;
         this.beatPulse = false;
         this.sfx.silenceAmbience();
         this.barScheduler.stop();
@@ -187,6 +194,7 @@ export class AudioDirector {
     if (this.pendingStart && !this.levelEnded) {
       this.applyGrooveAndStart();
     }
+    this.flushPendingFortyPaCue();
   }
 
   /**
@@ -218,6 +226,7 @@ export class AudioDirector {
     this.disposed = true;
     this.initialized = false;
     this.pendingStart = false;
+    this.pendingFortyPaCue = false;
     this.beatPulse = false;
 
     for (const unsub of this.unsubscribers) {
@@ -236,6 +245,21 @@ export class AudioDirector {
     this.sfx.dispose();
   }
 
+  private flushPendingFortyPaCue(): void {
+    if (
+      !this.pendingFortyPaCue ||
+      !this.initialized ||
+      this.levelEnded ||
+      !this.isDialoguePaused ||
+      this.engine.state !== 'running'
+    ) {
+      return;
+    }
+    this.pendingFortyPaCue = false;
+    this.sfx.playPaSquawk();
+    this.vinylFx.playScratch('intro', FORTY_PA_SCRATCH_DELAY_SEC);
+  }
+
   private handleLevelStart(level: number): void {
     const groove = getGrooveForLevel(level);
     this.currentLevel = groove.level;
@@ -244,6 +268,7 @@ export class AudioDirector {
     this.beatPulse = false;
     this.levelEnded = false;
     this.isGamePaused = false;
+    this.pendingFortyPaCue = false;
     this.pendingStart = true;
 
     this.clearPendingStemTransition();

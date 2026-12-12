@@ -152,16 +152,17 @@ export class VinylFx implements ProceduralSynth {
     this.initialized = true;
   }
 
-  playScratch(variant: ScratchVariant = 'intro'): void {
+  playScratch(variant: ScratchVariant = 'intro', delaySec: number = 0): void {
     if (!this.initialized || !this.bandpass || !this.noiseSynth || !this.toneSynth) {
       return;
     }
 
     const now = tone().now();
+    const safeDelay = Number.isFinite(delaySec) ? Math.max(0, delaySec) : 0;
     const strokes = SCRATCH_PATTERNS[variant];
 
     for (const stroke of strokes) {
-      const targetTime = now + stroke.offsetSec;
+      const targetTime = now + safeDelay + stroke.offsetSec;
       const safeFilterTime = this.filterGuard.nextSafeTime(targetTime);
       const safeNoiseTime = this.noiseGuard.nextSafeTime(targetTime);
       const safeToneTime = this.toneGuard.nextSafeTime(targetTime);

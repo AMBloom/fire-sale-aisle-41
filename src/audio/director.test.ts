@@ -1,7 +1,7 @@
 import type * as Tone from 'tone';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eventBus } from '../state/eventBus.ts';
-import { AudioDirector } from './director.ts';
+import { AudioDirector, FORTY_PA_SCRATCH_DELAY_SEC } from './director.ts';
 import { audioEngine, type AudioEngine } from './engine.ts';
 import { StemMixer } from './mixer.ts';
 import { loadTone } from './tone.ts';
@@ -47,8 +47,8 @@ function makeStubbedDirector(engine: AudioEngine): AudioDirector {
     bass: ['init', 'setStyle', 'dispose'],
     keys: ['init', 'setStyle', 'dispose'],
     lead: ['init', 'setStyle', 'dispose'],
-    vinylFx: ['init', 'dispose'],
-    sfx: ['init', 'silenceAmbience', 'setFireProximity', 'dispose'],
+    vinylFx: ['init', 'playScratch', 'dispose'],
+    sfx: ['init', 'playPaSquawk', 'silenceAmbience', 'setFireProximity', 'dispose'],
   };
   for (const [rack, methods] of Object.entries(stubs)) {
     for (const method of methods) {
@@ -154,5 +154,72 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
     eventBus.emit('AUDIO_UNLOCKED', { state: 'running' });
 
     expect(transportStarted).toBe(true);
+  });
+
+  it('plays PA squawk followed by staggered intro scratch when Forty opens dialogue while running', () => {
+    const engine = {
+      state: 'running',
+      setBpm: vi.fn(),
+      stopTransport: vi.fn(),
+      startTransport: vi.fn(() => true),
+      pauseTransport: vi.fn(),
+    } as unknown as AudioEngine;
+
+    director = makeStubbedDirector(engine);
+    const internals = director as unknown as {
+      sfx: { playPaSquawk: ReturnType<typeof vi.fn> };
+      vinylFx: { playScratch: ReturnType<typeof vi.fn> };
+    };
+    director.init();
+
+    eventBus.emit('DIALOGUE_PAUSE', { speaker: 'elder' });
+    expect(internals.sfx.playPaSquawk).not.toHaveBeenCalled();
+    expect(internals.vinylFx.playScratch).not.toHaveBeenCalled();
+
+    eventBus.emit('DIALOGUE_RESUME', { speaker: 'elder' });
+    eventBus.emit('DIALOGUE_PAUSE', { speaker: 'forty' });
+    expect(internals.sfx.playPaSquawk).toHaveBeenCalledTimes(1);
+    expect(internals.vinylFx.playScratch).toHaveBeenCalledWith('intro', FORTY_PA_SCRATCH_DELAY_SEC);
+  });
+
+  it('queues Level 1 Forty PA squawk across the first-load unlock race and clears if dismissed early', () => {
+    const engine = {
+      state: 'uninitialized',
+      setBpm: vi.fn(),
+      stopTransport: vi.fn(),
+      startTransport: vi.fn(function (this: { state: string }): boolean {
+        return this.state === 'running';
+      }),
+      pauseTransport: vi.fn(),
+    };
+
+    director = makeStubbedDirector(engine as unknown as AudioEngine);
+    const internals = director as unknown as {
+      sfx: { playPaSquawk: ReturnType<typeof vi.fn> };
+      vinylFx: { playScratch: ReturnType<typeof vi.fn> };
+    };
+
+    eventBus.emit('LEVEL_START', { level: 1, department: 'Produce & Entry', seed: 41 });
+    eventBus.emit('DIALOGUE_PAUSE', { speaker: 'forty' });
+    expect(internals.sfx.playPaSquawk).not.toHaveBeenCalled();
+
+    engine.state = 'suspended';
+    director.init();
+    expect(internals.sfx.playPaSquawk).not.toHaveBeenCalled();
+    expect(internals.vinylFx.playScratch).not.toHaveBeenCalled();
+
+    engine.state = 'running';
+    eventBus.emit('AUDIO_UNLOCKED', { state: 'running' });
+    expect(internals.sfx.playPaSquawk).toHaveBeenCalledTimes(1);
+    expect(internals.vinylFx.playScratch).toHaveBeenCalledWith('intro', FORTY_PA_SCRATCH_DELAY_SEC);
+
+    // Dismissing before unlock must cancel the queued cue so no stale squawk fires later.
+    engine.state = 'suspended';
+    eventBus.emit('DIALOGUE_RESUME', { speaker: 'forty' });
+    eventBus.emit('DIALOGUE_PAUSE', { speaker: 'forty' });
+    eventBus.emit('DIALOGUE_RESUME', { speaker: 'forty' });
+    engine.state = 'running';
+    eventBus.emit('AUDIO_UNLOCKED', { state: 'running' });
+    expect(internals.sfx.playPaSquawk).toHaveBeenCalledTimes(1);
   });
 });

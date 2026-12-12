@@ -18,6 +18,7 @@ import {
 } from '../data/receiptFormatter.ts';
 import type { EndSceneData, EndSceneMode } from '../data/types.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { copyTextToClipboard } from '../../util/clipboard.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
 const PRINT_TICK_MS = 55;
@@ -714,17 +715,16 @@ export class EndScene extends Phaser.Scene {
       return;
     }
     const shareText = formatShareableReceiptText(this.receiptInput);
-    try {
-      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-      if (clipboard && typeof clipboard.writeText === 'function') {
-        await clipboard.writeText(shareText);
-        this.showToast('COPIED TO CLIPBOARD!', PALETTE.crtBrightGreen);
-      } else {
-        this.showToast('COPIED TO CLIPBOARD!', PALETTE.amberGold);
-      }
-    } catch {
-      this.showToast('CLIPBOARD BLOCKED BY BROWSER', PALETTE.amberGold);
+    if (await copyTextToClipboard(shareText)) {
+      this.showToast('COPIED TO CLIPBOARD!', PALETTE.crtBrightGreen);
+    } else {
+      this.showToast("COULDN'T COPY — CHECK BROWSER PERMISSIONS", PALETTE.amberGold);
     }
+  }
+
+  /** The toast currently on screen, or null. Read by the test bridge. */
+  getVisibleToast(): string | null {
+    return this.toastText?.visible ? this.toastText.text : null;
   }
 
   private showToast(message: string, colorHex: string): void {

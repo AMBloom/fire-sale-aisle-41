@@ -277,18 +277,8 @@ export class HudScene extends Phaser.Scene {
     }
 
     const textX = MEMBER_X + 66;
-    this.add
-      .text(textX, MEMBER_Y + 8, 'BRANDON // LEGAL-ADJACENT', {
-        fontFamily: MONO_FONT,
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: PALETTE.crtMint,
-      })
-      .setOrigin(0, 0)
-      .setDepth(51);
-
     this.levelDeptText = this.add
-      .text(textX, MEMBER_Y + 24, '', {
+      .text(textX, MEMBER_Y + 10, '', {
         fontFamily: MONO_FONT,
         fontSize: '11px',
         fontStyle: 'bold',
@@ -298,7 +288,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(51);
 
     this.scoreText = this.add
-      .text(textX, MEMBER_Y + 40, 'SCORE: 0', {
+      .text(textX, MEMBER_Y + 26, 'SCORE: 0', {
         fontFamily: MONO_FONT,
         fontSize: '12px',
         fontStyle: 'bold',

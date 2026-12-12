@@ -6,6 +6,7 @@ import { store } from '../../state/store.ts';
 import { ANIM_KEYS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { BOOT_TEXTURES } from '../art/textureFactory.ts';
+import { ensureTitleLogoTexture } from '../art/titleLogo.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { wrap } from '../../util/math.ts';
@@ -194,11 +195,11 @@ export class TitleScene extends Phaser.Scene {
 
     // Top hazard/CRT header band.
     frameGfx.fillStyle(toColorNumber(PALETTE.outline), 0.94);
-    frameGfx.fillRect(28, 22, GAME_WIDTH - 56, 102);
+    frameGfx.fillRect(28, 10, GAME_WIDTH - 56, 124);
     frameGfx.fillStyle(toColorNumber(PALETTE.rackDeep), 0.96);
-    frameGfx.fillRect(32, 26, GAME_WIDTH - 64, 94);
+    frameGfx.fillRect(32, 14, GAME_WIDTH - 64, 116);
     frameGfx.fillStyle(toColorNumber(PALETTE.amberGold), 1);
-    frameGfx.fillRect(32, 114, GAME_WIDTH - 64, 3);
+    frameGfx.fillRect(32, 127, GAME_WIDTH - 64, 3);
 
     // Animated bottom 32x32 flame border at integer scale 1 across full 960px width.
     const hasVfxFlame = this.textures.exists(SPRITE_KEYS.vfxFlame);
@@ -225,11 +226,11 @@ export class TitleScene extends Phaser.Scene {
     const beamGfx = this.add.graphics().setDepth(2);
     // Golden overhead warehouse spotlight cone.
     beamGfx.fillStyle(toColorNumber(PALETTE.amberGold), 0.12);
-    beamGfx.fillTriangle(spotX - 24, 122, spotX + 24, 122, spotX - 96, spotY + 72);
-    beamGfx.fillTriangle(spotX + 24, 122, spotX + 96, spotY + 72, spotX - 96, spotY + 72);
+    beamGfx.fillTriangle(spotX - 24, 134, spotX + 24, 134, spotX - 96, spotY + 72);
+    beamGfx.fillTriangle(spotX + 24, 134, spotX + 96, spotY + 72, spotX - 96, spotY + 72);
     beamGfx.fillStyle(toColorNumber(PALETTE.flameCore), 0.14);
-    beamGfx.fillTriangle(spotX - 14, 122, spotX + 14, 122, spotX - 56, spotY + 68);
-    beamGfx.fillTriangle(spotX + 14, 122, spotX + 56, spotY + 68, spotX - 56, spotY + 68);
+    beamGfx.fillTriangle(spotX - 14, 134, spotX + 14, 134, spotX - 56, spotY + 68);
+    beamGfx.fillTriangle(spotX + 14, 134, spotX + 56, spotY + 68, spotX - 56, spotY + 68);
 
     // Floor spotlight ring & cast shadow.
     beamGfx.fillStyle(toColorNumber(PALETTE.amberGold), 0.28);
@@ -265,31 +266,18 @@ export class TitleScene extends Phaser.Scene {
   private buildMarqueeAndMenu(): void {
     const centerX = Math.round(GAME_WIDTH / 2);
 
-    this.add.image(92, 72, BOOT_TEXTURES.flameEmblem).setScale(2).setDepth(4);
-    this.add
-      .image(GAME_WIDTH - 92, 72, BOOT_TEXTURES.flameEmblem)
-      .setScale(2)
-      .setDepth(4);
+    const logoKey = ensureTitleLogoTexture(this);
+    this.add.image(centerX, 60, logoKey).setScale(2).setDepth(4);
 
     this.add
-      .text(centerX, 56, 'FIRE SALE: AISLE 41', {
-        fontFamily: MONO_FONT,
-        fontSize: '32px',
-        fontStyle: 'bold',
-        color: PALETTE.flameGold,
-      })
-      .setOrigin(0.5)
-      .setDepth(4);
-
-    this.add
-      .text(centerX, 92, "BRANDON'S 41ST BIRTHDAY BULK RUN", {
+      .text(centerX, 114, "Brandon's Birthday Bulk Run", {
         fontFamily: MONO_FONT,
         fontSize: '15px',
         fontStyle: 'bold',
         color: PALETTE.crtMint,
       })
       .setOrigin(0.5)
-      .setDepth(4);
+      .setDepth(5);
 
     // Menu panel on the center-right wing so Spotlight Brandon shines cleanly on the left.
     const panelX = 330;

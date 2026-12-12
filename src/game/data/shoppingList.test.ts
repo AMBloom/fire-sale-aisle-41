@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { getShoppingItemById, SHOPPING_LIST_ITEMS, selectLevelShoppingItems } from './shoppingList.ts';
+import {
+  getShoppingItemById,
+  itemCountForLevel,
+  SHOPPING_LIST_ITEMS,
+  selectLevelShoppingItems,
+} from './shoppingList.ts';
 
 describe('shoppingList', () => {
-  it('contains exactly 10 obscure wholesale items with unique IDs and valid absurd prices', () => {
-    expect(SHOPPING_LIST_ITEMS).toHaveLength(10);
+  it('contains exactly 17 obscure wholesale items with unique IDs and valid absurd prices', () => {
+    expect(SHOPPING_LIST_ITEMS).toHaveLength(17);
 
     const ids = new Set(SHOPPING_LIST_ITEMS.map((item) => item.id));
-    expect(ids.size).toBe(10);
+    expect(ids.size).toBe(17);
 
     for (const item of SHOPPING_LIST_ITEMS) {
       expect(item.id.length).toBeGreaterThan(0);
@@ -24,14 +29,29 @@ describe('shoppingList', () => {
     expect(getShoppingItemById('nonexistent_sku')).toBeUndefined();
   });
 
-  it('filters out already collected items and returns empty array when all 10 are collected', () => {
+  it('filters out already collected items and returns empty array when all are collected', () => {
     const allIds = SHOPPING_LIST_ITEMS.map((item) => item.id);
     expect(selectLevelShoppingItems(3, allIds)).toEqual([]);
 
-    const nineCollected = allIds.slice(0, 9);
-    const remainingOnly = selectLevelShoppingItems(1, nineCollected, 2);
+    const allButOne = allIds.slice(0, -1);
+    const remainingOnly = selectLevelShoppingItems(1, allButOne, 3);
     expect(remainingOnly).toHaveLength(1);
-    expect(remainingOnly[0]?.id).toBe(allIds[9]);
+    expect(remainingOnly[0]?.id).toBe(allIds.at(-1));
+  });
+
+  it('offers 1 item on level 1, 2 on levels 2-4 and 3 on levels 5-7, clamped outside 1..7', () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map(itemCountForLevel)).toEqual([1, 2, 2, 2, 3, 3, 3]);
+    expect(itemCountForLevel(0)).toBe(1);
+    expect(itemCountForLevel(99)).toBe(3);
+  });
+
+  it('gives a player who collects everything a full list on every level (#78)', () => {
+    const collected: string[] = [];
+    for (let level = 1; level <= 7; level += 1) {
+      const offered = selectLevelShoppingItems(level, collected, itemCountForLevel(level));
+      expect(offered, `level ${level}`).toHaveLength(itemCountForLevel(level));
+      collected.push(...offered.map((item) => item.id));
+    }
   });
 
   it('prefers items matching the clamped level affinity before rotated fallback items', () => {
@@ -51,10 +71,11 @@ describe('shoppingList', () => {
     expect(lvl3After.some((item) => item.id === 'laserdisc_2pack')).toBe(false);
   });
 
-  it('clamps level to 1..7 and count to 1..2 while remaining completely deterministic', () => {
+  it('clamps level to 1..7 and count to 1..3 while remaining completely deterministic', () => {
     const lowClamped = selectLevelShoppingItems(-5, [], 99);
-    const lvl1 = selectLevelShoppingItems(1, [], 2);
+    const lvl1 = selectLevelShoppingItems(1, [], 3);
     expect(lowClamped).toEqual(lvl1);
+    expect(lowClamped).toHaveLength(3);
 
     const highClamped = selectLevelShoppingItems(42, [], 0);
     const lvl7One = selectLevelShoppingItems(7, [], 1);

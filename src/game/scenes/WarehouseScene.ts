@@ -40,7 +40,7 @@ import {
   type PowerUpId,
 } from '../data/powerUps.ts';
 import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
-import { getShoppingItemById, selectLevelShoppingItems } from '../data/shoppingList.ts';
+import { getShoppingItemById, itemCountForLevel, selectLevelShoppingItems } from '../data/shoppingList.ts';
 import type {
   DialogueRequest,
   EndSceneMode,
@@ -654,8 +654,11 @@ export class WarehouseScene extends Phaser.Scene {
     const catsRng = rootRng.fork('cats');
     const samplesRng = rootRng.fork('samples');
 
-    const itemCount = this.run.level === 1 ? 1 : 2;
-    const selectedItems = selectLevelShoppingItems(this.run.level, store.shoppingListCollectedIds, itemCount);
+    const selectedItems = selectLevelShoppingItems(
+      this.run.level,
+      store.shoppingListCollectedIds,
+      itemCountForLevel(this.run.level),
+    );
     store.setShoppingListTargets(selectedItems.map((item) => item.id));
 
     const catCount = 3;

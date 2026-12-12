@@ -11,6 +11,7 @@ export interface FireSaleTestBridge {
   readonly activeScene: string | null;
   readonly audio: {
     readonly state: string;
+    readonly transportState: string;
     readonly masterMuted: boolean;
     readonly musicMuted: boolean;
     readonly sfxMuted: boolean;
@@ -114,6 +115,9 @@ function bootstrap(): void {
       audio: {
         get state(): string {
           return audioBridge.engine.state;
+        },
+        get transportState(): string {
+          return audioBridge.engine.transportState;
         },
         get masterMuted(): boolean {
           return audioBridge.getControlState().masterMuted;

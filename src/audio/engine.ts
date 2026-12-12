@@ -47,6 +47,17 @@ export class AudioEngine {
     return this._state;
   }
 
+  /**
+   * The Tone transport's real state, for the e2e bridge. Guarded like getBpm(): it never touches
+   * tone() before init(), so it cannot force the Tone.js load that waits for the first gesture.
+   */
+  get transportState(): 'uninitialized' | Tone.PlaybackState {
+    if (this._state === 'uninitialized' || this._state === 'closed') {
+      return 'uninitialized';
+    }
+    return tone().getTransport().state;
+  }
+
   get isReady(): boolean {
     return this._state === 'running' && this.masterGain !== null;
   }

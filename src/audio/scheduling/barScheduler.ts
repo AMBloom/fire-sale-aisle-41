@@ -1,4 +1,4 @@
-import * as Tone from 'tone';
+import { tone } from '../tone.ts';
 
 export interface BarStepEvent {
   bar: number;
@@ -82,7 +82,7 @@ export class BarScheduler {
       return;
     }
 
-    const transport = Tone.getTransport();
+    const transport = tone().getTransport();
     const ppq = transport.PPQ;
     const ticksPerBar = getTicksPerBar(ppq, this.beatsPerBar);
     const ticksPerStep = Math.max(1, Math.round(ticksPerBar / this.stepsPerBar));
@@ -128,7 +128,7 @@ export class BarScheduler {
    * Schedules a one-shot callback quantized to the exact start of the next bar.
    */
   scheduleAtNextBar(callback: BarCallback): number {
-    const transport = Tone.getTransport();
+    const transport = tone().getTransport();
     const ppq = transport.PPQ;
     const ticksPerBar = getTicksPerBar(ppq, this.beatsPerBar);
     const nextBarTick = getNextBarTick(transport.ticks, ppq, this.beatsPerBar);
@@ -144,12 +144,12 @@ export class BarScheduler {
   }
 
   cancelScheduled(eventId: number): void {
-    Tone.getTransport().clear(eventId);
+    tone().getTransport().clear(eventId);
     this.oneShotEventIds.delete(eventId);
   }
 
   stop(): void {
-    const transport = Tone.getTransport();
+    const transport = tone().getTransport();
     if (this.repeatEventId !== null) {
       transport.clear(this.repeatEventId);
       this.repeatEventId = null;

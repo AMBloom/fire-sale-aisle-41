@@ -1,4 +1,5 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { tone } from './tone.ts';
 import {
   BUS_IDS,
   STEM_IDS,
@@ -92,14 +93,14 @@ export class StemMixer {
   init(masterBus: Tone.ToneAudioNode): void {
     this.dispose();
 
-    const musicBusInput = new Tone.Gain(this.musicDucking ? DUCK_GAIN : 1);
-    const musicFilter = new Tone.Filter({
+    const musicBusInput = new (tone().Gain)(this.musicDucking ? DUCK_GAIN : 1);
+    const musicFilter = new (tone().Filter)({
       frequency: this.musicFilterCutoffHz,
       type: 'lowpass',
       rolloff: -12,
       Q: 0.9,
     });
-    const musicBusVolume = new Tone.Volume(this.musicVolumeDb);
+    const musicBusVolume = new (tone().Volume)(this.musicVolumeDb);
     musicBusVolume.mute = this.musicMuted || this.masterMuted;
     musicBusInput.chain(musicFilter, musicBusVolume, masterBus);
 
@@ -110,9 +111,9 @@ export class StemMixer {
     for (const id of BUS_IDS) {
       const entry = this.requireChannel(id);
       const isStem = STEM_SET.has(id);
-      const inputGain = new Tone.Gain(1);
-      const gateGain = new Tone.Gain(entry.state.active ? 1 : 0);
-      const volumeNode = new Tone.Volume(isStem ? entry.state.volume : this.sfxVolumeDb);
+      const inputGain = new (tone().Gain)(1);
+      const gateGain = new (tone().Gain)(entry.state.active ? 1 : 0);
+      const volumeNode = new (tone().Volume)(isStem ? entry.state.volume : this.sfxVolumeDb);
 
       if (!isStem) {
         entry.state.volume = this.sfxVolumeDb;

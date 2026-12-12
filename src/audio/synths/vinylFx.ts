@@ -1,8 +1,9 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
+import { tone } from '../tone.ts';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
 /** The audio clock the time guards floor start times at. */
-const audioClock = (): number => Tone.getContext().currentTime;
+const audioClock = (): number => tone().getContext().currentTime;
 
 export type ScratchVariant = 'intro' | 'retry' | 'clear';
 
@@ -110,21 +111,21 @@ export class VinylFx implements ProceduralSynth {
   init(sfxBus: Tone.ToneAudioNode): void {
     this.dispose();
 
-    const bandpass = new Tone.Filter({
+    const bandpass = new (tone().Filter)({
       type: 'bandpass',
       frequency: 1600,
       Q: 2.2,
     });
     bandpass.connect(sfxBus);
 
-    const noiseSynth = new Tone.NoiseSynth({
+    const noiseSynth = new (tone().NoiseSynth)({
       volume: -13,
       noise: { type: 'white' },
       envelope: { attack: 0.002, decay: 0.065, sustain: 0, release: 0.02 },
     });
     noiseSynth.connect(bandpass);
 
-    const toneSynth = new Tone.MonoSynth({
+    const toneSynth = new (tone().MonoSynth)({
       volume: -13,
       portamento: 0.035,
       oscillator: { type: 'sawtooth' },
@@ -156,7 +157,7 @@ export class VinylFx implements ProceduralSynth {
       return;
     }
 
-    const now = Tone.now();
+    const now = tone().now();
     const strokes = SCRATCH_PATTERNS[variant];
 
     for (const stroke of strokes) {

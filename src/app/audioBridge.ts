@@ -41,6 +41,17 @@ export function createAudioBridge(): AudioBridge {
     });
   };
 
+  /** Announces the unlock once the engine runs and the director can act on it. */
+  const emitUnlockedOnceRunning = (): void => {
+    if (!unlockedEmitted && director.isInitialized && audioEngine.state === 'running') {
+      unlockedEmitted = true;
+      eventBus.emit('AUDIO_UNLOCKED', { state: audioEngine.state });
+    }
+  };
+  // The context can start running after unlock() has returned (Tone.start() resolved while it was
+  // still suspended); announce it then, so the director's pending start is retried (#16).
+  audioEngine.subscribe(() => emitUnlockedOnceRunning());
+
   const unlock = async (): Promise<void> => {
     if (unlockInFlight !== null) {
       return unlockInFlight;
@@ -56,10 +67,7 @@ export function createAudioBridge(): AudioBridge {
       if (mixerInitialized && !director.isInitialized) {
         director.init();
       }
-      if (!unlockedEmitted && audioEngine.state === 'running') {
-        unlockedEmitted = true;
-        eventBus.emit('AUDIO_UNLOCKED', { state: audioEngine.state });
-      }
+      emitUnlockedOnceRunning();
     })();
 
     try {

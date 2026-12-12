@@ -119,8 +119,7 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
   // #15 / #14: the losing order reproduced in the browser. The level starts, the director initializes
   // while the AudioContext is still suspended (startTransport declines), then the context starts
   // running. The music should start then; today the start request was already spent and it stays off.
-  // Marked `fails` until #16 keeps the request alive; #16 turns it into a plain `it`.
-  it.fails('starts the transport once the engine is running, after init() ran while it was suspended', () => {
+  it('starts the transport once the engine is running, after init() ran while it was suspended', () => {
     let transportStarted = false;
     const engine = {
       state: 'uninitialized',
@@ -129,11 +128,12 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
         transportStarted = false;
       }),
       pauseTransport: vi.fn(),
-      // Like AudioEngine.startTransport: silently declines unless the engine is running.
-      startTransport: vi.fn(function (this: { state: string }) {
+      // Like AudioEngine.startTransport: declines unless the engine is running, and says so.
+      startTransport: vi.fn(function (this: { state: string }): boolean {
         if (this.state === 'running') {
           transportStarted = true;
         }
+        return transportStarted;
       }),
     };
 

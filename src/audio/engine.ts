@@ -67,6 +67,11 @@ export class AudioEngine {
         await Tone.start();
 
         if (this.masterGain === null) {
+          // Follow the context from here on: Tone.start() can resolve while it is still suspended,
+          // and it may only start running a moment later (or be suspended again by the browser).
+          Tone.getContext().on('statechange', () => {
+            this.setState(mapContextState(Tone.getContext().state));
+          });
           this.masterGain = new Tone.Gain(1);
           this.masterVolume = new Tone.Volume(this.currentMasterDb);
           this.masterLimiter = new Tone.Limiter(-1);
@@ -90,14 +95,19 @@ export class AudioEngine {
     return this.masterGain;
   }
 
-  startTransport(): void {
+  /**
+   * Starts the transport if the engine is running. Returns whether the transport is now started, so a
+   * caller can keep its start request when the AudioContext is still suspended and retry later.
+   */
+  startTransport(): boolean {
     if (this._state !== 'running') {
-      return;
+      return false;
     }
     const transport = Tone.getTransport();
     if (transport.state !== 'started') {
       transport.start();
     }
+    return true;
   }
 
   pauseTransport(): void {

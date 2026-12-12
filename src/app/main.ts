@@ -3,6 +3,7 @@ import { createAudioBridge } from './audioBridge.ts';
 import { readFlags } from './flags.ts';
 import { createGame } from '../game/engine.ts';
 import { SCENE_KEYS } from '../game/scenes/keys.ts';
+import type { EndScene } from '../game/scenes/EndScene.ts';
 import type { WarehousePlayStatus, WarehouseScene } from '../game/scenes/WarehouseScene.ts';
 import { store } from '../state/store.ts';
 
@@ -46,6 +47,7 @@ export interface FireSaleTestBridge {
   readonly hudActive: boolean;
   readonly pauseActive: boolean;
   readonly endActive: boolean;
+  readonly endToast: string | null;
 }
 
 declare global {
@@ -202,6 +204,12 @@ function bootstrap(): void {
       },
       get endActive(): boolean {
         return game.scene.isActive(SCENE_KEYS.END);
+      },
+      get endToast(): string | null {
+        if (!game.scene.isActive(SCENE_KEYS.END)) {
+          return null;
+        }
+        return (game.scene.getScene(SCENE_KEYS.END) as EndScene).getVisibleToast();
       },
     };
   }

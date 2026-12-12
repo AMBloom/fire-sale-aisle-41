@@ -16,6 +16,8 @@ const STEP_SEC = 0.5;
 const MIN_CAKE_SURVIVAL = 0.075;
 /** On levels 2–6 the typical (median) seed must keep its cake at least this long. */
 const MEDIAN_CAKE_SURVIVAL = 0.2;
+/** Level 7 took up to 5.1 s on CI against vitest's 5 s default; four times that leaves room (#70). */
+const LEVEL_TIMEOUT_MS = 20_000;
 
 function cakeSurvival(blueprint: LevelBlueprint, seed: number): number {
   const { maze, fire } = buildSeededLevel(blueprint, seed);
@@ -30,7 +32,7 @@ function cakeSurvival(blueprint: LevelBlueprint, seed: number): number {
 
 describe('the cake outlasts a minimum time (invariant)', () => {
   for (const blueprint of LEVEL_BLUEPRINTS) {
-    it(`level ${blueprint.level}: over ${SEEDS_PER_LEVEL} seeds`, () => {
+    it(`level ${blueprint.level}: over ${SEEDS_PER_LEVEL} seeds`, { timeout: LEVEL_TIMEOUT_MS }, () => {
       const survival = Array.from({ length: SEEDS_PER_LEVEL }, (_, seed) =>
         cakeSurvival(blueprint, seed),
       ).sort((a, b) => a - b);

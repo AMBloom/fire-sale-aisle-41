@@ -8,6 +8,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import type { PauseMenuAction } from '../data/types.ts';
 import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { describeMenuRow, type MenuDebug } from './menuDebug.ts';
 import { bindMenuKeys, MENU_ARROWS, type MenuKeys } from '../input/menuKeys.ts';
 
 const PAUSE_KEYS = {
@@ -145,6 +146,14 @@ export class PauseScene extends Phaser.Scene {
 
   update(): void {
     this.menuKeys?.sync();
+  }
+
+  /** Test-only, for the `?test=1` bridge: what each row shows. */
+  debugMenu(): MenuDebug {
+    return {
+      selected: this.selectedRow,
+      rows: this.rows.map((row) => describeMenuRow(row.text, row.prevArrow, row.nextArrow)),
+    };
   }
 
   private resetRuntimeState(): void {

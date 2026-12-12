@@ -9,6 +9,7 @@ import { BOOT_TEXTURES } from '../art/textureFactory.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { describeMenuRow, type MenuDebug } from './menuDebug.ts';
 import { bindMenuKeys, MENU_ARROWS, type MenuKeys } from '../input/menuKeys.ts';
 
 const TITLE_KEYS = {
@@ -124,6 +125,17 @@ export class TitleScene extends Phaser.Scene {
 
   update(): void {
     this.menuKeys?.sync();
+  }
+
+  /** Test-only, for the `?test=1` bridge: what each row shows, and whether HOW TO PLAY is open. */
+  debugMenu(): MenuDebug & { readonly howToPlayOpen: boolean } {
+    return {
+      selected: this.selectedRow,
+      rows: this.menuRows.map((row, i) =>
+        describeMenuRow(row.text, i === 1 ? this.levelPrevBtn : null, i === 1 ? this.levelNextBtn : null),
+      ),
+      howToPlayOpen: this.isHowToPlayOpen,
+    };
   }
 
   private resetRuntimeState(): void {

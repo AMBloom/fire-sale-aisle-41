@@ -67,6 +67,16 @@ export interface FireSaleTestBridge {
     readonly uses: number;
   };
   readonly powerUpPickups: readonly { readonly id: string; readonly col: number; readonly row: number }[];
+  /** Bump quips (#83): how many fired this level, the latest, and the level's landmarks. */
+  readonly bumpQuipCount: number;
+  readonly lastBumpQuip: { readonly landmarkId: string; readonly text: string } | null;
+  readonly landmarks: readonly {
+    readonly id: string;
+    readonly col: number;
+    readonly row: number;
+    readonly w: number;
+    readonly h: number;
+  }[];
   readonly debug: {
     endLevel(outcome: 'clear' | 'fail'): void;
     /** Moves Brandon onto the centre of a tile, so specs can reach pickups without steering. */
@@ -229,6 +239,15 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
     },
     get powerUpPickups() {
       return getWarehouseScene()?.getTelemetrySnapshot().powerUpPickups ?? [];
+    },
+    get bumpQuipCount() {
+      return getWarehouseScene()?.getTelemetrySnapshot().bumpQuipCount ?? 0;
+    },
+    get lastBumpQuip() {
+      return getWarehouseScene()?.getTelemetrySnapshot().lastBumpQuip ?? null;
+    },
+    get landmarks() {
+      return getWarehouseScene()?.getTelemetrySnapshot().landmarks ?? [];
     },
     debug: {
       endLevel(outcome: 'clear' | 'fail'): void {

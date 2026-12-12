@@ -124,6 +124,16 @@ export interface WarehouseTelemetrySnapshot {
     readonly uses: number;
   };
   readonly powerUpPickups: readonly { readonly id: PowerUpId; readonly col: number; readonly row: number }[];
+  /** Bump quips (#83): how many fired this level, the latest, and where the landmarks stand. */
+  readonly bumpQuipCount: number;
+  readonly lastBumpQuip: { readonly landmarkId: string; readonly text: string } | null;
+  readonly landmarks: readonly {
+    readonly id: string;
+    readonly col: number;
+    readonly row: number;
+    readonly w: number;
+    readonly h: number;
+  }[];
 }
 
 interface FloatingQuipVisual {
@@ -165,6 +175,8 @@ export class WarehouseScene extends Phaser.Scene {
   private landmarkSprites: Phaser.GameObjects.Sprite[] = [];
   private landmarkPlacements: readonly LandmarkPlacement[] = [];
   private readonly bumpQuips = new BumpQuipCooldown();
+  private bumpQuipCount = 0;
+  private lastBumpQuip: { landmarkId: string; text: string } | null = null;
   private cakeContainer: Phaser.GameObjects.Container | null = null;
   private trackCanvas: TrackCanvas | null = null;
   private fireEngine: FireEngine | null = null;
@@ -530,6 +542,15 @@ export class WarehouseScene extends Phaser.Scene {
         uses: this.powerUpUses,
       },
       powerUpPickups: this.powerUpPickups.map((pickup) => ({ id: pickup.id, ...pickup.getGridCoord() })),
+      bumpQuipCount: this.bumpQuipCount,
+      lastBumpQuip: this.lastBumpQuip,
+      landmarks: this.landmarkPlacements.map((p) => ({
+        id: p.landmarkId,
+        col: p.col,
+        row: p.row,
+        w: p.widthTiles,
+        h: p.heightTiles,
+      })),
     };
   }
 
@@ -841,6 +862,8 @@ export class WarehouseScene extends Phaser.Scene {
       if (text === null) {
         continue;
       }
+      this.bumpQuipCount += 1;
+      this.lastBumpQuip = { landmarkId: landmark.landmarkId, text };
       eventBus.emit('FLOATING_QUIP', {
         x: Math.round((landmark.col + landmark.widthTiles / 2) * TILE_SIZE),
         y: landmark.row * TILE_SIZE - 6,
@@ -1626,6 +1649,8 @@ export class WarehouseScene extends Phaser.Scene {
 
     this.landmarkPlacements = [];
     this.bumpQuips.reset();
+    this.bumpQuipCount = 0;
+    this.lastBumpQuip = null;
 
     this.brandon?.destroy();
     this.brandon = null;

@@ -5,6 +5,7 @@ import {
   SHOPPING_LIST_ITEMS,
   selectLevelShoppingItems,
 } from './shoppingList.ts';
+import { NOTEPAD_ROWS } from '../scenes/hudLayout.ts';
 
 describe('shoppingList', () => {
   it('contains exactly 17 obscure wholesale items with unique IDs and valid absurd prices', () => {
@@ -43,6 +44,12 @@ describe('shoppingList', () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(itemCountForLevel)).toEqual([1, 2, 2, 2, 3, 3, 3]);
     expect(itemCountForLevel(0)).toBe(1);
     expect(itemCountForLevel(99)).toBe(3);
+  });
+
+  it('never offers more items than the HUD notepad has rows', () => {
+    for (let level = 1; level <= 7; level += 1) {
+      expect(itemCountForLevel(level)).toBeLessThanOrEqual(NOTEPAD_ROWS);
+    }
   });
 
   it('gives a player who collects everything a full list on every level (#78)', () => {

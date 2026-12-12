@@ -2,6 +2,9 @@ import * as Tone from 'tone';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard } from './BaseSynth.ts';
 
+/** The audio clock the time guards floor start times at. */
+const audioClock = (): number => Tone.getContext().currentTime;
+
 interface DrumStylePreset {
   readonly kickPitch: string;
   readonly kickDuration: number;
@@ -153,13 +156,13 @@ export class HiphopDrums {
   private lofiCrackle: Tone.NoiseSynth | null = null;
   private crackleFilter: Tone.Filter | null = null;
 
-  private readonly kickGuard = new MonotonicTimeGuard();
-  private readonly snareBodyGuard = new MonotonicTimeGuard();
-  private readonly snareNoiseGuard = new MonotonicTimeGuard();
-  private readonly clapGuard = new MonotonicTimeGuard();
-  private readonly hatClosedGuard = new MonotonicTimeGuard();
-  private readonly hatOpenGuard = new MonotonicTimeGuard();
-  private readonly crackleGuard = new MonotonicTimeGuard();
+  private readonly kickGuard = new MonotonicTimeGuard(audioClock);
+  private readonly snareBodyGuard = new MonotonicTimeGuard(audioClock);
+  private readonly snareNoiseGuard = new MonotonicTimeGuard(audioClock);
+  private readonly clapGuard = new MonotonicTimeGuard(audioClock);
+  private readonly hatClosedGuard = new MonotonicTimeGuard(audioClock);
+  private readonly hatOpenGuard = new MonotonicTimeGuard(audioClock);
+  private readonly crackleGuard = new MonotonicTimeGuard(audioClock);
 
   get isInitialized(): boolean {
     return this.initialized;

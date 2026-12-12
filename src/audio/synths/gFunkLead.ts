@@ -2,6 +2,9 @@ import * as Tone from 'tone';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
+/** The audio clock the time guards floor start times at. */
+const audioClock = (): number => Tone.getContext().currentTime;
+
 interface LeadStylePreset {
   readonly oscType: 'sine' | 'triangle';
   readonly portamento: number;
@@ -93,7 +96,7 @@ export class GFunkLead implements ProceduralSynth {
 
   private leadFilter: Tone.Filter | null = null;
   private synth: Tone.MonoSynth | null = null;
-  private readonly guard = new MonotonicTimeGuard();
+  private readonly guard = new MonotonicTimeGuard(audioClock);
 
   get isInitialized(): boolean {
     return this.initialized;

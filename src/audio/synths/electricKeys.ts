@@ -2,6 +2,9 @@ import * as Tone from 'tone';
 import type { DrumStyle } from '../grooves/types.ts';
 import { MonotonicTimeGuard, type ProceduralSynth } from './BaseSynth.ts';
 
+/** The audio clock the time guards floor start times at. */
+const audioClock = (): number => Tone.getContext().currentTime;
+
 type KeysVoiceMode = 'rhodes' | 'brass';
 
 interface KeysStylePreset {
@@ -61,7 +64,7 @@ export class ElectricKeys implements ProceduralSynth {
   private keysFilter: Tone.Filter | null = null;
   private rhodesSynth: Tone.PolySynth<Tone.FMSynth> | null = null;
   private brassSynth: Tone.PolySynth<Tone.Synth> | null = null;
-  private readonly guard = new MonotonicTimeGuard();
+  private readonly guard = new MonotonicTimeGuard(audioClock);
 
   get isInitialized(): boolean {
     return this.initialized;

@@ -84,6 +84,16 @@ export interface FireSaleTestBridge {
     readonly w: number;
     readonly h: number;
   }[];
+  readonly cameos: readonly {
+    readonly id: string;
+    readonly col: number;
+    readonly row: number;
+    readonly w: number;
+    readonly h: number;
+    readonly state: 'calm' | 'engulfed';
+    readonly quipCount: number;
+    readonly lastQuip: string | null;
+  }[];
   readonly debug: {
     endLevel(outcome: 'clear' | 'fail'): void;
     /** Moves Brandon onto the centre of a tile, so specs can reach pickups without steering. */
@@ -276,6 +286,9 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
     },
     get landmarks() {
       return getWarehouseScene()?.getTelemetrySnapshot().landmarks ?? [];
+    },
+    get cameos() {
+      return getWarehouseScene()?.getTelemetrySnapshot().cameos ?? [];
     },
     debug: {
       endLevel(outcome: 'clear' | 'fail'): void {

@@ -40,6 +40,7 @@ import {
   type PowerUpId,
 } from '../data/powerUps.ts';
 import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
+import { getCameosForLevel } from '../data/cameos.ts';
 import { getShoppingItemById, itemCountForLevel, selectLevelShoppingItems } from '../data/shoppingList.ts';
 import type {
   DialogueRequest,
@@ -51,6 +52,7 @@ import type {
   PauseMenuAction,
 } from '../data/types.ts';
 import { Brandon } from '../entities/Brandon.ts';
+import { CameoEntity } from '../entities/CameoEntity.ts';
 import { ForkliftHazard } from '../entities/ForkliftHazard.ts';
 import { SampleElder } from '../entities/SampleElder.ts';
 import { drawPowerUpIcon, PowerUpPickup } from '../entities/PowerUpPickup.ts';
@@ -64,6 +66,7 @@ import { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint, isFinalLevel } from '../world/LevelBlueprints.ts';
 import { generateMaze } from '../world/MazeGenerator.ts';
 import { TrackCanvas } from '../world/TrackCanvas.ts';
+import { cameoAt, selectCameoPlacements } from '../world/cameoPlacement.ts';
 import { buildLevelEnvironment } from '../world/environmentBuilder.ts';
 import {
   applyLandmarkPlacements,
@@ -141,6 +144,16 @@ export interface WarehouseTelemetrySnapshot {
     readonly row: number;
     readonly w: number;
     readonly h: number;
+  }[];
+  readonly cameos: readonly {
+    readonly id: string;
+    readonly col: number;
+    readonly row: number;
+    readonly w: number;
+    readonly h: number;
+    readonly state: 'calm' | 'engulfed';
+    readonly quipCount: number;
+    readonly lastQuip: string | null;
   }[];
 }
 
@@ -311,7 +324,15 @@ export class WarehouseScene extends Phaser.Scene {
     store.tickSampleModifiers(dtSec);
 
     const maze = this.run.maze;
-    const isSolid = (col: number, row: number): boolean => maze.isSolid(col, row);
+    // Entities collide against maze solids + solid cameos; FireEngine keeps reading maze.isSolid so
+    // flames burn directly onto cameo floor tiles.
+    const isSolid = (col: number, row: number): boolean =>
+      maze.isSolid(col, row) ||
+      (col >= 0 &&
+        col < maze.cols &&
+        row >= 0 &&
+        row < maze.rows &&
+        this.run.cameoSolidTiles.has(row * maze.cols + col));
 
     const prevPlayerPos = this.run.brandon.getWorldPos();
     const preStepGrid = this.run.brandon.getGridCoord();
@@ -372,6 +393,13 @@ export class WarehouseScene extends Phaser.Scene {
     }
     for (const elder of this.run.sampleElders) {
       elder.update(dtSec, playerPos, playerFacing, isSolid, this.run.fireEngine, decoyPoint);
+    }
+    const bumpedCameoIds =
+      step.blockedX !== 0 || step.blockedY !== 0
+        ? this.findBumpedCameoIds(playerPos, step.blockedX, step.blockedY)
+        : null;
+    for (const cameo of this.run.cameos) {
+      cameo.update(dtSec, playerPos, this.run.fireEngine, bumpedCameoIds?.has(cameo.id) ?? false);
     }
     for (const pickup of this.run.shoppingPickups) {
       pickup.update(dtSec, playerPos);
@@ -473,6 +501,19 @@ export class WarehouseScene extends Phaser.Scene {
         w: p.widthTiles,
         h: p.heightTiles,
       })),
+      cameos: this.run.cameos.map((cameo) => {
+        const p = cameo.getPlacement();
+        return {
+          id: p.cameoId,
+          col: p.col,
+          row: p.row,
+          w: p.widthTiles,
+          h: p.heightTiles,
+          state: cameo.getState(),
+          quipCount: cameo.getQuipCount(),
+          lastQuip: cameo.getLastQuip(),
+        };
+      }),
     };
   }
 
@@ -717,6 +758,59 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     this.spawnPowerUpPickups(pool.slice(cursor), rootRng.fork('powerups'));
+    this.spawnCameos(maze, rootRng.fork('cameos'));
+  }
+
+  private spawnCameos(maze: MazeData, rng: Rng): void {
+    const specs = getCameosForLevel(this.run.level);
+    if (specs.length === 0) {
+      return;
+    }
+    const placements = selectCameoPlacements(
+      maze,
+      this.run.blueprint,
+      this.run.landmarkPlacements,
+      specs,
+      rng,
+    );
+    this.run.cameoPlacements = placements;
+    for (const placement of placements) {
+      if (placement.spec.solid) {
+        for (let dr = 0; dr < placement.heightTiles; dr += 1) {
+          for (let dc = 0; dc < placement.widthTiles; dc += 1) {
+            this.run.cameoSolidTiles.add((placement.row + dr) * maze.cols + (placement.col + dc));
+          }
+        }
+      }
+      this.run.cameos.push(
+        new CameoEntity(this, placement, {
+          reducedMotion: this.flags.reducedMotion,
+        }),
+      );
+    }
+  }
+
+  private findBumpedCameoIds(playerPos: WorldPoint, blockedX: number, blockedY: number): Set<string> {
+    const ids = new Set<string>();
+    const reach = PLAYER_HALF_SIZE + 2;
+    const probes: WorldPoint[] = [];
+    if (blockedX !== 0) {
+      probes.push({ x: playerPos.x + blockedX * reach, y: playerPos.y });
+    }
+    if (blockedY !== 0) {
+      probes.push({ x: playerPos.x, y: playerPos.y + blockedY * reach });
+    }
+    for (const probe of probes) {
+      const hit = cameoAt(
+        Math.floor(probe.x / TILE_SIZE),
+        Math.floor(probe.y / TILE_SIZE),
+        this.run.cameoPlacements,
+      );
+      if (hit) {
+        ids.add(hit.cameoId);
+      }
+    }
+    return ids;
   }
 
   /**

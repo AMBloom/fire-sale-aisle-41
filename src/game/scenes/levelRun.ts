@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { EMPTY_SLOT, type PowerUpSlot } from '../data/powerUps.ts';
 import type { LevelFailCause } from '../data/types.ts';
 import type { Brandon } from '../entities/Brandon.ts';
+import type { CameoEntity } from '../entities/CameoEntity.ts';
 import type { ForkliftHazard } from '../entities/ForkliftHazard.ts';
 import type { PowerUpPickup } from '../entities/PowerUpPickup.ts';
 import type { SampleElder } from '../entities/SampleElder.ts';
@@ -12,6 +13,7 @@ import type { FireEngine } from '../world/FireEngine.ts';
 import type { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import type { TrackCanvas } from '../world/TrackCanvas.ts';
+import type { CameoPlacement } from '../world/cameoPlacement.ts';
 import type { LandmarkPlacement } from '../world/landmarkPlacement.ts';
 import type { LevelBlueprint, LevelEnvironmentData, MazeData, WorldPoint } from '../world/types.ts';
 
@@ -61,6 +63,9 @@ export class LevelRun {
   forklifts: ForkliftHazard[] = [];
   strayCats: StrayCat[] = [];
   sampleElders: SampleElder[] = [];
+  cameos: CameoEntity[] = [];
+  cameoPlacements: readonly CameoPlacement[] = [];
+  readonly cameoSolidTiles = new Set<number>();
   shoppingPickups: ShoppingItemPickup[] = [];
   powerUpPickups: PowerUpPickup[] = [];
   powerUpSlot: PowerUpSlot = EMPTY_SLOT;
@@ -84,6 +89,9 @@ export class LevelRun {
     }
     for (const elder of this.sampleElders) {
       elder.destroy();
+    }
+    for (const cameo of this.cameos) {
+      cameo.destroy();
     }
     for (const pickup of this.shoppingPickups) {
       pickup.destroy();

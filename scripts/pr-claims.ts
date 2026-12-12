@@ -23,6 +23,7 @@ export function closedIssues(body: string | null | undefined): number[] {
 export interface OpenPull {
   readonly number: number;
   readonly body: string | null;
+  readonly state?: string;
 }
 
 export interface Conflict {
@@ -70,6 +71,12 @@ async function main(): Promise<void> {
     throw new Error('GITHUB_REPOSITORY and PR_NUMBER are required');
   }
   const self = await gh<OpenPull>(`repos/${repo}/pulls/${prNumber}`);
+  // Editing a pull request after it merged re-runs this check, and by then its own issues are
+  // closed (#97 closing #82). A merged or closed pull request has nothing left to clash with.
+  if (self.state !== undefined && self.state !== 'open') {
+    console.warn(`#${prNumber} is ${self.state}: nothing to check`);
+    return;
+  }
   const others = await gh<OpenPull[]>(`repos/${repo}/pulls?state=open&per_page=100`);
   const closed = new Set<number>();
   for (const issue of closedIssues(self.body)) {

@@ -8,7 +8,8 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
+  // In CI, annotations for failures plus the list, so the log shows each test's time.
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: deployedBaseUrl ?? 'http://localhost:4173',
     trace: 'retain-on-failure',

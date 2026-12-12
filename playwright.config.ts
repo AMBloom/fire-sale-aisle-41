@@ -21,10 +21,23 @@ export default defineConfig({
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },
+  // Two workers, and the soak first in its own project: it starts at once on one worker while the
+  // other runs every other spec, instead of running alone at the end.
+  workers: 2,
   projects: [
     {
+      name: 'soak',
+      testMatch: /soak\.spec/,
+      use: {
+        browserName: 'chromium',
+        launchOptions: {
+          args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader'],
+        },
+      },
+    },
+    {
       name: 'chromium',
-      testIgnore: /autoplay\.spec/,
+      testIgnore: [/autoplay\.spec/, /soak\.spec/],
       use: {
         browserName: 'chromium',
         launchOptions: {

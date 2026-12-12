@@ -1,25 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { startLevel } from './helpers.ts';
 
 // #77: ground pickups fill a third slot from L2 on, and Q / F fires it with a ~10 s cooldown.
-
-async function startLevel(page: Page, level: number): Promise<void> {
-  await page.goto(`/?test=1&level=${level}&seed=41&nofire=1&motion=reduce`);
-  await page.waitForFunction(() => window.__fireSale?.activeScene === 'TitleScene');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction((n) => {
-    const fs = window.__fireSale;
-    return fs?.activeScene === 'WarehouseScene' && fs.level === n && fs.status === 'playing';
-  }, level);
-  // The first visit opens Forty's intercom; press Enter until it closes.
-  for (let i = 0; i < 12; i += 1) {
-    if (!(await page.evaluate(() => window.__fireSale!.dialogueActive))) {
-      return;
-    }
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(120);
-  }
-  throw new Error('intro dialogue did not close');
-}
 
 test('L1 drops no power-ups and the slot starts empty', async ({ page }) => {
   await startLevel(page, 1);

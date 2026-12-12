@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { computePaddedCameraBounds } from '../../src/game/scenes/hudLayout.ts';
 import { LEVEL_BLUEPRINTS } from '../../src/game/world/LevelBlueprints.ts';
 import { TILE_SIZE } from '../../src/game/world/types.ts';
+import { waitForPlaying, waitForScene } from './helpers.ts';
 
 // #20: the warehouse camera scrolls past the maze's edge by the HUD's depth, so the outer fire lanes
 // can always be brought out from under the badge, minimap and cooldowns. The logical canvas is
@@ -13,12 +14,9 @@ for (const viewport of [
   test(`level 1 camera is padded for the HUD at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/?test=1&seed=41&nofire=1&motion=reduce');
-    await page.waitForFunction(() => window.__fireSale?.activeScene === 'TitleScene');
+    await waitForScene(page, 'TitleScene');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => {
-      const fs = window.__fireSale;
-      return fs?.activeScene === 'WarehouseScene' && fs.level === 1 && fs.status === 'playing';
-    });
+    await waitForPlaying(page, 1);
 
     const bounds = await page.evaluate(() => window.__fireSale!.cameraBounds);
     const { cols, rows } = LEVEL_BLUEPRINTS[0];

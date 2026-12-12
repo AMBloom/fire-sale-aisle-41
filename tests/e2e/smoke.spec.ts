@@ -1,35 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { waitForScene, watchPageErrors } from './helpers.ts';
 
 test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  const failedRequests: string[] = [];
-
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
-    }
-  });
-  page.on('pageerror', (err) => {
-    pageErrors.push(err.message);
-  });
-  page.on('response', (res) => {
-    if (res.status() >= 400) {
-      failedRequests.push(`${res.status()} ${res.url()}`);
-    }
-  });
-  page.on('requestfailed', (req) => {
-    failedRequests.push(`FAILED ${req.url()}`);
-  });
+  const { consoleErrors, pageErrors, failedRequests } = watchPageErrors(page);
 
   await page.goto('/?test=1');
 
   const canvas = page.locator('#game-container canvas');
   await expect(canvas).toBeVisible();
 
-  await page.waitForFunction(() => {
-    return window.__fireSale?.activeScene === 'TitleScene';
-  });
+  await waitForScene(page, 'TitleScene');
 
   const logical = await page.evaluate(() => {
     const canvasInfo = window.__fireSale?.canvas;
@@ -93,35 +73,14 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
 test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses intercom cleanly, moves, and triggers Drift/Pspsps', async ({
   page,
 }) => {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  const failedRequests: string[] = [];
-
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
-    }
-  });
-  page.on('pageerror', (err) => {
-    pageErrors.push(err.message);
-  });
-  page.on('response', (res) => {
-    if (res.status() >= 400) {
-      failedRequests.push(`${res.status()} ${res.url()}`);
-    }
-  });
-  page.on('requestfailed', (req) => {
-    failedRequests.push(`FAILED ${req.url()}`);
-  });
+  const { consoleErrors, pageErrors, failedRequests } = watchPageErrors(page);
 
   await page.goto('/?test=1&seed=41');
 
   const canvas = page.locator('#game-container canvas');
   await expect(canvas).toBeVisible();
 
-  await page.waitForFunction(() => {
-    return window.__fireSale?.activeScene === 'TitleScene';
-  });
+  await waitForScene(page, 'TitleScene');
 
   await page.keyboard.press('Enter');
 
@@ -240,35 +199,14 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
 test('supports Escape pause/resume toggle and Cash Out transition to EndScene thermal receipt', async ({
   page,
 }) => {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  const failedRequests: string[] = [];
-
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
-    }
-  });
-  page.on('pageerror', (err) => {
-    pageErrors.push(err.message);
-  });
-  page.on('response', (res) => {
-    if (res.status() >= 400) {
-      failedRequests.push(`${res.status()} ${res.url()}`);
-    }
-  });
-  page.on('requestfailed', (req) => {
-    failedRequests.push(`FAILED ${req.url()}`);
-  });
+  const { consoleErrors, pageErrors, failedRequests } = watchPageErrors(page);
 
   await page.goto('/?test=1&seed=41');
 
   const canvas = page.locator('#game-container canvas');
   await expect(canvas).toBeVisible();
 
-  await page.waitForFunction(() => {
-    return window.__fireSale?.activeScene === 'TitleScene';
-  });
+  await waitForScene(page, 'TitleScene');
 
   await page.keyboard.press('Enter');
 
@@ -331,35 +269,14 @@ test('supports Escape pause/resume toggle and Cash Out transition to EndScene th
 });
 
 test('boots Level 7 Aisle 41 with 2 patrolling forklifts and clean runtime', async ({ page }) => {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  const failedRequests: string[] = [];
-
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
-    }
-  });
-  page.on('pageerror', (err) => {
-    pageErrors.push(err.message);
-  });
-  page.on('response', (res) => {
-    if (res.status() >= 400) {
-      failedRequests.push(`${res.status()} ${res.url()}`);
-    }
-  });
-  page.on('requestfailed', (req) => {
-    failedRequests.push(`FAILED ${req.url()}`);
-  });
+  const { consoleErrors, pageErrors, failedRequests } = watchPageErrors(page);
 
   await page.goto('/?test=1&level=7&seed=41');
 
   const canvas = page.locator('#game-container canvas');
   await expect(canvas).toBeVisible();
 
-  await page.waitForFunction(() => {
-    return window.__fireSale?.activeScene === 'TitleScene';
-  });
+  await waitForScene(page, 'TitleScene');
 
   await page.keyboard.press('Enter');
 

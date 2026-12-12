@@ -125,7 +125,8 @@ describe('MazeGenerator', () => {
           }
           if (blueprint.firePattern === FIRE_PATTERN.NORTH_SPARKS) {
             expect(spawn.row).toBeGreaterThanOrEqual(rows / 2);
-            expect(cake.row).toBeLessThan(rows / 2);
+            // The cake used to be pinned to the north half, where this fire starts (QA-001). It now
+            // goes where the fire arrives last (#11); cakeSurvival.invariant.test.ts guards that.
           }
         }
 

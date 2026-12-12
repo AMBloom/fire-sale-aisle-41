@@ -25,6 +25,12 @@ export interface SeedingSafeZone {
 
 const SPAWN_SAFE_RADIUS = 4;
 const CAKE_SAFE_RADIUS = 3;
+/**
+ * Random spark and grease pockets keep this far (Manhattan) from the cake. The cake is placed from
+ * where the fire starts, and pockets are drawn at random, so one landing beside the cake would undo
+ * that placement (#11).
+ */
+const POCKET_CAKE_CLEARANCE = 10;
 
 /**
  * Where a level's fire starts: the ordered ignitions `FireEngine` replays at frame 0.
@@ -130,6 +136,14 @@ export function seedInitialFires(
     }
   };
 
+  const isPocketCandidate = (col: number, row: number): boolean => {
+    if (!isWalkable(col, row) || isSafeZoneBlocked(col, row)) {
+      return false;
+    }
+    const { cake } = safeZone;
+    return cake === undefined || Math.abs(col - cake.col) + Math.abs(row - cake.row) >= POCKET_CAKE_CLEARANCE;
+  };
+
   /** Seeds `count` smolder (or random) pockets from shuffled walkable candidates. */
   const seedPockets = (candidates: number[], count: number, pickState: () => FireSeed['state']): void => {
     const shuffled = rng.shuffle(candidates);
@@ -207,7 +221,7 @@ export function seedInitialFires(
       const maxSparkRow = Math.min(rows - 1, Math.max(4, Math.floor(rows * 0.45)));
       for (let r = maxRow + 1; r <= maxSparkRow; r += 1) {
         for (let c = 1; c < cols - 1; c += 1) {
-          if (isWalkable(c, r) && !isSafeZoneBlocked(c, r)) {
+          if (isPocketCandidate(c, r)) {
             candidates.push(r * cols + c);
           }
         }
@@ -264,7 +278,7 @@ export function seedInitialFires(
       const candidates: number[] = [];
       for (let r = 3; r <= nwRowMax; r += 1) {
         for (let c = 3; c <= nwColMax; c += 1) {
-          if (isWalkable(c, r) && !isSafeZoneBlocked(c, r)) {
+          if (isPocketCandidate(c, r)) {
             candidates.push(r * cols + c);
           }
         }
@@ -289,4 +303,52 @@ export function seedInitialFires(
   }
 
   return seeds;
+}
+
+/**
+ * For each tile, how many walkable steps the fire needs to reach it from the seeded tiles
+ * (0 on a seed), or -1 if it cannot. A multi-source BFS in the four cardinal directions.
+ */
+export function fireArrivalSteps(maze: MazeData, seeds: readonly FireSeed[]): Int32Array {
+  const { cols, rows } = maze;
+  const steps = new Int32Array(cols * rows).fill(-1);
+  const queue = new Int32Array(cols * rows);
+  let head = 0;
+  let tail = 0;
+  for (const seed of seeds) {
+    if (steps[seed.idx] < 0) {
+      steps[seed.idx] = 0;
+      queue[tail] = seed.idx;
+      tail += 1;
+    }
+  }
+  const walkable = (c: number, r: number): boolean => {
+    if (c < 0 || c >= cols || r < 0 || r >= rows || maze.isSolid(c, r)) {
+      return false;
+    }
+    const tile = maze.tiles[r * cols + c];
+    return tile !== TILE_CODE.WALL && tile !== TILE_CODE.SHELF;
+  };
+  const deltas: ReadonlyArray<readonly [number, number]> = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  while (head < tail) {
+    const idx = queue[head];
+    head += 1;
+    const c = idx % cols;
+    const r = Math.floor(idx / cols);
+    for (const [dc, dr] of deltas) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (walkable(nc, nr) && steps[nr * cols + nc] < 0) {
+        steps[nr * cols + nc] = steps[idx] + 1;
+        queue[tail] = nr * cols + nc;
+        tail += 1;
+      }
+    }
+  }
+  return steps;
 }

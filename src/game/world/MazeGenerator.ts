@@ -1,4 +1,5 @@
 import type { Rng } from '../../util/Rng.ts';
+import { fireArrivalSteps, seedInitialFires } from './fireSeeding.ts';
 import { FIRE_PATTERN, TILE_CODE, type GridCoord, type LevelBlueprint, type MazeData } from './types.ts';
 
 export interface MazeValidationResult {
@@ -311,25 +312,35 @@ function getQuadrantCorner(quadrant: QuadrantKey, safeBounds: RectBounds): GridC
   }
 }
 
-function pickSpawnAndCake(
+interface SpawnPick {
+  readonly spawn: GridCoord;
+  /** Region a cake may occupy: inset from the walls so its clearing bay fits. */
+  readonly safeBounds: RectBounds;
+  readonly minSpawnToCake: number;
+}
+
+/** Level 7's shrinking ring: the cake sits in the centre and the spawn in a random wing. */
+function pickRingSpawnAndCake(
   blueprint: LevelBlueprint,
   rng: Rng,
 ): { readonly spawn: GridCoord; readonly cake: GridCoord } {
-  const { cols, rows, firePattern } = blueprint;
+  const { cols, rows } = blueprint;
+  const cake: GridCoord = {
+    col: Math.floor(cols / 2),
+    row: Math.floor(rows / 2),
+  };
+  const wing = rng.pick<QuadrantKey>(['NW', 'NE', 'SW', 'SE']);
+  const spawnCol = wing === 'NW' || wing === 'SW' ? rng.int(7, 10) : rng.int(cols - 11, cols - 8);
+  const spawnRow = wing === 'NW' || wing === 'NE' ? rng.int(7, 10) : rng.int(rows - 11, rows - 8);
+  return {
+    spawn: { col: spawnCol, row: spawnRow },
+    cake,
+  };
+}
 
-  if (firePattern === FIRE_PATTERN.SHRINKING_RING) {
-    const cake: GridCoord = {
-      col: Math.floor(cols / 2),
-      row: Math.floor(rows / 2),
-    };
-    const wing = rng.pick<QuadrantKey>(['NW', 'NE', 'SW', 'SE']);
-    const spawnCol = wing === 'NW' || wing === 'SW' ? rng.int(7, 10) : rng.int(cols - 11, cols - 8);
-    const spawnRow = wing === 'NW' || wing === 'NE' ? rng.int(7, 10) : rng.int(rows - 11, rows - 8);
-    return {
-      spawn: { col: spawnCol, row: spawnRow },
-      cake,
-    };
-  }
+/** Picks the spawn in the quadrant the fire pattern allows, as before the cake followed the fire. */
+function pickSpawn(blueprint: LevelBlueprint, rng: Rng): SpawnPick {
+  const { cols, rows, firePattern } = blueprint;
 
   const colInset = firePattern === FIRE_PATTERN.EAST_WEST_PINCER && cols >= 30 ? 5 : 4;
   const safeBounds: RectBounds = {
@@ -339,51 +350,87 @@ function pickSpawnAndCake(
     maxRow: rows - 5,
   };
 
-  let pairs: ReadonlyArray<readonly [QuadrantKey, QuadrantKey]>;
+  let spawnQuadrants: readonly QuadrantKey[];
   if (firePattern === FIRE_PATTERN.WEST_WALL) {
-    pairs = [
-      ['NW', 'SE'],
-      ['SW', 'NE'],
-    ];
+    spawnQuadrants = ['NW', 'SW'];
   } else if (firePattern === FIRE_PATTERN.NORTH_SPARKS) {
-    pairs = [
-      ['SW', 'NE'],
-      ['SE', 'NW'],
-    ];
+    spawnQuadrants = ['SW', 'SE'];
   } else {
-    pairs = [
-      ['NW', 'SE'],
-      ['SW', 'NE'],
-      ['NE', 'SW'],
-      ['SE', 'NW'],
-    ];
+    spawnQuadrants = ['NW', 'SW', 'NE', 'SE'];
   }
 
-  const [spawnQuad, cakeQuad] = rng.pick(pairs);
+  const spawnQuad = rng.pick(spawnQuadrants);
   const marginCol = Math.max(1, Math.floor((safeBounds.maxCol - safeBounds.minCol) * 0.22));
   const marginRow = Math.max(1, Math.floor((safeBounds.maxRow - safeBounds.minRow) * 0.22));
   const spawnBox = getQuadrantBounds(spawnQuad, safeBounds, marginCol, marginRow);
-  const cakeBox = getQuadrantBounds(cakeQuad, safeBounds, marginCol, marginRow);
-  const minManhattan = Math.floor((cols + rows) * 0.5);
+  const spawn: GridCoord = {
+    col: rng.int(spawnBox.minCol, spawnBox.maxCol),
+    row: rng.int(spawnBox.minRow, spawnBox.maxRow),
+  };
+  return { spawn, safeBounds, minSpawnToCake: Math.floor((cols + rows) * 0.5) };
+}
 
-  for (let attempt = 0; attempt < 32; attempt += 1) {
-    const spawn: GridCoord = {
-      col: rng.int(spawnBox.minCol, spawnBox.maxCol),
-      row: rng.int(spawnBox.minRow, spawnBox.maxRow),
-    };
-    const cake: GridCoord = {
-      col: rng.int(cakeBox.minCol, cakeBox.maxCol),
-      row: rng.int(cakeBox.minRow, cakeBox.maxRow),
-    };
-    if (manhattan(spawn, cake) >= minManhattan) {
-      return { spawn, cake };
+/**
+ * Puts the cake where the starting fire arrives last (#11): a multi-source BFS from the tiles
+ * `seedInitialFires` lights (spawn protected, no cake yet), over walkable tiles. Prefers tiles at
+ * least `minSpawnToCake` from the spawn; ties go to the lowest row, then column.
+ *
+ * The maze is not final here (dead ends are braided and landmarks placed later) and fire also jumps
+ * shelves, so this is the fire's likely course, not its exact one. Running the real engine instead
+ * placed the cake no better and cost 8x the time. The cake-time invariant test checks the result on
+ * the finished level.
+ */
+function pickCakeFarthestFromFire(
+  tiles: Uint8Array,
+  blueprint: LevelBlueprint,
+  pick: SpawnPick,
+  rng: Rng,
+): GridCoord {
+  const { cols, rows } = blueprint;
+  const { spawn, safeBounds, minSpawnToCake } = pick;
+  const draft: MazeData = {
+    cols,
+    rows,
+    tiles,
+    spawn,
+    cake: spawn,
+    shortestPathLength: 0,
+    candidateAnchors: [],
+    isSolid: createIsSolid(cols, rows, tiles),
+  };
+  const arrival = fireArrivalSteps(draft, seedInitialFires(draft, blueprint, rng, { spawn }));
+
+  let best: GridCoord | null = null;
+  let bestSteps = -1;
+  let bestFar: GridCoord | null = null;
+  let bestFarSteps = -1;
+  for (let r = safeBounds.minRow; r <= safeBounds.maxRow; r += 1) {
+    for (let c = safeBounds.minCol; c <= safeBounds.maxCol; c += 1) {
+      const steps = arrival[r * cols + c];
+      if (steps < 0) {
+        continue;
+      }
+      if (steps > bestSteps) {
+        bestSteps = steps;
+        best = { col: c, row: r };
+      }
+      if (steps > bestFarSteps && manhattan(spawn, { col: c, row: r }) >= minSpawnToCake) {
+        bestFarSteps = steps;
+        bestFar = { col: c, row: r };
+      }
     }
   }
 
-  return {
-    spawn: getQuadrantCorner(spawnQuad, safeBounds),
-    cake: getQuadrantCorner(cakeQuad, safeBounds),
-  };
+  return bestFar ?? best ?? getQuadrantCorner(oppositeQuadrant(spawn, safeBounds), safeBounds);
+}
+
+function oppositeQuadrant(point: GridCoord, bounds: RectBounds): QuadrantKey {
+  const west = point.col < (bounds.minCol + bounds.maxCol) / 2;
+  const north = point.row < (bounds.minRow + bounds.maxRow) / 2;
+  if (north) {
+    return west ? 'SE' : 'SW';
+  }
+  return west ? 'NE' : 'NW';
 }
 
 function fillSquareBay(
@@ -646,12 +693,20 @@ export function generateMaze(blueprint: LevelBlueprint, rng: Rng): MazeData {
   // 2. Parallel shelving racks with 2-tile aisles and cross-aisles.
   buildWarehouseRacks(tiles, blueprint, rng);
 
-  // 3. Place spawn and cake, then clear their guaranteed bays.
-  const { spawn, cake } = pickSpawnAndCake(blueprint, rng);
+  // 3. Place spawn and cake, then clear their guaranteed bays. Outside the shrinking ring the cake
+  //    goes where the starting fire arrives last, so it is the last thing to burn (#11).
+  let spawn: GridCoord;
+  let cake: GridCoord;
   if (firePattern === FIRE_PATTERN.SHRINKING_RING) {
+    ({ spawn, cake } = pickRingSpawnAndCake(blueprint, rng));
     fillSquareBay(tiles, cols, rows, cake, 2, TILE_CODE.FLOOR);
+    fillSquareBay(tiles, cols, rows, spawn, 1, TILE_CODE.FLOOR);
+  } else {
+    const pick = pickSpawn(blueprint, rng);
+    spawn = pick.spawn;
+    fillSquareBay(tiles, cols, rows, spawn, 1, TILE_CODE.FLOOR);
+    cake = pickCakeFarthestFromFire(tiles, blueprint, pick, rng.fork('cake-fire'));
   }
-  fillSquareBay(tiles, cols, rows, spawn, 1, TILE_CODE.FLOOR);
   fillSquareBay(tiles, cols, rows, cake, 1, TILE_CODE.CLEARING);
 
   // 4. Braid 1-tile dead-end pockets into loops.

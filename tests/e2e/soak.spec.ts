@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
 import { LEVEL_BLUEPRINTS } from '../../src/game/world/LevelBlueprints.ts';
+import { dismissAnyDialogue, dismissIntro, waitForPlaying, waitForScene } from './helpers.ts';
 
 // Memory soak (#38): play every level with retries through the ?test=1 bridge and check that event
 // listeners, textures and WarehouseScene display objects never grow. Counts are not bytes: this
@@ -18,35 +19,6 @@ async function readMemory(page: Page): Promise<Memory> {
     const m = window.__fireSale!.memory;
     return { listeners: m.listeners, textures: m.textures, warehouseObjects: m.warehouseObjects };
   });
-}
-
-async function waitForScene(page: Page, scene: string): Promise<void> {
-  await page.waitForFunction((key) => window.__fireSale?.activeScene === key, scene);
-}
-
-async function waitForPlaying(page: Page, level: number): Promise<void> {
-  await page.waitForFunction((n) => {
-    const fs = window.__fireSale;
-    return fs?.activeScene === 'WarehouseScene' && fs.level === n && fs.status === 'playing';
-  }, level);
-}
-
-/** A level's first visit opens Forty's intercom: wait for it, then press Enter until it closes. */
-async function dismissIntro(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__fireSale!.dialogueActive);
-  await dismissAnyDialogue(page);
-}
-
-async function dismissAnyDialogue(page: Page): Promise<void> {
-  for (let i = 0; i < 12; i += 1) {
-    const open = await page.evaluate(() => window.__fireSale!.dialogueActive);
-    if (!open) {
-      return;
-    }
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(120);
-  }
-  throw new Error('dialogue did not close after 12 Enter presses');
 }
 
 /** Counts once two reads 400 ms apart agree, so a snapshot never lands mid-transition. */

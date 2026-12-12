@@ -1,28 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { LANDMARK_QUIPS } from '../../src/game/data/landmarkQuips.ts';
+import { startLevel } from './helpers.ts';
 
 // #83: running the cart into a featured stand floats one of its quips, then that stand rests 4.5 s.
 
-async function startLevel1(page: Page): Promise<void> {
-  await page.goto('/?test=1&level=1&seed=41&nofire=1&motion=reduce');
-  await page.waitForFunction(() => window.__fireSale?.activeScene === 'TitleScene');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => {
-    const fs = window.__fireSale;
-    return fs?.activeScene === 'WarehouseScene' && fs.level === 1 && fs.status === 'playing';
-  });
-  for (let i = 0; i < 12; i += 1) {
-    if (!(await page.evaluate(() => window.__fireSale!.dialogueActive))) {
-      return;
-    }
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(120);
-  }
-  throw new Error('intro dialogue did not close');
-}
-
 test('bumping a landmark floats one quip, then that landmark cools down', async ({ page }) => {
-  await startLevel1(page);
+  await startLevel(page, 1);
   const landmarks = await page.evaluate(() => window.__fireSale!.landmarks);
   expect(landmarks.length).toBeGreaterThan(0);
 

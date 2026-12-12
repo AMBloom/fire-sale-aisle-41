@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
+import { waitForScene } from './helpers.ts';
 
 /**
  * #24: the COPY SCORE RECEIPT toast only says COPIED when a copy really happened.
@@ -33,10 +34,6 @@ async function snapshot(page: Page): Promise<Bridge> {
       endToast: b.endToast,
     };
   });
-}
-
-async function waitForScene(page: Page, scene: string): Promise<void> {
-  await page.waitForFunction((s) => window.__fireSale?.activeScene === s, scene);
 }
 
 async function cashOutToEndScene(page: Page): Promise<void> {

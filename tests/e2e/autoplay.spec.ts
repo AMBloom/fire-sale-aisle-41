@@ -1,18 +1,14 @@
 import { expect, test } from '@playwright/test';
+import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
 
 // Runs only in the chromium-real-autoplay project (playwright.config.ts), which launches Chromium
 // without --autoplay-policy=no-user-gesture-required. That flag hid the bugs fixed in #14, #16 and
 // #17, so here the browser's real policy applies and music has to start from one real keypress.
 
-interface AudioSnapshot {
-  state: string;
-  transportState: string;
-  directorRunning: boolean;
-}
+type AudioSnapshot = Pick<FireSaleTestBridge['audio'], 'state' | 'transportState' | 'directorRunning'>;
 
 function readAudio(): AudioSnapshot | null {
-  const win = window as unknown as { __fireSale?: { audio: AudioSnapshot } };
-  const audio = win.__fireSale?.audio;
+  const audio = window.__fireSale?.audio;
   return audio
     ? { state: audio.state, transportState: audio.transportState, directorRunning: audio.directorRunning }
     : null;
@@ -28,8 +24,7 @@ test('music really starts after one Enter under the real autoplay policy', async
 
   await page.goto('/?test=1&seed=41');
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: { activeScene: string | null } };
-    return win.__fireSale?.activeScene === 'TitleScene';
+    return window.__fireSale?.activeScene === 'TitleScene';
   });
 
   // Before any gesture: nothing has touched Web Audio, so the browser has had nothing to refuse (#17).

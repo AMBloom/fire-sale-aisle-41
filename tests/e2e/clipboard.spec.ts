@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
 
 /**
  * #24: the COPY SCORE RECEIPT toast only says COPIED when a copy really happened.
@@ -6,26 +7,20 @@ import { expect, test, type Page } from '@playwright/test';
  * the execCommand fallback, which is stubbed to succeed or fail.
  */
 
-interface Bridge {
-  activeScene: string | null;
-  status: string;
-  dialogueActive: boolean;
-  pauseActive: boolean;
-  endActive: boolean;
-  endToast: string | null;
-}
-
 declare global {
   interface Window {
     __copied?: string[];
   }
 }
 
-type FireSaleWindow = Window & { __fireSale?: Bridge };
+type Bridge = Pick<
+  FireSaleTestBridge,
+  'activeScene' | 'status' | 'dialogueActive' | 'pauseActive' | 'endActive' | 'endToast'
+>;
 
 async function snapshot(page: Page): Promise<Bridge> {
   return page.evaluate(() => {
-    const b = (window as FireSaleWindow).__fireSale;
+    const b = window.__fireSale;
     if (!b) {
       throw new Error('test bridge missing');
     }
@@ -41,26 +36,26 @@ async function snapshot(page: Page): Promise<Bridge> {
 }
 
 async function waitForScene(page: Page, scene: string): Promise<void> {
-  await page.waitForFunction((s) => (window as FireSaleWindow).__fireSale?.activeScene === s, scene);
+  await page.waitForFunction((s) => window.__fireSale?.activeScene === s, scene);
 }
 
 async function cashOutToEndScene(page: Page): Promise<void> {
   await page.goto('/?test=1&seed=41&nofire=1');
   await waitForScene(page, 'TitleScene');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as FireSaleWindow).__fireSale?.dialogueActive === true);
+  await page.waitForFunction(() => window.__fireSale?.dialogueActive === true);
   for (let i = 0; i < 8 && (await snapshot(page)).dialogueActive; i += 1) {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(120);
   }
   await page.waitForFunction(() => {
-    const b = (window as FireSaleWindow).__fireSale;
+    const b = window.__fireSale;
     return b?.status === 'playing' && !b.dialogueActive;
   });
 
   // Pause, then CASH OUT RECEIPT (two steps up from RESUME).
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => (window as FireSaleWindow).__fireSale?.pauseActive === true);
+  await page.waitForFunction(() => window.__fireSale?.pauseActive === true);
   await page.waitForTimeout(80);
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(40);
@@ -77,7 +72,7 @@ async function copyReceipt(page: Page): Promise<string | null> {
   await page.keyboard.press('ArrowLeft'); // cash-out opens on RETRY; COPY is to its left
   await page.waitForTimeout(80);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as FireSaleWindow).__fireSale?.endToast != null);
+  await page.waitForFunction(() => window.__fireSale?.endToast != null);
   return (await snapshot(page)).endToast;
 }
 

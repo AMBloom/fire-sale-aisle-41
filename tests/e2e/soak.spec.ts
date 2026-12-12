@@ -1,26 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
 
 // Memory soak (#38): play every level with retries through the ?test=1 bridge and check that event
 // listeners, textures and WarehouseScene display objects never grow. Counts are not bytes: this
 // cannot see JS heap size, GPU memory, Tone nodes, or leaks that need real play (pickups, cats,
 // samples). ?motion=reduce makes the receipt print at once so its menu takes keys immediately.
 
-interface Memory {
-  listeners: number;
-  textures: number;
-  warehouseObjects: number;
-}
-
-interface SoakBridge {
-  activeScene: string | null;
-  level: number;
-  status: string;
-  dialogueActive: boolean;
-  endActive: boolean;
-  audio: { state: string };
-  memory: Memory;
-  debug: { endLevel(outcome: 'clear' | 'fail'): void };
-}
+type Memory = FireSaleTestBridge['memory'];
 
 const LEVEL_COUNT = 7;
 // Long enough for a retry's floating quip (2.1 s) to expire and be destroyed.
@@ -28,38 +14,31 @@ const SETTLE_TIMEOUT_MS = 6_000;
 
 async function readMemory(page: Page): Promise<Memory> {
   return page.evaluate(() => {
-    const m = (window as unknown as { __fireSale: SoakBridge }).__fireSale.memory;
+    const m = window.__fireSale!.memory;
     return { listeners: m.listeners, textures: m.textures, warehouseObjects: m.warehouseObjects };
   });
 }
 
 async function waitForScene(page: Page, scene: string): Promise<void> {
-  await page.waitForFunction(
-    (key) => (window as unknown as { __fireSale?: SoakBridge }).__fireSale?.activeScene === key,
-    scene,
-  );
+  await page.waitForFunction((key) => window.__fireSale?.activeScene === key, scene);
 }
 
 async function waitForPlaying(page: Page, level: number): Promise<void> {
   await page.waitForFunction((n) => {
-    const fs = (window as unknown as { __fireSale?: SoakBridge }).__fireSale;
+    const fs = window.__fireSale;
     return fs?.activeScene === 'WarehouseScene' && fs.level === n && fs.status === 'playing';
   }, level);
 }
 
 /** A level's first visit opens Forty's intercom: wait for it, then press Enter until it closes. */
 async function dismissIntro(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as unknown as { __fireSale: SoakBridge }).__fireSale.dialogueActive,
-  );
+  await page.waitForFunction(() => window.__fireSale!.dialogueActive);
   await dismissAnyDialogue(page);
 }
 
 async function dismissAnyDialogue(page: Page): Promise<void> {
   for (let i = 0; i < 12; i += 1) {
-    const open = await page.evaluate(
-      () => (window as unknown as { __fireSale: SoakBridge }).__fireSale.dialogueActive,
-    );
+    const open = await page.evaluate(() => window.__fireSale!.dialogueActive);
     if (!open) {
       return;
     }
@@ -90,14 +69,8 @@ async function expectBackTo(page: Page, expected: Memory, label: string): Promis
 
 async function endLevel(page: Page, outcome: 'clear' | 'fail'): Promise<void> {
   const wanted = outcome === 'clear' ? 'cleared' : 'failed';
-  await page.evaluate(
-    (o) => (window as unknown as { __fireSale: SoakBridge }).__fireSale.debug.endLevel(o),
-    outcome,
-  );
-  await page.waitForFunction(
-    (s) => (window as unknown as { __fireSale: SoakBridge }).__fireSale.status === s,
-    wanted,
-  );
+  await page.evaluate((o) => window.__fireSale!.debug.endLevel(o), outcome);
+  await page.waitForFunction((s) => window.__fireSale!.status === s, wanted);
 }
 
 test('7 levels with retries, then levels 1-3 again, leave listeners, textures and objects flat', async ({
@@ -112,9 +85,7 @@ test('7 levels with retries, then levels 1-3 again, leave listeners, textures an
   // listeners, which register once on unlock and stay for the page's lifetime.
   const listenersBeforeUnlock = (await readMemory(page)).listeners;
   await page.keyboard.press('Shift');
-  await page.waitForFunction(
-    () => (window as unknown as { __fireSale: SoakBridge }).__fireSale.audio.state === 'running',
-  );
+  await page.waitForFunction(() => window.__fireSale!.audio.state === 'running');
   const titleBaseline = await settledMemory(page);
   test.info().annotations.push({
     type: 'audio-director-listeners',
@@ -144,7 +115,7 @@ test('7 levels with retries, then levels 1-3 again, leave listeners, textures an
 
   // Level 7's clear prints the victory receipt. Its menu is COPY / PLAY AGAIN / TITLE SCREEN with
   // COPY selected, so one step left wraps to TITLE SCREEN.
-  await page.waitForFunction(() => (window as unknown as { __fireSale: SoakBridge }).__fireSale.endActive);
+  await page.waitForFunction(() => window.__fireSale!.endActive);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await waitForScene(page, 'TitleScene');

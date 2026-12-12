@@ -1,48 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-interface FireSaleSnapshot {
-  activeScene: string | null;
-  audio: {
-    state: string;
-    transportState: string;
-    masterMuted: boolean;
-    musicMuted: boolean;
-    sfxMuted: boolean;
-    bpm: number;
-    directorRunning: boolean;
-    activeStems: string[];
-    urgency: number;
-  };
-  canvas: {
-    width: number;
-    height: number;
-  };
-  level: number;
-  status: 'title' | 'playing' | 'cleared' | 'failed';
-  player: {
-    x: number;
-    y: number;
-    col: number;
-    row: number;
-  };
-  fire: {
-    smolderCount: number;
-    flameCount: number;
-  };
-  driftCount: number;
-  pspspsCount: number;
-  forkliftCount: number;
-  catsRescued: number;
-  score: number;
-  highestUnlockedLevel: number;
-  shoppingCollected: string[];
-  activeSampleIds: string[];
-  dialogueActive: boolean;
-  hudActive: boolean;
-  pauseActive: boolean;
-  endActive: boolean;
-}
-
 test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', async ({ page }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -71,13 +28,11 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
   await expect(canvas).toBeVisible();
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.activeScene === 'TitleScene';
+    return window.__fireSale?.activeScene === 'TitleScene';
   });
 
   const logical = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    const canvasInfo = win.__fireSale?.canvas;
+    const canvasInfo = window.__fireSale?.canvas;
     return canvasInfo ? { width: canvasInfo.width, height: canvasInfo.height } : null;
   });
   expect(logical).toEqual({ width: 960, height: 540 });
@@ -127,8 +82,7 @@ test('boots TitleScene cleanly at 960x540 16:9 and unlocks Web Audio on Space', 
   await page.keyboard.press('Space');
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.audio.state === 'running';
+    return window.__fireSale?.audio.state === 'running';
   });
 
   expect(consoleErrors).toEqual([]);
@@ -166,25 +120,22 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   await expect(canvas).toBeVisible();
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.activeScene === 'TitleScene';
+    return window.__fireSale?.activeScene === 'TitleScene';
   });
 
   await page.keyboard.press('Enter');
 
   // Verify WarehouseScene launches with HudScene and Forty's intro DialogueScene active.
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
     return (
-      win.__fireSale?.activeScene === 'WarehouseScene' &&
-      win.__fireSale?.hudActive === true &&
-      win.__fireSale?.dialogueActive === true
+      window.__fireSale?.activeScene === 'WarehouseScene' &&
+      window.__fireSale?.hudActive === true &&
+      window.__fireSale?.dialogueActive === true
     );
   });
 
   const startPos = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
+    return window.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
   });
 
   // While dialogue is active, movement input must stay paused.
@@ -192,16 +143,14 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   await page.waitForTimeout(150);
   await page.keyboard.up('ArrowRight');
   const pausedPos = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
+    return window.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
   });
   expect(pausedPos).toEqual(startPos);
 
   // Dismiss Forty's multi-line intercom dialogue cleanly with Enter.
   for (let i = 0; i < 8; i += 1) {
     const stillOpen = await page.evaluate(() => {
-      const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-      return Boolean(win.__fireSale?.dialogueActive);
+      return Boolean(window.__fireSale?.dialogueActive);
     });
     if (!stillOpen) {
       break;
@@ -211,19 +160,17 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   }
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
     return (
-      win.__fireSale?.activeScene === 'WarehouseScene' &&
-      win.__fireSale?.status === 'playing' &&
-      win.__fireSale?.dialogueActive === false &&
-      win.__fireSale?.audio.state === 'running' &&
-      win.__fireSale?.audio.directorRunning === true
+      window.__fireSale?.activeScene === 'WarehouseScene' &&
+      window.__fireSale?.status === 'playing' &&
+      window.__fireSale?.dialogueActive === false &&
+      window.__fireSale?.audio.state === 'running' &&
+      window.__fireSale?.audio.directorRunning === true
     );
   });
 
   const audioBeforeMute = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.audio;
+    return window.__fireSale?.audio;
   });
   expect(audioBeforeMute?.state).toBe('running');
   expect(audioBeforeMute?.directorRunning).toBe(true);
@@ -234,18 +181,15 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   // Verify global KeyM mute toggle and un-toggle.
   await page.keyboard.press('KeyM');
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.audio.masterMuted === true;
+    return window.__fireSale?.audio.masterMuted === true;
   });
   await page.keyboard.press('KeyM');
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.audio.masterMuted === false;
+    return window.__fireSale?.audio.masterMuted === false;
   });
 
   const preActionTelemetry = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale;
+    return window.__fireSale;
   });
   expect(preActionTelemetry?.driftCount).toBe(0);
 
@@ -258,8 +202,7 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   await page.keyboard.up('ArrowDown');
 
   const movedPos = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
+    return window.__fireSale?.player ?? { x: 0, y: 0, col: 0, row: 0 };
   });
 
   const movedDistance = Math.hypot(movedPos.x - startPos.x, movedPos.y - startPos.y);
@@ -269,13 +212,11 @@ test('enters WarehouseScene with HudScene & Forty DialogueScene, dismisses inter
   await page.keyboard.press('KeyE');
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return (win.__fireSale?.driftCount ?? 0) >= 1 && (win.__fireSale?.pspspsCount ?? 0) >= 1;
+    return (window.__fireSale?.driftCount ?? 0) >= 1 && (window.__fireSale?.pspspsCount ?? 0) >= 1;
   });
 
   const telemetry = await page.evaluate(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale;
+    return window.__fireSale;
   });
 
   expect(telemetry?.level).toBe(1);
@@ -326,21 +267,18 @@ test('supports Escape pause/resume toggle and Cash Out transition to EndScene th
   await expect(canvas).toBeVisible();
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.activeScene === 'TitleScene';
+    return window.__fireSale?.activeScene === 'TitleScene';
   });
 
   await page.keyboard.press('Enter');
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.activeScene === 'WarehouseScene' && win.__fireSale?.dialogueActive === true;
+    return window.__fireSale?.activeScene === 'WarehouseScene' && window.__fireSale?.dialogueActive === true;
   });
 
   for (let i = 0; i < 8; i += 1) {
     const stillOpen = await page.evaluate(() => {
-      const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-      return Boolean(win.__fireSale?.dialogueActive);
+      return Boolean(window.__fireSale?.dialogueActive);
     });
     if (!stillOpen) {
       break;
@@ -350,30 +288,26 @@ test('supports Escape pause/resume toggle and Cash Out transition to EndScene th
   }
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.status === 'playing' && win.__fireSale?.dialogueActive === false;
+    return window.__fireSale?.status === 'playing' && window.__fireSale?.dialogueActive === false;
   });
 
   // Escape opens PauseScene, and Escape again resumes cleanly.
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.pauseActive === true;
+    return window.__fireSale?.pauseActive === true;
   });
 
   await page.waitForTimeout(80);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.pauseActive === false && win.__fireSale?.status === 'playing';
+    return window.__fireSale?.pauseActive === false && window.__fireSale?.status === 'playing';
   });
 
   // Re-open PauseScene and select "CASH OUT RECEIPT" (index 6, two steps up from index 0).
   await page.waitForTimeout(80);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.pauseActive === true;
+    return window.__fireSale?.pauseActive === true;
   });
 
   await page.waitForTimeout(80);
@@ -384,8 +318,7 @@ test('supports Escape pause/resume toggle and Cash Out transition to EndScene th
   await page.keyboard.press('Enter');
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.endActive === true && win.__fireSale?.activeScene === 'EndScene';
+    return window.__fireSale?.endActive === true && window.__fireSale?.activeScene === 'EndScene';
   });
 
   await page.waitForTimeout(200);
@@ -425,25 +358,22 @@ test('boots Level 7 Aisle 41 with 2 patrolling forklifts and clean runtime', asy
   await expect(canvas).toBeVisible();
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-    return win.__fireSale?.activeScene === 'TitleScene';
+    return window.__fireSale?.activeScene === 'TitleScene';
   });
 
   await page.keyboard.press('Enter');
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
     return (
-      win.__fireSale?.activeScene === 'WarehouseScene' &&
-      win.__fireSale?.level === 7 &&
-      win.__fireSale?.dialogueActive === true
+      window.__fireSale?.activeScene === 'WarehouseScene' &&
+      window.__fireSale?.level === 7 &&
+      window.__fireSale?.dialogueActive === true
     );
   });
 
   for (let i = 0; i < 8; i += 1) {
     const stillOpen = await page.evaluate(() => {
-      const win = window as unknown as { __fireSale?: FireSaleSnapshot };
-      return Boolean(win.__fireSale?.dialogueActive);
+      return Boolean(window.__fireSale?.dialogueActive);
     });
     if (!stillOpen) {
       break;
@@ -453,11 +383,10 @@ test('boots Level 7 Aisle 41 with 2 patrolling forklifts and clean runtime', asy
   }
 
   await page.waitForFunction(() => {
-    const win = window as unknown as { __fireSale?: FireSaleSnapshot };
     return (
-      win.__fireSale?.status === 'playing' &&
-      win.__fireSale?.dialogueActive === false &&
-      win.__fireSale?.forkliftCount === 2
+      window.__fireSale?.status === 'playing' &&
+      window.__fireSale?.dialogueActive === false &&
+      window.__fireSale?.forkliftCount === 2
     );
   });
 

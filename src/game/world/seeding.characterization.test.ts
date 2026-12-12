@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Rng } from '../../util/Rng.ts';
-import { buildLevelEnvironment } from './environmentBuilder.ts';
-import { FireEngine } from './FireEngine.ts';
-import { applyLandmarkPlacements, selectLandmarkPlacements } from './landmarkPlacement.ts';
+import { buildSeededLevel } from './levelBuild.testHelper.ts';
 import { LEVEL_BLUEPRINTS } from './LevelBlueprints.ts';
-import { generateMaze } from './MazeGenerator.ts';
 import { FIRE_CODE, type LevelBlueprint } from './types.ts';
 
 /**
@@ -17,22 +13,6 @@ import { FIRE_CODE, type LevelBlueprint } from './types.ts';
  */
 
 const SEEDS_PER_LEVEL = 200;
-
-/**
- * Mirrors the RNG fork order in WarehouseScene.buildLevel. Rng.fork draws from its parent, so the
- * order and the unused 'tiles' fork both matter. Landmarks are applied before the environment is
- * built because they turn floor into shelf, and the fire engine reads walkability and surfaces.
- */
-function buildSeededLevel(blueprint: LevelBlueprint, seed: number) {
-  const rootRng = new Rng(seed >>> 0).fork(`level-${blueprint.level}`);
-  const maze = generateMaze(blueprint, rootRng.fork('maze'));
-  const placements = selectLandmarkPlacements(maze, blueprint, rootRng.fork('landmarks'));
-  applyLandmarkPlacements(maze, placements);
-  const environment = buildLevelEnvironment(maze, blueprint, placements, rootRng.fork('env'));
-  rootRng.fork('tiles');
-  const fire = new FireEngine(maze, blueprint, rootRng.fork('fire'), { environment });
-  return { maze, fire };
-}
 
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
@@ -69,13 +49,14 @@ function hashLevel(blueprint: LevelBlueprint): string {
   return h.toString(16).padStart(8, '0');
 }
 
+// Levels 1–6 regenerated deliberately in #11 (cake placed by fire distance); level 7 unchanged.
 const EXPECTED_HASHES: Readonly<Record<number, string>> = {
-  1: '729983e3',
-  2: 'bc363eaa',
-  3: 'db83b246',
-  4: 'd191ce9c',
-  5: '4a15fe39',
-  6: 'd2ce6403',
+  1: '91cee2e3',
+  2: '6fcd433d',
+  3: '710842c1',
+  4: 'f87a17d3',
+  5: 'ee72471a',
+  6: '3bc85f48',
   7: '0c681c8b',
 };
 

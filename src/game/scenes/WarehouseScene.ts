@@ -58,7 +58,10 @@ import { SampleElder } from '../entities/SampleElder.ts';
 import { drawPowerUpIcon, PowerUpPickup } from '../entities/PowerUpPickup.ts';
 import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
 import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
+import { BumpQuipCooldown } from '../systems/bumpQuips.ts';
+import { PLAYER_HALF_SIZE } from '../systems/cartPhysics.ts';
 import { coneCells, douseArea } from '../systems/foam.ts';
+import { LANDMARK_QUIPS } from '../data/landmarkQuips.ts';
 import { FireEngine } from '../world/FireEngine.ts';
 import { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint, isFinalLevel } from '../world/LevelBlueprints.ts';
@@ -67,6 +70,7 @@ import { TrackCanvas } from '../world/TrackCanvas.ts';
 import { buildLevelEnvironment } from '../world/environmentBuilder.ts';
 import {
   applyLandmarkPlacements,
+  landmarkAt,
   selectLandmarkPlacements,
   type LandmarkPlacement,
 } from '../world/landmarkPlacement.ts';
@@ -159,6 +163,8 @@ export class WarehouseScene extends Phaser.Scene {
   private sprinklerDropsGfx: Phaser.GameObjects.Graphics | null = null;
   private staticTileRt: Phaser.GameObjects.RenderTexture | null = null;
   private landmarkSprites: Phaser.GameObjects.Sprite[] = [];
+  private landmarkPlacements: readonly LandmarkPlacement[] = [];
+  private readonly bumpQuips = new BumpQuipCooldown();
   private cakeContainer: Phaser.GameObjects.Container | null = null;
   private trackCanvas: TrackCanvas | null = null;
   private fireEngine: FireEngine | null = null;
@@ -413,6 +419,9 @@ export class WarehouseScene extends Phaser.Scene {
     const playerFacing = this.brandon.getFacing();
     const playerGrid = this.brandon.getGridCoord();
     this.updatePowerUpSlot(dtSec, playerPos, playerFacing, playerGrid);
+    if (step.blockedX !== 0 || step.blockedY !== 0) {
+      this.checkLandmarkBump(playerPos, step.blockedX, step.blockedY);
+    }
     const decoyPoint = this.decoy?.point ?? null;
     this.recordVisitedArea(playerGrid.col, playerGrid.row);
 
@@ -658,6 +667,7 @@ export class WarehouseScene extends Phaser.Scene {
     const rootRng = new Rng(this.currentSeed).fork(`level-${level}`);
     const maze = generateMaze(this.blueprint, rootRng.fork('maze'));
     const placements = selectLandmarkPlacements(maze, this.blueprint, rootRng.fork('landmarks'));
+    this.landmarkPlacements = placements;
     const landmarkOccupied = applyLandmarkPlacements(maze, placements);
     const environment = buildLevelEnvironment(maze, this.blueprint, placements, rootRng.fork('env'));
     this.maze = maze;
@@ -799,6 +809,45 @@ export class WarehouseScene extends Phaser.Scene {
       this.powerUpPickups.push(
         new PowerUpPickup(this, anchors[i], drops[i], { reducedMotion: this.flags.reducedMotion }),
       );
+    }
+  }
+
+  /**
+   * Bump quips (#83): when a wall stops the cart, look at the tile it was pushing into on each
+   * blocked axis. If that tile is part of a landmark whose cooldown has run out, float its next
+   * line above the stand.
+   */
+  private checkLandmarkBump(playerPos: WorldPoint, blockedX: number, blockedY: number): void {
+    const reach = PLAYER_HALF_SIZE + 1;
+    const probes: WorldPoint[] = [];
+    if (blockedX !== 0) {
+      probes.push({ x: playerPos.x + blockedX * reach, y: playerPos.y });
+    }
+    if (blockedY !== 0) {
+      probes.push({ x: playerPos.x, y: playerPos.y + blockedY * reach });
+    }
+
+    for (const probe of probes) {
+      const landmark = landmarkAt(
+        Math.floor(probe.x / TILE_SIZE),
+        Math.floor(probe.y / TILE_SIZE),
+        this.landmarkPlacements,
+      );
+      if (!landmark) {
+        continue;
+      }
+      const lines = LANDMARK_QUIPS[landmark.landmarkId as keyof typeof LANDMARK_QUIPS] ?? [];
+      const text = this.bumpQuips.tryFire(landmark.landmarkId, lines, this.elapsedSec);
+      if (text === null) {
+        continue;
+      }
+      eventBus.emit('FLOATING_QUIP', {
+        x: Math.round((landmark.col + landmark.widthTiles / 2) * TILE_SIZE),
+        y: landmark.row * TILE_SIZE - 6,
+        text,
+        accentHex: PALETTE.paperWhite,
+      });
+      return;
     }
   }
 
@@ -1574,6 +1623,9 @@ export class WarehouseScene extends Phaser.Scene {
     this.powerUpSlot = EMPTY_SLOT;
     this.powerUpUses = 0;
     this.clearDecoy();
+
+    this.landmarkPlacements = [];
+    this.bumpQuips.reset();
 
     this.brandon?.destroy();
     this.brandon = null;

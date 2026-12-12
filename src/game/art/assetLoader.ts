@@ -14,7 +14,7 @@ import {
   SPRITE_KEYS,
 } from './assetKeys.ts';
 import { BRANDON_RAMP, PALETTE } from './palette.ts';
-import { createPixelSpritesheet, createPixelTexture } from './pixelCanvas.ts';
+import { createPixelSpritesheet, createPixelTexture, makePixelDrawer } from './pixelCanvas.ts';
 
 const attachedLoaders = new WeakSet<Phaser.Loader.LoaderPlugin>();
 
@@ -116,10 +116,7 @@ function drawBrandonFallbackFrame(
   originX: number,
   originY: number,
 ): void {
-  const px = (x: number, y: number, w: number, h: number, color: string): void => {
-    ctx.fillStyle = color;
-    ctx.fillRect(originX + x, originY + y, w, h);
-  };
+  const px = makePixelDrawer(ctx, originX, originY);
 
   const bob = frameIndex % 2 === 1 ? -1 : 0;
   const isToasted = frameIndex >= 40 && frameIndex <= 42;
@@ -187,10 +184,7 @@ function drawCatFallbackFrame(
   ];
   const coat = coatPalette[row] ?? coatPalette[0];
 
-  const px = (x: number, y: number, w: number, h: number, color: string): void => {
-    ctx.fillStyle = color;
-    ctx.fillRect(originX + x, originY + y, w, h);
-  };
+  const px = makePixelDrawer(ctx, originX, originY);
 
   // Body.
   px(7, isLoaf ? 15 : 13, 18, isLoaf ? 11 : 10, PALETTE.outline);
@@ -217,10 +211,7 @@ function drawElderFallbackFrame(
   originX: number,
   originY: number,
 ): void {
-  const px = (x: number, y: number, w: number, h: number, color: string): void => {
-    ctx.fillStyle = color;
-    ctx.fillRect(originX + x, originY + y, w, h);
-  };
+  const px = makePixelDrawer(ctx, originX, originY);
 
   const bob = frameIndex % 2 === 1 ? -1 : 0;
   const lunge = frameIndex >= 2 ? 2 : 0;
@@ -250,10 +241,7 @@ function drawPortraitFallback(
   hairColor: string,
   skinColor: string,
 ): void {
-  const px = (x: number, y: number, w: number, h: number, color: string): void => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  };
+  const px = makePixelDrawer(ctx, 0, 0);
 
   px(0, 0, 48, 48, PALETTE.outline);
   px(2, 2, 44, 44, bgColor);

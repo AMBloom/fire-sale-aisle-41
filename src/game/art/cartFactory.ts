@@ -8,17 +8,9 @@ import {
   type CardinalDirection,
 } from './assetKeys.ts';
 import { PALETTE } from './palette.ts';
-import { createPixelSpritesheet } from './pixelCanvas.ts';
+import { createPixelSpritesheet, makePixelDrawer, type PixelDrawFn } from './pixelCanvas.ts';
 
-type PixelDrawFn = (x: number, y: number, w: number, h: number, hex: string) => void;
 type BasketCatCoat = 'tuxedo' | 'tabby' | 'calico';
-
-function makePixelDrawer(ctx: CanvasRenderingContext2D, originX: number, originY: number): PixelDrawFn {
-  return (x: number, y: number, w: number, h: number, hex: string): void => {
-    ctx.fillStyle = hex;
-    ctx.fillRect(originX + x, originY + y, w, h);
-  };
-}
 
 function drawBasketCatHead(
   px: PixelDrawFn,

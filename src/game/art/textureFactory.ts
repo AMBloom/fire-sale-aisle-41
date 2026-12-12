@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { BRANDON_RAMP, MASTER_SWATCHES, PALETTE } from './palette.ts';
 import { GREYBOX_TEXTURES } from '../world/types.ts';
+import { createPixelTexture } from './pixelCanvas.ts';
 
 export const BOOT_TEXTURES = {
   floorTile: 'boot-floor-tile',
@@ -10,30 +11,10 @@ export const BOOT_TEXTURES = {
   brandonSwatchCard: 'boot-brandon-swatch-card',
 } as const;
 
-function createPixelCanvas(
-  scene: Phaser.Scene,
-  key: string,
-  width: number,
-  height: number,
-  draw: (ctx: CanvasRenderingContext2D) => void,
-): void {
-  if (scene.textures.exists(key)) {
-    return;
-  }
-  const canvasTexture = scene.textures.createCanvas(key, width, height);
-  if (!canvasTexture) {
-    return;
-  }
-  const ctx = canvasTexture.getContext();
-  ctx.imageSmoothingEnabled = false;
-  draw(ctx);
-  canvasTexture.refresh();
-}
-
 /** Generate crisp pixel-art boot textures directly from the master palette. */
 export function generateBootTextures(scene: Phaser.Scene): void {
   // 32x32 cool warehouse concrete floor tile with expansion seam & subtle aggregate.
-  createPixelCanvas(scene, BOOT_TEXTURES.floorTile, 32, 32, (ctx) => {
+  createPixelTexture(scene, BOOT_TEXTURES.floorTile, 32, 32, (ctx) => {
     ctx.fillStyle = PALETTE.rackDeep;
     ctx.fillRect(0, 0, 32, 32);
 
@@ -53,7 +34,7 @@ export function generateBootTextures(scene: Phaser.Scene): void {
   });
 
   // 760x400 crisp double-bordered warehouse CRT/retro frame.
-  createPixelCanvas(scene, BOOT_TEXTURES.panelFrame, 760, 400, (ctx) => {
+  createPixelTexture(scene, BOOT_TEXTURES.panelFrame, 760, 400, (ctx) => {
     ctx.fillStyle = PALETTE.outline;
     ctx.fillRect(0, 0, 760, 400);
 
@@ -81,7 +62,7 @@ export function generateBootTextures(scene: Phaser.Scene): void {
   });
 
   // 16x16 pixel flame emblem.
-  createPixelCanvas(scene, BOOT_TEXTURES.flameEmblem, 16, 16, (ctx) => {
+  createPixelTexture(scene, BOOT_TEXTURES.flameEmblem, 16, 16, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -105,7 +86,7 @@ export function generateBootTextures(scene: Phaser.Scene): void {
   // 48-color master palette strip: 48 swatches x 12x16 px = 576x16.
   const swatchW = 12;
   const swatchH = 16;
-  createPixelCanvas(scene, BOOT_TEXTURES.paletteStrip, MASTER_SWATCHES.length * swatchW, swatchH, (ctx) => {
+  createPixelTexture(scene, BOOT_TEXTURES.paletteStrip, MASTER_SWATCHES.length * swatchW, swatchH, (ctx) => {
     ctx.fillStyle = PALETTE.outline;
     ctx.fillRect(0, 0, MASTER_SWATCHES.length * swatchW, swatchH);
     MASTER_SWATCHES.forEach((swatch, index) => {
@@ -137,7 +118,7 @@ export function generateBootTextures(scene: Phaser.Scene): void {
     BRANDON_RAMP.sneakerRight.shadow,
   ];
   const block = 16;
-  createPixelCanvas(scene, BOOT_TEXTURES.brandonSwatchCard, brandonColors.length * block, block, (ctx) => {
+  createPixelTexture(scene, BOOT_TEXTURES.brandonSwatchCard, brandonColors.length * block, block, (ctx) => {
     ctx.fillStyle = PALETTE.outline;
     ctx.fillRect(0, 0, brandonColors.length * block, block);
     brandonColors.forEach((hex, index) => {
@@ -152,7 +133,7 @@ export function generateBootTextures(scene: Phaser.Scene): void {
 /** Generate crisp Sprint 1 greybox warehouse, track, fire, cake, and Brandon/cart textures. */
 export function generateWarehouseTextures(scene: Phaser.Scene): void {
   // 32x32 cool concrete warehouse floor tile.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.floor, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.floor, 32, 32, (ctx) => {
     ctx.fillStyle = PALETTE.concreteMid;
     ctx.fillRect(0, 0, 32, 32);
 
@@ -171,7 +152,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x32 3/4 top-down steel racking shelf with cardboard pallet tops.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.shelf, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.shelf, 32, 32, (ctx) => {
     ctx.fillStyle = PALETTE.outline;
     ctx.fillRect(0, 0, 32, 32);
 
@@ -204,7 +185,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x32 perimeter warehouse concrete & steel structural wall.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.wall, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.wall, 32, 32, (ctx) => {
     ctx.fillStyle = PALETTE.outline;
     ctx.fillRect(0, 0, 32, 32);
 
@@ -224,7 +205,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x32 birthday clearing tile (bright warm party-zone concrete border).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.clearing, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.clearing, 32, 32, (ctx) => {
     ctx.fillStyle = PALETTE.crtTeal;
     ctx.fillRect(0, 0, 32, 32);
     ctx.fillStyle = PALETTE.concreteHighlight;
@@ -237,7 +218,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x32 Birthday Cake placeholder marker with glowing candle.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.cake, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.cake, 32, 32, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -267,13 +248,13 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 4x4 pure white wheel-groove stamp (tinted dynamically by TrackCanvas).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.trackWheel, 4, 4, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.trackWheel, 4, 4, (ctx) => {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 1, 4, 2);
   });
 
   // 6x6 pure white stray-cat paw stamp (tinted dynamically by TrackCanvas).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.trackPaw, 6, 6, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.trackPaw, 6, 6, (ctx) => {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(2, 3, 2, 2);
     ctx.fillRect(1, 1, 1, 1);
@@ -282,7 +263,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x32 smoldering embers telegraph tile (white-tinted or warm amber pixel specks).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.fireSmolder, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.fireSmolder, 32, 32, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -300,7 +281,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x32 active lethal flame tile (crisp multi-tone pixel fire).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.fireFlame, 32, 32, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.fireFlame, 32, 32, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -326,7 +307,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 32x48 Brandon greybox sprite faithful to v1.1 color ramp & mismatched sneakers.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.brandon, 32, 48, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.brandon, 32, 48, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -378,7 +359,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 24x24 directional front shopping cart graphic (north-facing by default).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.cart, 24, 24, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.cart, 24, 24, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -459,11 +440,11 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
     px(9, 10, 2, 1, PALETTE.brandonSneakerLeftHighlight);
   };
 
-  createPixelCanvas(scene, GREYBOX_TEXTURES.catTuxedo, 20, 20, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.catTuxedo, 20, 20, (ctx) => {
     drawCatBase(ctx, PALETTE.brandonHairBase, PALETTE.paperWhite, PALETTE.steelMid, PALETTE.crtMint);
   });
 
-  createPixelCanvas(scene, GREYBOX_TEXTURES.catTabby, 20, 20, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.catTabby, 20, 20, (ctx) => {
     drawCatBase(
       ctx,
       PALETTE.cardboardWarm,
@@ -474,7 +455,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
     );
   });
 
-  createPixelCanvas(scene, GREYBOX_TEXTURES.catCalico, 20, 20, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.catCalico, 20, 20, (ctx) => {
     drawCatBase(
       ctx,
       PALETTE.paperWhite,
@@ -486,7 +467,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
     );
   });
 
-  createPixelCanvas(scene, GREYBOX_TEXTURES.catVoid, 20, 20, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.catVoid, 20, 20, (ctx) => {
     drawCatBase(
       ctx,
       PALETTE.brandonHairShadow,
@@ -497,7 +478,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 28x24 glowing Free Sample folding table with toothpick cups.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.sampleTable, 28, 24, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.sampleTable, 28, 24, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -524,7 +505,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 24x36 Sample Elder NPC in hairnet & green wholesale club apron.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.sampleElder, 24, 36, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.sampleElder, 24, 36, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -564,7 +545,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 24x24 Obscure Shopping List bulk pickup parcel.
-  createPixelCanvas(scene, GREYBOX_TEXTURES.shoppingItem, 24, 24, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.shoppingItem, 24, 24, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -583,7 +564,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 48x48 Brandon Member Badge portrait (TITLE: LEGAL-ADJACENT).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.portraitBrandon, 48, 48, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.portraitBrandon, 48, 48, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -623,7 +604,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 48x48 Forty disembodied green-CRT intercom portrait (thick frames + gold chain).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.portraitForty, 48, 48, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.portraitForty, 48, 48, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -669,7 +650,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
   });
 
   // 48x48 Sample Elder Gladys portrait (hairnet + spectacles + sample tray).
-  createPixelCanvas(scene, GREYBOX_TEXTURES.portraitElder, 48, 48, (ctx) => {
+  createPixelTexture(scene, GREYBOX_TEXTURES.portraitElder, 48, 48, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);

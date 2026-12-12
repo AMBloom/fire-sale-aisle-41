@@ -1,4 +1,5 @@
 import type { Rng } from '../../util/Rng.ts';
+import { clamp } from '../../util/math.ts';
 import {
   FIRE_CODE,
   FIRE_PATTERN,
@@ -50,10 +51,6 @@ const CARDINAL_DELTAS: readonly (readonly [number, number])[] = [
   [0, 1],
   [0, -1],
 ];
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 function computeSpreadTickSec(maze: MazeData, blueprint: LevelBlueprint): number {
   const base = Number.isFinite(blueprint.baseFireTickSec) ? blueprint.baseFireTickSec : 1.35;

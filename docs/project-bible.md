@@ -294,3 +294,4 @@ Progress at your own pace; promote to the next sprint only after the current Exi
   * Run Playwright E2E suite (`tests/e2e/smoke.spec.ts`) covering Title → Gameplay → Pause → Retry → Level Advance → Thermal Receipt, plus Chrome DevTools heap checks across repeated retries to verify `RenderTexture` tracks and Tone.js nodes do not leak memory.
   * Build production bundle (`npm run build`), verify locally via `vite preview`, tag `v1.0.0` on GitHub, and deliver `dist/` / repo link to Sam for deployment on **WhaleGames.net**.
 * **Exit Gate:** Verified production build live and smoke-tested on `WhaleGames.net`.
+* **Launch notes (deviations, logged per house rule 6):** The game is served at `https://firesale.whalegames.net`, with a card on the `WhaleGames.net` index. `v1.0.0` is tagged before Andrew's playtests: findings from #37 and #13 ship as `v1.0.1`. The HUD edge fix (#20, the HUD covering the outer fire lanes) is deferred until #19 is settled.

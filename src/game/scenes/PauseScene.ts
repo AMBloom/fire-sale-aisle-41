@@ -7,7 +7,9 @@ import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import type { PauseMenuAction } from '../data/types.ts';
 import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
+import { wrap } from '../../util/math.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { describeMenuRow, type MenuDebug } from './menuDebug.ts';
 import { bindMenuKeys, MENU_ARROWS, type MenuKeys } from '../input/menuKeys.ts';
 
 const PAUSE_KEYS = {
@@ -19,7 +21,6 @@ const PAUSE_KEYS = {
 } as const;
 
 const MONO_FONT = '"Courier New", Courier, monospace';
-const MENU_ROW_COUNT = 8;
 const MIN_DB = -30;
 const MAX_DB = 0;
 const STEP_DB = 5;
@@ -37,6 +38,30 @@ interface PauseRowWidgets {
   readonly text: Phaser.GameObjects.Text;
   readonly prevArrow: Phaser.GameObjects.Text | null;
   readonly nextArrow: Phaser.GameObjects.Text | null;
+}
+
+type PauseRowId = 'resume' | 'restart' | 'level' | 'master' | 'music' | 'sfx' | 'cashout' | 'title';
+
+/** One pause-menu row: what it says and what Enter and left/right do on it. */
+interface PauseRow {
+  readonly id: PauseRowId;
+  /** Has its own clickable < > arrows, so its label carries no "> <" brackets. */
+  readonly stepper: boolean;
+  label(): string;
+  activate(): void;
+  adjust?(delta: number): void;
+  /** Overrides the plain / selected text colour, or returns undefined to keep it. */
+  textColor?(selected: boolean): string | undefined;
+  /** Whether the arrows show; a stepper without this always shows them. */
+  arrowsVisible?(): boolean;
+}
+
+/** A muted channel greys out, or turns amber while selected. */
+function mutedColor(muted: boolean, selected: boolean): string | undefined {
+  if (!muted) {
+    return undefined;
+  }
+  return selected ? PALETTE.amberGold : PALETTE.steelMid;
 }
 
 function clampDb(value: number): number {
@@ -69,6 +94,7 @@ export class PauseScene extends Phaser.Scene {
   private closing = false;
 
   private readonly rows: PauseRowWidgets[] = [];
+  private readonly menu: readonly PauseRow[] = this.buildMenu();
   private unsubMute: (() => void) | null = null;
 
   private readonly onPostUpdate = (): void => {
@@ -147,6 +173,110 @@ export class PauseScene extends Phaser.Scene {
     this.menuKeys?.sync();
   }
 
+  /** Test-only, for the `?test=1` bridge: what each row shows. */
+  debugMenu(): MenuDebug {
+    return {
+      selected: this.selectedRow,
+      rows: this.rows.map((row) => describeMenuRow(row.text, row.prevArrow, row.nextArrow)),
+    };
+  }
+
+  /** The rows top to bottom. Each row's behaviour lives here, and nowhere refers to a row by number. */
+  private buildMenu(): readonly PauseRow[] {
+    const control = () => this.audioBridge?.getControlState();
+    return [
+      {
+        id: 'resume',
+        stepper: false,
+        label: () => 'RESUME',
+        activate: () => this.resumeGame(),
+      },
+      {
+        id: 'restart',
+        stepper: false,
+        label: () => 'RESTART LEVEL',
+        activate: () => this.dispatchPauseAction({ action: 'restart_level' }),
+      },
+      {
+        id: 'level',
+        stepper: true,
+        label: () => {
+          const deptName = getLevelBlueprint(this.selectedLevel).department.toUpperCase();
+          return `LEVEL SELECT: LVL ${this.selectedLevel}: ${deptName}`;
+        },
+        activate: () => this.dispatchPauseAction({ action: 'select_level', level: this.selectedLevel }),
+        adjust: (delta) => {
+          if (this.maxSelectableLevel <= 1) {
+            this.selectedLevel = 1;
+          } else {
+            this.selectedLevel = wrap(this.selectedLevel - 1, delta, this.maxSelectableLevel) + 1;
+          }
+          this.refreshRowVisuals();
+        },
+        arrowsVisible: () => this.maxSelectableLevel > 1,
+      },
+      {
+        id: 'master',
+        stepper: false,
+        label: () => `MASTER AUDIO: ${control()?.masterMuted ? 'MUTED' : 'ON'}`,
+        activate: () => {
+          this.audioBridge?.toggleMasterMute();
+          this.refreshRowVisuals();
+        },
+        adjust: () => {
+          this.audioBridge?.toggleMasterMute();
+          this.refreshRowVisuals();
+        },
+        textColor: () => (control()?.masterMuted ? PALETTE.hazardRed : undefined),
+      },
+      {
+        id: 'music',
+        stepper: true,
+        label: () =>
+          `MUSIC MIX: VOL ${formatDbLabel(this.musicDb)} | ${control()?.musicMuted ? 'MUTED' : 'MUTE'}`,
+        activate: () => {
+          const muted = control()?.musicMuted ?? false;
+          this.audioBridge?.setMusicMute(!muted);
+          this.refreshRowVisuals();
+        },
+        adjust: (delta) => {
+          this.musicDb = clampDb(this.musicDb + delta * STEP_DB);
+          this.audioBridge?.setMusicVolume(this.musicDb);
+          this.refreshRowVisuals();
+        },
+        textColor: (selected) => mutedColor(control()?.musicMuted ?? false, selected),
+      },
+      {
+        id: 'sfx',
+        stepper: true,
+        label: () => `SFX MIX: VOL ${formatDbLabel(this.sfxDb)} | ${control()?.sfxMuted ? 'MUTED' : 'MUTE'}`,
+        activate: () => {
+          const muted = control()?.sfxMuted ?? false;
+          this.audioBridge?.setSfxMute(!muted);
+          this.refreshRowVisuals();
+        },
+        adjust: (delta) => {
+          this.sfxDb = clampDb(this.sfxDb + delta * STEP_DB);
+          this.audioBridge?.setSfxVolume(this.sfxDb);
+          this.refreshRowVisuals();
+        },
+        textColor: (selected) => mutedColor(control()?.sfxMuted ?? false, selected),
+      },
+      {
+        id: 'cashout',
+        stepper: false,
+        label: () => 'CASH OUT RECEIPT',
+        activate: () => this.dispatchPauseAction({ action: 'cashout' }),
+      },
+      {
+        id: 'title',
+        stepper: false,
+        label: () => 'TITLE SCREEN',
+        activate: () => this.dispatchPauseAction({ action: 'title' }),
+      },
+    ];
+  }
+
   private resetRuntimeState(): void {
     this.selectedRow = 0;
     this.selectedLevel = 1;
@@ -206,9 +336,8 @@ export class PauseScene extends Phaser.Scene {
     const rowH = 32;
     const startY = BOX_TOP + 96;
     const rowStep = 38;
-    const stepperRows = new Set([2, 4, 5]);
 
-    for (let i = 0; i < MENU_ROW_COUNT; i += 1) {
+    for (let i = 0; i < this.menu.length; i += 1) {
       const cy = startY + i * rowStep;
       const bg = this.add
         .rectangle(BOX_CX, cy, rowW, rowH, toColorNumber(PALETTE.voidBlack), 0.92)
@@ -252,7 +381,7 @@ export class PauseScene extends Phaser.Scene {
 
       let prevArrow: Phaser.GameObjects.Text | null = null;
       let nextArrow: Phaser.GameObjects.Text | null = null;
-      if (stepperRows.has(i)) {
+      if (this.menu[i]?.stepper) {
         const leftX = BOX_CX - Math.round(rowW / 2) + 20;
         const rightX = BOX_CX + Math.round(rowW / 2) - 20;
 
@@ -323,108 +452,25 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private moveSelection(delta: number): void {
-    this.selectedRow = (this.selectedRow + delta + MENU_ROW_COUNT) % MENU_ROW_COUNT;
+    this.selectedRow = wrap(this.selectedRow, delta, this.menu.length);
     this.refreshRowVisuals();
   }
 
   private adjustSelectedRow(delta: number): void {
     void this.audioBridge?.unlock();
-
-    if (this.selectedRow === 2) {
-      if (this.maxSelectableLevel <= 1) {
-        this.selectedLevel = 1;
-      } else {
-        const zeroBased = this.selectedLevel - 1;
-        this.selectedLevel = ((zeroBased + delta + this.maxSelectableLevel) % this.maxSelectableLevel) + 1;
-      }
-      this.refreshRowVisuals();
-      return;
-    }
-
-    if (this.selectedRow === 3) {
-      this.audioBridge?.toggleMasterMute();
-      this.refreshRowVisuals();
-      return;
-    }
-
-    if (this.selectedRow === 4) {
-      this.musicDb = clampDb(this.musicDb + delta * STEP_DB);
-      this.audioBridge?.setMusicVolume(this.musicDb);
-      this.refreshRowVisuals();
-      return;
-    }
-
-    if (this.selectedRow === 5) {
-      this.sfxDb = clampDb(this.sfxDb + delta * STEP_DB);
-      this.audioBridge?.setSfxVolume(this.sfxDb);
-      this.refreshRowVisuals();
-    }
+    this.menu[this.selectedRow]?.adjust?.(delta);
   }
 
   private activateSelectedRow(): void {
     void this.audioBridge?.unlock();
-
-    switch (this.selectedRow) {
-      case 0:
-        this.resumeGame();
-        return;
-      case 1:
-        this.dispatchPauseAction({ action: 'restart_level' });
-        return;
-      case 2:
-        this.dispatchPauseAction({ action: 'select_level', level: this.selectedLevel });
-        return;
-      case 3:
-        this.audioBridge?.toggleMasterMute();
-        this.refreshRowVisuals();
-        return;
-      case 4: {
-        const muted = this.audioBridge?.getControlState().musicMuted ?? false;
-        this.audioBridge?.setMusicMute(!muted);
-        this.refreshRowVisuals();
-        return;
-      }
-      case 5: {
-        const muted = this.audioBridge?.getControlState().sfxMuted ?? false;
-        this.audioBridge?.setSfxMute(!muted);
-        this.refreshRowVisuals();
-        return;
-      }
-      case 6:
-        this.dispatchPauseAction({ action: 'cashout' });
-        return;
-      case 7:
-        this.dispatchPauseAction({ action: 'title' });
-        return;
-      default:
-        return;
-    }
+    this.menu[this.selectedRow]?.activate();
   }
 
   private refreshRowVisuals(): void {
-    const control = this.audioBridge?.getControlState();
-    const masterMuted = control?.masterMuted ?? false;
-    const musicMuted = control?.musicMuted ?? false;
-    const sfxMuted = control?.sfxMuted ?? false;
-
-    const deptName = getLevelBlueprint(this.selectedLevel).department.toUpperCase();
-    // Rows 2, 4 and 5 have their own clickable < > arrows, so the labels carry no brackets.
-    const levelText = `LEVEL SELECT: LVL ${this.selectedLevel}: ${deptName}`;
-
-    const labels = [
-      'RESUME',
-      'RESTART LEVEL',
-      levelText,
-      `MASTER AUDIO: ${masterMuted ? 'MUTED' : 'ON'}`,
-      `MUSIC MIX: VOL ${formatDbLabel(this.musicDb)} | ${musicMuted ? 'MUTED' : 'MUTE'}`,
-      `SFX MIX: VOL ${formatDbLabel(this.sfxDb)} | ${sfxMuted ? 'MUTED' : 'MUTE'}`,
-      'CASH OUT RECEIPT',
-      'TITLE SCREEN',
-    ];
-
     for (let i = 0; i < this.rows.length; i += 1) {
       const row = this.rows[i];
-      if (!row) {
+      const spec = this.menu[i];
+      if (!row || !spec) {
         continue;
       }
       const isSelected = i === this.selectedRow;
@@ -435,23 +481,16 @@ export class PauseScene extends Phaser.Scene {
         1,
       );
 
-      let textColor: string = isSelected ? PALETTE.flameGold : PALETTE.paperWhite;
-      if (i === 3 && masterMuted) {
-        textColor = PALETTE.hazardRed;
-      } else if (i === 4 && musicMuted) {
-        textColor = isSelected ? PALETTE.amberGold : PALETTE.steelMid;
-      } else if (i === 5 && sfxMuted) {
-        textColor = isSelected ? PALETTE.amberGold : PALETTE.steelMid;
-      }
+      const rawLabel = spec.label();
+      row.text.setText(isSelected && !spec.stepper ? `> ${rawLabel} <` : rawLabel);
+      row.text.setColor(
+        spec.textColor?.(isSelected) ?? (isSelected ? PALETTE.flameGold : PALETTE.paperWhite),
+      );
 
-      const rawLabel = labels[i] ?? '';
-      const displayLabel = isSelected && i !== 2 && i !== 4 && i !== 5 ? `> ${rawLabel} <` : rawLabel;
-      row.text.setText(displayLabel);
-      row.text.setColor(textColor);
-
-      if (i === 2) {
-        row.prevArrow?.setVisible(this.maxSelectableLevel > 1);
-        row.nextArrow?.setVisible(this.maxSelectableLevel > 1);
+      if (spec.arrowsVisible) {
+        const visible = spec.arrowsVisible();
+        row.prevArrow?.setVisible(visible);
+        row.nextArrow?.setVisible(visible);
       }
     }
   }

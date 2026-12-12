@@ -2,6 +2,9 @@ import type Phaser from 'phaser';
 import type { AudioBridge } from './audioBridge.ts';
 import { SCENE_KEYS } from '../game/scenes/keys.ts';
 import type { EndScene } from '../game/scenes/EndScene.ts';
+import type { MenuDebug } from '../game/scenes/menuDebug.ts';
+import type { PauseScene } from '../game/scenes/PauseScene.ts';
+import type { TitleScene } from '../game/scenes/TitleScene.ts';
 import type { WarehousePlayStatus, WarehouseScene } from '../game/scenes/WarehouseScene.ts';
 import { eventBus } from '../state/eventBus.ts';
 import { store } from '../state/store.ts';
@@ -18,6 +21,8 @@ export interface FireSaleTestBridge {
     readonly directorRunning: boolean;
     readonly activeStems: readonly string[];
     readonly urgency: number;
+    readonly musicVolumeDb: number;
+    readonly sfxVolumeDb: number;
   };
   readonly canvas: {
     readonly width: number;
@@ -53,6 +58,8 @@ export interface FireSaleTestBridge {
     readonly height: number;
   } | null;
   readonly pauseActive: boolean;
+  /** The open menu (pause over title), row by row, or null if neither is active. */
+  readonly menu: (MenuDebug & { readonly scene: string; readonly howToPlayOpen?: boolean }) | null;
   readonly endActive: boolean;
   readonly endToast: string | null;
   readonly memory: {
@@ -138,6 +145,12 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
       get urgency(): number {
         return audioBridge.getDirectorSnapshot().urgency;
       },
+      get musicVolumeDb(): number {
+        return audioBridge.getControlState().musicVolumeDb;
+      },
+      get sfxVolumeDb(): number {
+        return audioBridge.getControlState().sfxVolumeDb;
+      },
     },
     canvas: {
       get width(): number {
@@ -211,6 +224,21 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
     },
     get pauseActive(): boolean {
       return game.scene.isActive(SCENE_KEYS.PAUSE);
+    },
+    get menu() {
+      if (game.scene.isActive(SCENE_KEYS.PAUSE)) {
+        return {
+          scene: SCENE_KEYS.PAUSE,
+          ...(game.scene.getScene(SCENE_KEYS.PAUSE) as PauseScene).debugMenu(),
+        };
+      }
+      if (game.scene.isActive(SCENE_KEYS.TITLE)) {
+        return {
+          scene: SCENE_KEYS.TITLE,
+          ...(game.scene.getScene(SCENE_KEYS.TITLE) as TitleScene).debugMenu(),
+        };
+      }
+      return null;
     },
     get endActive(): boolean {
       return game.scene.isActive(SCENE_KEYS.END);

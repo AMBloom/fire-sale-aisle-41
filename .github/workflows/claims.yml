@@ -1,0 +1,21 @@
+name: claims
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  pull-requests: read
+  issues: read
+jobs:
+  # Fails when this pull request closes an issue another open pull request already closes, or one
+  # that is already closed (see CONTRIBUTING.md, "Claim an issue before you write code").
+  claims:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/pr-claims.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

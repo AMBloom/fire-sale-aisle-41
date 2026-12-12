@@ -8,7 +8,9 @@ The house rules live in [`.antigravity/rules.md`](.antigravity/rules.md). They a
 
 ## Workflow
 
+- **Claim an issue before you write code.** Check it first: if it already has an assignee or a linked pull request, someone else is on it, so pick another or ask. Otherwise assign yourself (`gh issue edit N --add-assignee @me`) and open a draft pull request with `Closes #N` straight away, even before it does anything. This applies to agents too.
 - One branch and one pull request per issue, with `Closes #N` in the description.
+- The `claims` check fails a pull request that closes an issue another open pull request already closes, or an issue that is already closed.
 - CI (`verify`, then `e2e`) must be green before merging.
 
 ## Before you push

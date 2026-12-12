@@ -8,6 +8,7 @@ import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { BOOT_TEXTURES } from '../art/textureFactory.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
+import { wrap } from '../../util/math.ts';
 import { SCENE_KEYS } from './keys.ts';
 import { describeMenuRow, type MenuDebug } from './menuDebug.ts';
 import { bindMenuKeys, MENU_ARROWS, type MenuKeys } from '../input/menuKeys.ts';
@@ -491,7 +492,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private moveSelection(delta: number): void {
-    this.selectedRow = (this.selectedRow + delta + MENU_ROW_COUNT) % MENU_ROW_COUNT;
+    this.selectedRow = wrap(this.selectedRow, delta, MENU_ROW_COUNT);
     this.refreshMenuVisuals();
   }
 
@@ -501,9 +502,7 @@ export class TitleScene extends Phaser.Scene {
       this.refreshMenuVisuals();
       return;
     }
-    const zeroBased = this.selectedLevel - 1;
-    const nextZeroBased = (zeroBased + delta + this.maxSelectableLevel) % this.maxSelectableLevel;
-    this.selectedLevel = nextZeroBased + 1;
+    this.selectedLevel = wrap(this.selectedLevel - 1, delta, this.maxSelectableLevel) + 1;
     this.refreshMenuVisuals();
   }
 

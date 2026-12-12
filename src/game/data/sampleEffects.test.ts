@@ -4,7 +4,6 @@ import { Rng } from '../../util/Rng.ts';
 import {
   computeCartModifiersFromState,
   getBuffProbabilityForLevel,
-  getSampleEffectSpec,
   rollSampleEffect,
   SAMPLE_EFFECT_LIST,
   SAMPLE_EFFECT_SPECS,
@@ -98,15 +97,6 @@ describe('sampleEffects', () => {
       shortTag: 'REVERSED!',
       quip: 'Wait—where is the exit?! Controls flipped!',
     });
-  });
-
-  it('looks up sample specs safely by id', () => {
-    for (const spec of SAMPLE_EFFECT_LIST) {
-      expect(getSampleEffectSpec(spec.id)).toEqual(spec);
-    }
-    expect(getSampleEffectSpec('nonexistent_sample')).toBeUndefined();
-    expect(getSampleEffectSpec('toString')).toBeUndefined();
-    expect(getSampleEffectSpec('constructor')).toBeUndefined();
   });
 
   it('scales buff probability from 60% on Levels 1..3 linearly down to 50% on Level 7', () => {

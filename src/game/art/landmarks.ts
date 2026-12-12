@@ -75,6 +75,31 @@ function drawProduceAvocados(ctx: CanvasRenderingContext2D): void {
   }
 }
 
+/**
+ * #82: one enormous artichoke filling a single 32x32 tile. Placeholder art: Andrew owns the final
+ * sprite.
+ */
+function drawProduceArtichoke(ctx: CanvasRenderingContext2D): void {
+  px(ctx, 6, 29, 20, 2, PALETTE.outline); // ground shadow
+  // Stem.
+  box(ctx, 14, 24, 4, 6, PALETTE.crtGreen);
+  // Layered bracts, widest at the bottom, tapering to a tip.
+  const layers: ReadonlyArray<{ y: number; x: number; w: number }> = [
+    { y: 17, x: 4, w: 24 },
+    { y: 11, x: 6, w: 20 },
+    { y: 6, x: 9, w: 14 },
+    { y: 2, x: 12, w: 8 },
+  ];
+  for (const layer of layers) {
+    box(ctx, layer.x, layer.y, layer.w, 8, PALETTE.crtGreen);
+    px(ctx, layer.x + 1, layer.y + 1, layer.w - 2, 2, PALETTE.crtBrightGreen);
+    // Bract tips: notches every 4 px along the lower edge.
+    for (let x = layer.x + 2; x < layer.x + layer.w - 2; x += 4) {
+      px(ctx, x, layer.y + 6, 2, 1, PALETTE.crtTeal);
+    }
+  }
+}
+
 function drawProduceBananas(ctx: CanvasRenderingContext2D): void {
   px(ctx, 4, 57, 56, 4, PALETTE.outline);
   drawWoodenPalletBase(ctx, 5, 50, 54);
@@ -673,7 +698,8 @@ export function getLandmarkAnimKey(landmarkId: string): string | null {
 }
 
 /**
- * Generates crisp 64x64 pixel-art landmark textures for all 13 `LANDMARK_KEYS`,
+ * Generates crisp pixel-art landmark textures for every `LANDMARK_KEYS` entry (64x64 stands and
+ * the 32x32 artichoke),
  * plus the 2-frame `48x48` 41-Candle Mega-Cake spritesheet (`SPRITE_KEYS.cakeMega41`)
  * and registers their flicker animations.
  */
@@ -696,6 +722,7 @@ export function generateLandmarkTextures(scene: Phaser.Scene): void {
   for (const [key, draw] of staticDrawers) {
     createPixelTexture(scene, key, 64, 64, draw);
   }
+  createPixelTexture(scene, LANDMARK_KEYS.produceArtichoke, 32, 32, drawProduceArtichoke);
 
   // Animated 2-frame 64x64 spritesheet for Wall of 85" Flickering Birthday TVs.
   createPixelSpritesheet(scene, LANDMARK_KEYS.techTvWall, 64, 64, 2, 1, drawTechTvWallFrame);

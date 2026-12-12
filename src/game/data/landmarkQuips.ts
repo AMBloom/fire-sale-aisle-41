@@ -11,6 +11,8 @@ import { LANDMARK_KEYS, type LandmarkId } from '../art/assetKeys.ts';
 export const LANDMARK_QUIPS: Readonly<Record<LandmarkId, readonly string[]>> = {
   [LANDMARK_KEYS.produceAvocados]: ['Ripe tomorrow. Always tomorrow.', 'Gently, these bruise.'],
   [LANDMARK_KEYS.produceBananas]: ['Bunch of bananas, bunch of trouble.'],
+  // The artichoke (#82) is an inside joke for AI-generated content: Andrew's line to write.
+  [LANDMARK_KEYS.produceArtichoke]: ['That artichoke is suspiciously large.'],
   [LANDMARK_KEYS.bakeryRotisserie]: ['$4.99 chicken. Loss leader. Gain bumper.'],
   [LANDMARK_KEYS.bakeryCroissants]: ['Thirty-six croissants. Zero regrets.'],
   [LANDMARK_KEYS.techTvWall]: ['Forty TVs, one cart-shaped smudge.'],

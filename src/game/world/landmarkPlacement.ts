@@ -34,6 +34,7 @@ const CARDINAL_DIRS: readonly GridCoord[] = [
 const LANDMARK_TO_THEME: Readonly<Record<string, DepartmentThemeId>> = {
   [LANDMARK_KEYS.produceAvocados]: DEPARTMENT_THEME.PRODUCE,
   [LANDMARK_KEYS.produceBananas]: DEPARTMENT_THEME.PRODUCE,
+  [LANDMARK_KEYS.produceArtichoke]: DEPARTMENT_THEME.PRODUCE,
   [LANDMARK_KEYS.bakeryRotisserie]: DEPARTMENT_THEME.BAKERY,
   [LANDMARK_KEYS.bakeryCroissants]: DEPARTMENT_THEME.BAKERY,
   [LANDMARK_KEYS.techTvWall]: DEPARTMENT_THEME.TECH,

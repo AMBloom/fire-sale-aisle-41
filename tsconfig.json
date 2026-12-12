@@ -7,17 +7,6 @@
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 
-    /* Path Aliases */
-    "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
-    "paths": {
-      "@app/*": ["src/app/*"],
-      "@audio/*": ["src/audio/*"],
-      "@game/*": ["src/game/*"],
-      "@state/*": ["src/state/*"],
-      "@util/*": ["src/util/*"]
-    },
-
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

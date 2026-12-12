@@ -75,29 +75,55 @@ function drawProduceAvocados(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-/**
- * #82: one enormous artichoke filling a single 32x32 tile. Placeholder art: Andrew owns the final
- * sprite.
- */
+/** #82: one enormous globe artichoke filling a single 32x32 tile. */
 function drawProduceArtichoke(ctx: CanvasRenderingContext2D): void {
-  px(ctx, 6, 29, 20, 2, PALETTE.outline); // ground shadow
-  // Stem.
-  box(ctx, 14, 24, 4, 6, PALETTE.crtGreen);
-  // Layered bracts, widest at the bottom, tapering to a tip.
-  const layers: ReadonlyArray<{ y: number; x: number; w: number }> = [
-    { y: 17, x: 4, w: 24 },
-    { y: 11, x: 6, w: 20 },
-    { y: 6, x: 9, w: 14 },
-    { y: 2, x: 12, w: 8 },
-  ];
-  for (const layer of layers) {
-    box(ctx, layer.x, layer.y, layer.w, 8, PALETTE.crtGreen);
-    px(ctx, layer.x + 1, layer.y + 1, layer.w - 2, 2, PALETTE.crtBrightGreen);
-    // Bract tips: notches every 4 px along the lower edge.
-    for (let x = layer.x + 2; x < layer.x + layer.w - 2; x += 4) {
-      px(ctx, x, layer.y + 6, 2, 1, PALETTE.crtTeal);
+  // Ground contact shadow.
+  px(ctx, 5, 29, 22, 2, PALETTE.outline);
+  px(ctx, 8, 28, 16, 3, PALETTE.outline);
+
+  // Ribbed fibrous stem.
+  box(ctx, 12, 23, 8, 7, PALETTE.crtTeal);
+  px(ctx, 13, 24, 4, 5, PALETTE.crtGreen);
+  px(ctx, 14, 24, 2, 4, PALETTE.crtBrightGreen);
+
+  // Overlapping pointed artichoke bract scales layered bottom-to-crown.
+  const drawBract = (x: number, y: number, w: number, h: number, crownTip = false): void => {
+    box(ctx, x, y, w, h, PALETTE.crtGreen);
+    if (w > 4 && h > 4) {
+      px(ctx, x + 1, y + h - 2, w - 2, 1, PALETTE.crtTeal);
+      px(ctx, x + 2, y + 1, w - 4, 2, PALETTE.crtBrightGreen);
+      px(ctx, x + Math.floor(w / 2) - 1, y + 1, 2, 1, PALETTE.paperWhite);
+    } else if (w > 2 && h > 2) {
+      px(ctx, x + 1, y + 1, w - 2, 1, PALETTE.crtBrightGreen);
     }
-  }
+    if (crownTip && w > 2) {
+      px(ctx, x + Math.floor(w / 2) - 1, y, 2, 1, PALETTE.brandonSneakerLeftShadow);
+    }
+  };
+
+  // Tier 1: widest lower outer bracts (y = 18..25).
+  drawBract(3, 18, 9, 7);
+  drawBract(20, 18, 9, 7);
+  drawBract(10, 19, 12, 7);
+
+  // Tier 2: lush mid-lower bracts (y = 13..20).
+  drawBract(5, 13, 8, 7);
+  drawBract(19, 13, 8, 7);
+  drawBract(11, 14, 10, 7);
+
+  // Tier 3: upper cupped bracts (y = 8..15).
+  drawBract(7, 8, 7, 7);
+  drawBract(18, 8, 7, 7);
+  drawBract(12, 9, 8, 7);
+
+  // Tier 4: tight crown bud + purple choke-tip accents (y = 1..9).
+  drawBract(10, 4, 6, 6, true);
+  drawBract(16, 4, 6, 6, true);
+  drawBract(13, 1, 6, 6, true);
+
+  // Wholesale yellow produce tag clipped at lower-right.
+  box(ctx, 21, 22, 8, 6, PALETTE.flameGold);
+  px(ctx, 23, 24, 4, 2, PALETTE.hazardRed);
 }
 
 function drawProduceBananas(ctx: CanvasRenderingContext2D): void {

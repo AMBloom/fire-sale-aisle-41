@@ -13,8 +13,6 @@ export interface PowerUpPickupOptions {
 /**
  * A third-slot power-up lying on the floor (#77). The scene decides whether walking over it takes
  * it (`pickUp` in data/powerUps.ts), so `update` only reports overlap.
- *
- * The icons are placeholder pixel art drawn with Graphics; Andrew owns the final pickup art.
  */
 export class PowerUpPickup {
   readonly id: PowerUpId;
@@ -100,32 +98,77 @@ export class PowerUpPickup {
   }
 }
 
-/** Placeholder pixel icon for a power-up, centred on (x, y). Also used for the dropped decoy. */
+/** Crisp pixel icon for a power-up, centred on (x, y). Also used for the dropped decoy. */
 export function drawPowerUpIcon(gfx: Phaser.GameObjects.Graphics, id: PowerUpId, x: number, y: number): void {
   const px = (dx: number, dy: number, w: number, h: number): void => {
     gfx.fillRect(x + dx, y + dy, w, h);
   };
 
   if (id === 'rotisserie_decoy') {
-    // Drumstick: outline, golden-brown meat, white bone knob.
+    // Silver wholesale foil platter base.
     gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
-    px(-6, -5, 10, 9);
-    px(3, 1, 5, 5);
-    gfx.fillStyle(toColorNumber(PALETTE.cardboardWarm), 1);
-    px(-5, -4, 8, 7);
+    px(-9, 2, 18, 5);
+    gfx.fillStyle(toColorNumber(PALETTE.steelMid), 1);
+    px(-8, 4, 16, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.steelLight), 1);
+    px(-8, 2, 16, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(-6, 2, 4, 1);
+
+    // Glazed roast chicken & drumstick silhouette.
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    px(-7, -5, 12, 8);
+    px(-5, -6, 8, 2);
+    px(4, -2, 5, 4);
+    gfx.fillStyle(toColorNumber(PALETTE.brandonSkinShadow), 1);
+    px(-6, 0, 10, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.gingerCat), 1);
+    px(-6, -4, 10, 4);
     gfx.fillStyle(toColorNumber(PALETTE.amberGold), 1);
-    px(-4, -3, 3, 2);
+    px(-4, -5, 6, 3);
+    gfx.fillStyle(toColorNumber(PALETTE.flameCore), 1);
+    px(-3, -4, 3, 1);
+
+    // Bone knob & rising warm steam pips.
     gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
-    px(4, 2, 3, 3);
+    px(5, -1, 3, 2);
+    px(7, -2, 2, 3);
+    px(-4, -8, 1, 1);
+    px(0, -9, 1, 1);
+    px(3, -7, 1, 1);
+    gfx.fillStyle(toColorNumber(PALETTE.steelLight), 1);
+    px(-3, -10, 1, 1);
+    px(1, -11, 1, 1);
   } else {
-    // Spray can: outline, mint body, white nozzle and label stripe.
+    // Pressurized crimson spritz canister + steel valve/lever.
     gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
-    px(-4, -6, 8, 13);
-    px(-2, -8, 4, 3);
-    gfx.fillStyle(toColorNumber(PALETTE.crtMint), 1);
-    px(-3, -5, 6, 11);
+    px(-5, -5, 10, 13);
+    px(-3, -8, 6, 3);
+    px(-7, -7, 3, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.hazardRed), 1);
+    px(-4, -4, 8, 11);
+    gfx.fillStyle(toColorNumber(PALETTE.flameRedOrange), 1);
+    px(-3, -4, 2, 10);
+    gfx.fillStyle(toColorNumber(PALETTE.brandonSneakerLeftShadow), 1);
+    px(2, -4, 2, 10);
+
+    // Crisp label band & steel nozzle.
     gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
-    px(-1, -7, 2, 2);
-    px(-3, -1, 6, 2);
+    px(-4, -1, 8, 3);
+    gfx.fillStyle(toColorNumber(PALETTE.crtTeal), 1);
+    px(-3, 0, 6, 1);
+    gfx.fillStyle(toColorNumber(PALETTE.steelLight), 1);
+    px(-2, -7, 4, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.steelMid), 1);
+    px(-6, -7, 2, 1);
+
+    // Pressurized mint/white foam puff bursting from nozzle.
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    px(2, -9, 7, 5);
+    gfx.fillStyle(toColorNumber(PALETTE.crtMint), 1);
+    px(3, -8, 5, 3);
+    px(10, -9, 2, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(3, -8, 3, 2);
   }
 }

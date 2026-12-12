@@ -813,7 +813,7 @@ export class WarehouseScene extends Phaser.Scene {
       eventBus.emit('FLOATING_QUIP', {
         x: Math.round(playerPos.x),
         y: Math.round(playerPos.y - 20),
-        text: '*pssht*',
+        text: 'FOAM CODE VIOLATION!',
         accentHex: PALETTE.crtMint,
       });
     } else {
@@ -825,7 +825,7 @@ export class WarehouseScene extends Phaser.Scene {
       eventBus.emit('FLOATING_QUIP', {
         x: point.x,
         y: point.y - 20,
-        text: 'Hot chicken, aisle wherever!',
+        text: '$4.99 CHICKEN DISTRACTION!',
         accentHex: PALETTE.amberGold,
       });
     }

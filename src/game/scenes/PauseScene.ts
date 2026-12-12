@@ -462,18 +462,16 @@ export class PauseScene extends Phaser.Scene {
     const sfxMuted = control?.sfxMuted ?? false;
 
     const deptName = getLevelBlueprint(this.selectedLevel).department.toUpperCase();
-    const levelText =
-      this.maxSelectableLevel > 1
-        ? `LEVEL SELECT: < LVL ${this.selectedLevel}: ${deptName} >`
-        : `LEVEL SELECT: LVL ${this.selectedLevel}: ${deptName}`;
+    // Rows 2, 4 and 5 have their own clickable < > arrows, so the labels carry no brackets.
+    const levelText = `LEVEL SELECT: LVL ${this.selectedLevel}: ${deptName}`;
 
     const labels = [
       'RESUME',
       'RESTART LEVEL',
       levelText,
       `MASTER AUDIO: ${masterMuted ? 'MUTED' : 'ON'}`,
-      `MUSIC MIX: < VOL ${formatDbLabel(this.musicDb)} | ${musicMuted ? 'MUTED' : 'MUTE'} >`,
-      `SFX MIX: < VOL ${formatDbLabel(this.sfxDb)} | ${sfxMuted ? 'MUTED' : 'MUTE'} >`,
+      `MUSIC MIX: VOL ${formatDbLabel(this.musicDb)} | ${musicMuted ? 'MUTED' : 'MUTE'}`,
+      `SFX MIX: VOL ${formatDbLabel(this.sfxDb)} | ${sfxMuted ? 'MUTED' : 'MUTE'}`,
       'CASH OUT RECEIPT',
       'TITLE SCREEN',
     ];

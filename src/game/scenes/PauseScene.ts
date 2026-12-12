@@ -4,7 +4,7 @@ import { readFlags, type AppFlags } from '../../app/flags.ts';
 import { eventBus } from '../../state/eventBus.ts';
 import { store } from '../../state/store.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import type { PauseMenuAction } from '../data/types.ts';
 import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';

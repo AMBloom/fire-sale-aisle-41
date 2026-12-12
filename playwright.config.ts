@@ -9,9 +9,6 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',
-    launchOptions: {
-      args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader'],
-    },
   },
   webServer: {
     command: 'npm run build && npm run preview -- --port 4173 --strictPort',
@@ -19,5 +16,25 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    {
+      name: 'chromium',
+      testIgnore: /autoplay\.spec/,
+      use: {
+        browserName: 'chromium',
+        launchOptions: {
+          args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader'],
+        },
+      },
+    },
+    {
+      // No autoplay override: Chromium enforces its real policy, so audio has to wait for a gesture.
+      name: 'chromium-real-autoplay',
+      testMatch: /autoplay\.spec/,
+      use: {
+        browserName: 'chromium',
+        launchOptions: { args: ['--use-gl=swiftshader'] },
+      },
+    },
+  ],
 });

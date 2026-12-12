@@ -4,6 +4,7 @@ interface FireSaleSnapshot {
   activeScene: string | null;
   audio: {
     state: string;
+    transportState: string;
     masterMuted: boolean;
     musicMuted: boolean;
     sfxMuted: boolean;

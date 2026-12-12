@@ -21,12 +21,24 @@ const TITLE_KEYS = {
 } as const;
 
 const MONO_FONT = '"Courier New", Courier, monospace';
-const MENU_ROW_COUNT = 3;
 
 interface MenuRowWidgets {
   readonly bg: Phaser.GameObjects.Rectangle;
   readonly border: Phaser.GameObjects.Rectangle;
   readonly text: Phaser.GameObjects.Text;
+  readonly prevArrow: Phaser.GameObjects.Text | null;
+  readonly nextArrow: Phaser.GameObjects.Text | null;
+}
+
+/** One title-menu row: what it says and what Enter and left/right do on it. */
+interface TitleRow {
+  readonly id: 'start' | 'level' | 'howto';
+  /** Has its own clickable < > arrows (shown when more than one level is open) and no "> <" brackets. */
+  readonly stepper: boolean;
+  readonly fontSize?: number;
+  label(): string;
+  activate(): void;
+  adjust?(delta: number): void;
 }
 
 /**
@@ -46,10 +58,30 @@ export class TitleScene extends Phaser.Scene {
 
   private audioStatusText: Phaser.GameObjects.Text | null = null;
   private audioBadgeBg: Phaser.GameObjects.Rectangle | null = null;
-  private levelPrevBtn: Phaser.GameObjects.Text | null = null;
-  private levelNextBtn: Phaser.GameObjects.Text | null = null;
   private howToPlayContainer: Phaser.GameObjects.Container | null = null;
   private readonly menuRows: MenuRowWidgets[] = [];
+  private readonly menu: readonly TitleRow[] = [
+    { id: 'start', stepper: false, label: () => 'START RUN', activate: () => this.startWarehouseRun() },
+    {
+      id: 'level',
+      stepper: true,
+      fontSize: 14,
+      label: () => {
+        const deptName = getLevelBlueprint(this.selectedLevel).department.toUpperCase();
+        return this.maxSelectableLevel > 1
+          ? `LEVEL SELECT: < LVL ${this.selectedLevel}: ${deptName} >`
+          : `LEVEL SELECT: LVL ${this.selectedLevel}: ${deptName}`;
+      },
+      activate: () => this.startWarehouseRun(),
+      adjust: (delta) => this.cycleSelectedLevel(delta),
+    },
+    {
+      id: 'howto',
+      stepper: false,
+      label: () => 'HOW TO PLAY',
+      activate: () => this.setHowToPlayVisible(true),
+    },
+  ];
 
   private unsubscribeAudio: (() => void) | null = null;
 
@@ -70,8 +102,8 @@ export class TitleScene extends Phaser.Scene {
         return;
       case 'left':
       case 'right':
-        if (!this.isHowToPlayOpen && this.selectedRow === 1) {
-          this.cycleSelectedLevel(id === 'left' ? -1 : 1);
+        if (!this.isHowToPlayOpen) {
+          this.menu[this.selectedRow]?.adjust?.(id === 'left' ? -1 : 1);
         }
         return;
       case 'enter':
@@ -132,9 +164,7 @@ export class TitleScene extends Phaser.Scene {
   debugMenu(): MenuDebug & { readonly howToPlayOpen: boolean } {
     return {
       selected: this.selectedRow,
-      rows: this.menuRows.map((row, i) =>
-        describeMenuRow(row.text, i === 1 ? this.levelPrevBtn : null, i === 1 ? this.levelNextBtn : null),
-      ),
+      rows: this.menuRows.map((row) => describeMenuRow(row.text, row.prevArrow, row.nextArrow)),
       howToPlayOpen: this.isHowToPlayOpen,
     };
   }
@@ -148,8 +178,6 @@ export class TitleScene extends Phaser.Scene {
     this.menuRows.length = 0;
     this.audioStatusText = null;
     this.audioBadgeBg = null;
-    this.levelPrevBtn = null;
-    this.levelNextBtn = null;
     this.howToPlayContainer = null;
   }
 
@@ -291,7 +319,7 @@ export class TitleScene extends Phaser.Scene {
     const rowH = 50;
     const rowCenterX = panelX + Math.round(panelW / 2);
 
-    for (let i = 0; i < MENU_ROW_COUNT; i += 1) {
+    for (let i = 0; i < this.menu.length; i += 1) {
       const rowCenterY = panelY + 74 + i * 62;
       const bg = this.add
         .rectangle(rowCenterX, rowCenterY, rowW, rowH, toColorNumber(PALETTE.voidBlack), 0.92)
@@ -333,52 +361,37 @@ export class TitleScene extends Phaser.Scene {
         this.handleConfirm();
       });
 
-      this.menuRows.push({ bg, border, text });
+      let prevArrow: Phaser.GameObjects.Text | null = null;
+      let nextArrow: Phaser.GameObjects.Text | null = null;
+      if (this.menu[i]?.stepper) {
+        const addArrow = (x: number, glyph: string, delta: number): Phaser.GameObjects.Text => {
+          const arrow = this.add
+            .text(x, rowCenterY, glyph, {
+              fontFamily: MONO_FONT,
+              fontSize: '20px',
+              fontStyle: 'bold',
+              color: PALETTE.amberGold,
+            })
+            .setOrigin(0.5)
+            .setDepth(7)
+            .setInteractive({ useHandCursor: true });
+          arrow.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            pointer.event.stopPropagation();
+            void this.audioBridge?.unlock();
+            if (this.isHowToPlayOpen) {
+              return;
+            }
+            this.selectedRow = i;
+            this.menu[i]?.adjust?.(delta);
+          });
+          return arrow;
+        };
+        prevArrow = addArrow(rowCenterX - Math.round(rowW / 2) + 22, '<', -1);
+        nextArrow = addArrow(rowCenterX + Math.round(rowW / 2) - 22, '>', 1);
+      }
+
+      this.menuRows.push({ bg, border, text, prevArrow, nextArrow });
     }
-
-    // Dedicated clickable stepper arrows on LEVEL SELECT row (row 1).
-    const levelRowY = panelY + 74 + 62;
-    this.levelPrevBtn = this.add
-      .text(rowCenterX - Math.round(rowW / 2) + 22, levelRowY, '<', {
-        fontFamily: MONO_FONT,
-        fontSize: '20px',
-        fontStyle: 'bold',
-        color: PALETTE.amberGold,
-      })
-      .setOrigin(0.5)
-      .setDepth(7)
-      .setInteractive({ useHandCursor: true });
-
-    this.levelPrevBtn.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      pointer.event.stopPropagation();
-      void this.audioBridge?.unlock();
-      if (this.isHowToPlayOpen) {
-        return;
-      }
-      this.selectedRow = 1;
-      this.cycleSelectedLevel(-1);
-    });
-
-    this.levelNextBtn = this.add
-      .text(rowCenterX + Math.round(rowW / 2) - 22, levelRowY, '>', {
-        fontFamily: MONO_FONT,
-        fontSize: '20px',
-        fontStyle: 'bold',
-        color: PALETTE.amberGold,
-      })
-      .setOrigin(0.5)
-      .setDepth(7)
-      .setInteractive({ useHandCursor: true });
-
-    this.levelNextBtn.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      pointer.event.stopPropagation();
-      void this.audioBridge?.unlock();
-      if (this.isHowToPlayOpen) {
-        return;
-      }
-      this.selectedRow = 1;
-      this.cycleSelectedLevel(1);
-    });
 
     // Subtle controls hint inside menu footer.
     this.add
@@ -492,7 +505,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private moveSelection(delta: number): void {
-    this.selectedRow = wrap(this.selectedRow, delta, MENU_ROW_COUNT);
+    this.selectedRow = wrap(this.selectedRow, delta, this.menu.length);
     this.refreshMenuVisuals();
   }
 
@@ -507,17 +520,11 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private refreshMenuVisuals(): void {
-    const deptName = getLevelBlueprint(this.selectedLevel).department.toUpperCase();
-    const levelLabel =
-      this.maxSelectableLevel > 1
-        ? `LEVEL SELECT: < LVL ${this.selectedLevel}: ${deptName} >`
-        : `LEVEL SELECT: LVL ${this.selectedLevel}: ${deptName}`;
-
-    const labels = ['START RUN', levelLabel, 'HOW TO PLAY'];
-
+    const showArrows = this.maxSelectableLevel > 1;
     for (let i = 0; i < this.menuRows.length; i += 1) {
       const row = this.menuRows[i];
-      if (!row) {
+      const spec = this.menu[i];
+      if (!row || !spec) {
         continue;
       }
       const isSelected = i === this.selectedRow;
@@ -529,16 +536,14 @@ export class TitleScene extends Phaser.Scene {
       );
       const prefix = isSelected ? '> ' : '  ';
       const suffix = isSelected ? ' <' : '  ';
-      row.text.setText(i === 1 ? (labels[i] ?? '') : `${prefix}${labels[i] ?? ''}${suffix}`);
+      row.text.setText(spec.stepper ? spec.label() : `${prefix}${spec.label()}${suffix}`);
       row.text.setColor(isSelected ? PALETTE.flameGold : PALETTE.paperWhite);
-      if (i === 1) {
-        row.text.setFontSize(14);
+      if (spec.fontSize) {
+        row.text.setFontSize(spec.fontSize);
       }
+      row.prevArrow?.setVisible(showArrows);
+      row.nextArrow?.setVisible(showArrows);
     }
-
-    const showArrows = this.maxSelectableLevel > 1;
-    this.levelPrevBtn?.setVisible(showArrows);
-    this.levelNextBtn?.setVisible(showArrows);
   }
 
   private handleConfirm(): void {
@@ -546,15 +551,7 @@ export class TitleScene extends Phaser.Scene {
       this.setHowToPlayVisible(false);
       return;
     }
-
-    if (this.selectedRow === 0 || this.selectedRow === 1) {
-      this.startWarehouseRun();
-      return;
-    }
-
-    if (this.selectedRow === 2) {
-      this.setHowToPlayVisible(true);
-    }
+    this.menu[this.selectedRow]?.activate();
   }
 
   private startWarehouseRun(): void {
@@ -596,8 +593,6 @@ export class TitleScene extends Phaser.Scene {
 
     this.audioStatusText = null;
     this.audioBadgeBg = null;
-    this.levelPrevBtn = null;
-    this.levelNextBtn = null;
     this.howToPlayContainer = null;
     this.menuRows.length = 0;
   }

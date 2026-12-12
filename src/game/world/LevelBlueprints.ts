@@ -103,9 +103,22 @@ export const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = [
   },
 ];
 
+export const MIN_LEVEL = 1;
+/** The last level, Aisle 41. Adding a blueprint above moves it. */
+export const FINAL_LEVEL = LEVEL_BLUEPRINTS.length;
+
+/** Truncates and clamps to MIN_LEVEL..FINAL_LEVEL; non-finite input becomes MIN_LEVEL. */
+export function clampLevel(level: number): number {
+  if (!Number.isFinite(level)) {
+    return MIN_LEVEL;
+  }
+  return Math.max(MIN_LEVEL, Math.min(FINAL_LEVEL, Math.trunc(level)));
+}
+
+export function isFinalLevel(level: number): boolean {
+  return level === FINAL_LEVEL;
+}
+
 export function getLevelBlueprint(level: number): LevelBlueprint {
-  const clamped = Number.isFinite(level)
-    ? Math.max(1, Math.min(LEVEL_BLUEPRINTS.length, Math.trunc(level)))
-    : 1;
-  return LEVEL_BLUEPRINTS[clamped - 1];
+  return LEVEL_BLUEPRINTS[clampLevel(level) - 1];
 }

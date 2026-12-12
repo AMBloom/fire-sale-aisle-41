@@ -1,5 +1,7 @@
+import { clampLevel, MIN_LEVEL } from '../game/world/LevelBlueprints.ts';
+
 export interface AppFlags {
-  level: number; // clamped 1..7, default 1
+  level: number; // clamped to the level list, default 1
   godmode: boolean; // ?godmode=1
   nofire: boolean; // ?nofire=1
   debug: boolean; // ?debug=1
@@ -8,9 +10,6 @@ export interface AppFlags {
   coarsePointer: boolean; // (pointer: coarse)
   test: boolean; // ?test=1
 }
-
-const MIN_LEVEL = 1;
-const MAX_LEVEL = 7;
 
 function parseBooleanParam(value: string | null): boolean {
   if (value === null) {
@@ -28,8 +27,7 @@ function parseLevel(value: string | null): number {
   if (!Number.isFinite(parsed)) {
     return MIN_LEVEL;
   }
-  const integer = Math.trunc(parsed);
-  return Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, integer));
+  return clampLevel(parsed);
 }
 
 function parseSeed(value: string | null): number | null {

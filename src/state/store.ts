@@ -1,4 +1,5 @@
 import type { SampleEffectKind } from './eventBus.ts';
+import { clampLevel, FINAL_LEVEL, isFinalLevel, MIN_LEVEL } from '../game/world/LevelBlueprints.ts';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -44,17 +45,8 @@ export interface RunLedger {
 
 export type StoreListener = (store: GameStore) => void;
 
-const MIN_LEVEL = 1;
-const MAX_LEVEL = 7;
 const MAX_CATS = 3;
 const DEFAULT_STORAGE_KEY = 'fire-sale-aisle-41:progress:v1';
-
-function clampLevel(level: number): number {
-  if (!Number.isFinite(level)) {
-    return MIN_LEVEL;
-  }
-  return Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, Math.trunc(level)));
-}
 
 function clampCats(count: number): number {
   if (!Number.isFinite(count)) {
@@ -451,7 +443,7 @@ export class GameStore {
       changed = true;
     }
 
-    if (normalized === MAX_LEVEL && !this._hasCompletedCampaign) {
+    if (isFinalLevel(normalized) && !this._hasCompletedCampaign) {
       this._hasCompletedCampaign = true;
       changed = true;
     }
@@ -501,7 +493,7 @@ export class GameStore {
           if (
             Number.isInteger(levelNum) &&
             levelNum >= MIN_LEVEL &&
-            levelNum <= MAX_LEVEL &&
+            levelNum <= FINAL_LEVEL &&
             typeof value === 'number' &&
             Number.isFinite(value) &&
             value >= 0

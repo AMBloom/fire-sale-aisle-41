@@ -11,6 +11,7 @@ import {
   type MazeData,
   type SprinklerHead,
 } from './types.ts';
+import { isFinalLevel } from './LevelBlueprints.ts';
 
 const SPRINKLER_CYCLE_SEC = 13.0;
 const FORKLIFT_SPEED_PX_SEC = 124;
@@ -713,7 +714,7 @@ export function buildLevelEnvironment(
     };
   }
 
-  if (blueprint.level === 7) {
+  if (isFinalLevel(blueprint.level)) {
     const sprinklers = buildLevel7Sprinklers(maze, surfaces, rng);
     const forkliftSpecs = buildLevel7ForkliftRoutes(maze, rng);
     return {

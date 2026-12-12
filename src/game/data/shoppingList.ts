@@ -1,7 +1,6 @@
 import type { ShoppingListItem } from './types.ts';
+import { clampLevel } from '../world/LevelBlueprints.ts';
 
-const MIN_LEVEL = 1;
-const MAX_LEVEL = 7;
 const MIN_COUNT = 1;
 const MAX_COUNT = 2;
 
@@ -105,7 +104,7 @@ export function selectLevelShoppingItems(
   collectedIds: readonly string[],
   count: number = 2,
 ): ShoppingListItem[] {
-  const clampedLevel = clampRange(level, MIN_LEVEL, MAX_LEVEL, MIN_LEVEL);
+  const clampedLevel = clampLevel(level);
   const clampedCount = clampRange(count, MIN_COUNT, MAX_COUNT, MAX_COUNT);
 
   const collectedSet = new Set(collectedIds);

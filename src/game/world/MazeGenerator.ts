@@ -1,6 +1,7 @@
 import type { Rng } from '../../util/Rng.ts';
 import { fireArrivalSteps, seedInitialFires } from './fireSeeding.ts';
 import { FIRE_PATTERN, TILE_CODE, type GridCoord, type LevelBlueprint, type MazeData } from './types.ts';
+import { isFinalLevel } from './LevelBlueprints.ts';
 
 export interface MazeValidationResult {
   readonly solvable: boolean;
@@ -563,7 +564,7 @@ function selectCandidateAnchors(
     }
   }
 
-  const targetCount = Math.min(24, 8 + (level - 1) * 2 + (level === 7 ? 4 : 0));
+  const targetCount = Math.min(24, 8 + (level - 1) * 2 + (isFinalLevel(level) ? 4 : 0));
 
   let best: GridCoord[] = [];
   for (let attempt = 0; attempt < 4; attempt += 1) {

@@ -46,7 +46,7 @@ import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
 import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
 import { FireEngine } from '../world/FireEngine.ts';
 import { FireRenderer } from '../world/FireRenderer.ts';
-import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
+import { getLevelBlueprint, isFinalLevel } from '../world/LevelBlueprints.ts';
 import { generateMaze } from '../world/MazeGenerator.ts';
 import { TrackCanvas } from '../world/TrackCanvas.ts';
 import { buildLevelEnvironment } from '../world/environmentBuilder.ts';
@@ -291,7 +291,7 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     if (this.status === 'cleared') {
-      if (this.currentLevel === 7) {
+      if (isFinalLevel(this.currentLevel)) {
         if (enterJustPressed || cashoutJustPressed) {
           this.transitionToEndScene('victory');
           return;
@@ -1192,7 +1192,7 @@ export class WarehouseScene extends Phaser.Scene {
       elapsedSec: Math.round(this.elapsedSec * 100) / 100,
     });
 
-    if (this.currentLevel === 7) {
+    if (isFinalLevel(this.currentLevel)) {
       this.autoVictoryTimerSec = 2.4;
       this.showBanner(
         'AISLE 41 CONQUERED! HAPPY 41ST BIRTHDAY BRANDON!',

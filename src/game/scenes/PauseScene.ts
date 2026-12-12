@@ -6,8 +6,17 @@ import { store } from '../../state/store.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 import type { PauseMenuAction } from '../data/types.ts';
-import { getLevelBlueprint } from '../world/LevelBlueprints.ts';
+import { FINAL_LEVEL, getLevelBlueprint } from '../world/LevelBlueprints.ts';
 import { SCENE_KEYS } from './keys.ts';
+import { bindMenuKeys, MENU_ARROWS, type MenuKeys } from '../input/menuKeys.ts';
+
+const PAUSE_KEYS = {
+  ...MENU_ARROWS,
+  enter: [Phaser.Input.Keyboard.KeyCodes.ENTER],
+  space: [Phaser.Input.Keyboard.KeyCodes.SPACE],
+  esc: [Phaser.Input.Keyboard.KeyCodes.ESC],
+  p: [Phaser.Input.Keyboard.KeyCodes.P],
+} as const;
 
 const MONO_FONT = '"Courier New", Courier, monospace';
 const MENU_ROW_COUNT = 8;
@@ -62,90 +71,31 @@ export class PauseScene extends Phaser.Scene {
   private readonly rows: PauseRowWidgets[] = [];
   private unsubMute: (() => void) | null = null;
 
-  private upKey: Phaser.Input.Keyboard.Key | null = null;
-  private downKey: Phaser.Input.Keyboard.Key | null = null;
-  private wKey: Phaser.Input.Keyboard.Key | null = null;
-  private sKey: Phaser.Input.Keyboard.Key | null = null;
-  private leftKey: Phaser.Input.Keyboard.Key | null = null;
-  private rightKey: Phaser.Input.Keyboard.Key | null = null;
-  private aKey: Phaser.Input.Keyboard.Key | null = null;
-  private dKey: Phaser.Input.Keyboard.Key | null = null;
-  private enterKey: Phaser.Input.Keyboard.Key | null = null;
-  private spaceKey: Phaser.Input.Keyboard.Key | null = null;
-  private escKey: Phaser.Input.Keyboard.Key | null = null;
-  private pKey: Phaser.Input.Keyboard.Key | null = null;
-
-  private prevUpDown = false;
-  private prevDownDown = false;
-  private prevLeftDown = false;
-  private prevRightDown = false;
-  private prevEnterDown = false;
-  private prevSpaceDown = false;
-  private prevEscDown = false;
-  private prevPDown = false;
-
   private readonly onPostUpdate = (): void => {
     this.canAcceptInput = true;
   };
 
-  private readonly onUpDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!this.canAcceptInput || this.closing || event?.repeat || this.prevUpDown) {
-      return;
-    }
-    this.prevUpDown = true;
-    this.moveSelection(-1);
-  };
+  private menuKeys: MenuKeys | null = null;
 
-  private readonly onDownDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!this.canAcceptInput || this.closing || event?.repeat || this.prevDownDown) {
-      return;
+  private readonly onMenuPress = (id: keyof typeof PAUSE_KEYS): void => {
+    switch (id) {
+      case 'up':
+      case 'down':
+        this.moveSelection(id === 'up' ? -1 : 1);
+        return;
+      case 'left':
+      case 'right':
+        this.adjustSelectedRow(id === 'left' ? -1 : 1);
+        return;
+      case 'enter':
+      case 'space':
+        this.activateSelectedRow();
+        return;
+      case 'esc':
+      case 'p':
+        this.resumeGame();
+        return;
     }
-    this.prevDownDown = true;
-    this.moveSelection(1);
-  };
-
-  private readonly onLeftDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!this.canAcceptInput || this.closing || event?.repeat || this.prevLeftDown) {
-      return;
-    }
-    this.prevLeftDown = true;
-    this.adjustSelectedRow(-1);
-  };
-
-  private readonly onRightDown = (_key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    if (!this.canAcceptInput || this.closing || event?.repeat || this.prevRightDown) {
-      return;
-    }
-    this.prevRightDown = true;
-    this.adjustSelectedRow(1);
-  };
-
-  private readonly onConfirmDown = (key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    const isSpace = key === this.spaceKey;
-    const wasDown = isSpace ? this.prevSpaceDown : this.prevEnterDown;
-    if (!this.canAcceptInput || this.closing || event?.repeat || wasDown) {
-      return;
-    }
-    if (isSpace) {
-      this.prevSpaceDown = true;
-    } else {
-      this.prevEnterDown = true;
-    }
-    this.activateSelectedRow();
-  };
-
-  private readonly onResumeKeyDown = (key: Phaser.Input.Keyboard.Key, event?: KeyboardEvent): void => {
-    const isP = key === this.pKey;
-    const wasDown = isP ? this.prevPDown : this.prevEscDown;
-    if (!this.canAcceptInput || this.closing || event?.repeat || wasDown) {
-      return;
-    }
-    if (isP) {
-      this.prevPDown = true;
-    } else {
-      this.prevEscDown = true;
-    }
-    this.resumeGame();
   };
 
   constructor() {
@@ -160,7 +110,10 @@ export class PauseScene extends Phaser.Scene {
 
     this.maxSelectableLevel = Math.max(
       1,
-      Math.min(7, this.flags.debug ? 7 : Math.max(store.highestUnlockedLevel, store.levelIndex)),
+      Math.min(
+        FINAL_LEVEL,
+        this.flags.debug ? FINAL_LEVEL : Math.max(store.highestUnlockedLevel, store.levelIndex),
+      ),
     );
     this.selectedLevel = Math.max(1, Math.min(this.maxSelectableLevel, store.levelIndex || 1));
 
@@ -191,14 +144,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   update(): void {
-    this.prevUpDown = (this.upKey?.isDown ?? false) || (this.wKey?.isDown ?? false);
-    this.prevDownDown = (this.downKey?.isDown ?? false) || (this.sKey?.isDown ?? false);
-    this.prevLeftDown = (this.leftKey?.isDown ?? false) || (this.aKey?.isDown ?? false);
-    this.prevRightDown = (this.rightKey?.isDown ?? false) || (this.dKey?.isDown ?? false);
-    this.prevEnterDown = this.enterKey?.isDown ?? false;
-    this.prevSpaceDown = this.spaceKey?.isDown ?? false;
-    this.prevEscDown = this.escKey?.isDown ?? false;
-    this.prevPDown = this.pKey?.isDown ?? false;
+    this.menuKeys?.sync();
   }
 
   private resetRuntimeState(): void {
@@ -597,58 +543,18 @@ export class PauseScene extends Phaser.Scene {
     if (!keyboard) {
       return;
     }
-
-    this.upKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP, false);
-    this.downKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN, false);
-    this.wKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W, false);
-    this.sKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S, false);
-    this.leftKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT, false);
-    this.rightKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT, false);
-    this.aKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A, false);
-    this.dKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D, false);
-    this.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER, false);
-    this.spaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
-    this.escKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC, false);
-    this.pKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P, false);
-
-    this.prevUpDown = this.upKey.isDown || this.wKey.isDown;
-    this.prevDownDown = this.downKey.isDown || this.sKey.isDown;
-    this.prevLeftDown = this.leftKey.isDown || this.aKey.isDown;
-    this.prevRightDown = this.rightKey.isDown || this.dKey.isDown;
-    this.prevEnterDown = this.enterKey.isDown;
-    this.prevSpaceDown = this.spaceKey.isDown;
-    this.prevEscDown = this.escKey.isDown;
-    this.prevPDown = this.pKey.isDown;
-
-    this.upKey.on('down', this.onUpDown);
-    this.wKey.on('down', this.onUpDown);
-    this.downKey.on('down', this.onDownDown);
-    this.sKey.on('down', this.onDownDown);
-    this.leftKey.on('down', this.onLeftDown);
-    this.aKey.on('down', this.onLeftDown);
-    this.rightKey.on('down', this.onRightDown);
-    this.dKey.on('down', this.onRightDown);
-    this.enterKey.on('down', this.onConfirmDown);
-    this.spaceKey.on('down', this.onConfirmDown);
-    this.escKey.on('down', this.onResumeKeyDown);
-    this.pKey.on('down', this.onResumeKeyDown);
+    this.menuKeys = bindMenuKeys(
+      keyboard,
+      PAUSE_KEYS,
+      this.onMenuPress,
+      () => this.canAcceptInput && !this.closing,
+    );
   }
 
   private teardownScene(): void {
     this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.onPostUpdate);
-
-    this.upKey?.off('down', this.onUpDown);
-    this.wKey?.off('down', this.onUpDown);
-    this.downKey?.off('down', this.onDownDown);
-    this.sKey?.off('down', this.onDownDown);
-    this.leftKey?.off('down', this.onLeftDown);
-    this.aKey?.off('down', this.onLeftDown);
-    this.rightKey?.off('down', this.onRightDown);
-    this.dKey?.off('down', this.onRightDown);
-    this.enterKey?.off('down', this.onConfirmDown);
-    this.spaceKey?.off('down', this.onConfirmDown);
-    this.escKey?.off('down', this.onResumeKeyDown);
-    this.pKey?.off('down', this.onResumeKeyDown);
+    this.menuKeys?.destroy();
+    this.menuKeys = null;
 
     this.unsubMute?.();
     this.unsubMute = null;
@@ -656,19 +562,6 @@ export class PauseScene extends Phaser.Scene {
     if (store.isPaused) {
       store.setPaused(false);
     }
-
-    this.upKey = null;
-    this.downKey = null;
-    this.wKey = null;
-    this.sKey = null;
-    this.leftKey = null;
-    this.rightKey = null;
-    this.aKey = null;
-    this.dKey = null;
-    this.enterKey = null;
-    this.spaceKey = null;
-    this.escKey = null;
-    this.pKey = null;
     this.rows.length = 0;
   }
 }

@@ -28,6 +28,19 @@ import {
   getFortyLevelIntroLines,
   pickFortyLine,
 } from '../data/fortyLines.ts';
+import {
+  canUse,
+  DECOY_DURATION_SEC,
+  EMPTY_SLOT,
+  pickUp,
+  POWER_UPS,
+  powerUpDropsForLevel,
+  SPRITZ_LENGTH_TILES,
+  tickSlot,
+  use,
+  type PowerUpId,
+  type PowerUpSlot,
+} from '../data/powerUps.ts';
 import { computeCartModifiersFromState } from '../data/sampleEffects.ts';
 import { getShoppingItemById, selectLevelShoppingItems } from '../data/shoppingList.ts';
 import type {
@@ -42,8 +55,10 @@ import type {
 import { Brandon } from '../entities/Brandon.ts';
 import { ForkliftHazard } from '../entities/ForkliftHazard.ts';
 import { SampleElder } from '../entities/SampleElder.ts';
+import { drawPowerUpIcon, PowerUpPickup } from '../entities/PowerUpPickup.ts';
 import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
 import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
+import { coneCells, douseArea } from '../systems/foam.ts';
 import { FireEngine } from '../world/FireEngine.ts';
 import { FireRenderer } from '../world/FireRenderer.ts';
 import { getLevelBlueprint, isFinalLevel } from '../world/LevelBlueprints.ts';
@@ -65,6 +80,7 @@ import {
   type LevelBlueprint,
   type LevelEnvironmentData,
   type MazeData,
+  type WorldPoint,
 } from '../world/types.ts';
 import { computePaddedCameraBounds } from './hudLayout.ts';
 import { SCENE_KEYS } from './keys.ts';
@@ -97,6 +113,13 @@ export interface WarehouseTelemetrySnapshot {
   readonly driftCount: number;
   readonly pspspsCount: number;
   readonly forkliftCount: number;
+  /** The third-slot power-up (#77). */
+  readonly powerUp: {
+    readonly tool: PowerUpId | null;
+    readonly cooldownRemaining: number;
+    readonly uses: number;
+  };
+  readonly powerUpPickups: readonly { readonly id: PowerUpId; readonly col: number; readonly row: number }[];
 }
 
 interface FloatingQuipVisual {
@@ -145,6 +168,10 @@ export class WarehouseScene extends Phaser.Scene {
   private strayCats: StrayCat[] = [];
   private sampleElders: SampleElder[] = [];
   private shoppingPickups: ShoppingItemPickup[] = [];
+  private powerUpPickups: PowerUpPickup[] = [];
+  private powerUpSlot: PowerUpSlot = EMPTY_SLOT;
+  private powerUpUses = 0;
+  private decoy: { point: WorldPoint; remainingSec: number; gfx: Phaser.GameObjects.Graphics } | null = null;
   private floatingQuips: FloatingQuipVisual[] = [];
   private readonly visitedCells = new Set<number>();
   private readonly shownLevelIntros = new Set<number>();
@@ -385,6 +412,8 @@ export class WarehouseScene extends Phaser.Scene {
     const playerPos = { x: step.x, y: step.y };
     const playerFacing = this.brandon.getFacing();
     const playerGrid = this.brandon.getGridCoord();
+    this.updatePowerUpSlot(dtSec, playerPos, playerFacing, playerGrid);
+    const decoyPoint = this.decoy?.point ?? null;
     this.recordVisitedArea(playerGrid.col, playerGrid.row);
 
     let hitByForklift = false;
@@ -396,14 +425,15 @@ export class WarehouseScene extends Phaser.Scene {
     }
 
     for (const cat of this.strayCats) {
-      cat.update(dtSec, playerPos, cartMods.hasCatnipMagnet, isSolid);
+      cat.update(dtSec, playerPos, cartMods.hasCatnipMagnet, isSolid, decoyPoint);
     }
     for (const elder of this.sampleElders) {
-      elder.update(dtSec, playerPos, playerFacing, isSolid, this.fireEngine);
+      elder.update(dtSec, playerPos, playerFacing, isSolid, this.fireEngine, decoyPoint);
     }
     for (const pickup of this.shoppingPickups) {
       pickup.update(dtSec, playerPos);
     }
+    this.updatePowerUpPickups(dtSec, playerPos);
     this.updateFloatingQuips(dtSec);
 
     this.updateCameraTarget();
@@ -485,6 +515,12 @@ export class WarehouseScene extends Phaser.Scene {
       driftCount: counts.driftCount,
       pspspsCount: counts.pspspsCount,
       forkliftCount: this.forklifts.length,
+      powerUp: {
+        tool: this.powerUpSlot.tool,
+        cooldownRemaining: Math.round(this.powerUpSlot.cooldownSec * 100) / 100,
+        uses: this.powerUpUses,
+      },
+      powerUpPickups: this.powerUpPickups.map((pickup) => ({ id: pickup.id, ...pickup.getGridCoord() })),
     };
   }
 
@@ -748,6 +784,101 @@ export class WarehouseScene extends Phaser.Scene {
         }),
       );
     }
+
+    this.spawnPowerUpPickups(pool.slice(cursor), rootRng.fork('powerups'));
+  }
+
+  /**
+   * Scatters this level's power-ups (#77) on anchors nobody else used. Their own rng fork keeps
+   * every other entity where the seed already put it; with no spare anchors, none spawn.
+   */
+  private spawnPowerUpPickups(spareAnchors: readonly GridCoord[], rng: Rng): void {
+    const anchors = rng.shuffle([...spareAnchors]);
+    const drops = powerUpDropsForLevel(this.currentLevel);
+    for (let i = 0; i < drops.length && i < anchors.length; i += 1) {
+      this.powerUpPickups.push(
+        new PowerUpPickup(this, anchors[i], drops[i], { reducedMotion: this.flags.reducedMotion }),
+      );
+    }
+  }
+
+  /** Ticks the slot and the dropped decoy, and fires the held tool on Q / F (#77). */
+  private updatePowerUpSlot(
+    dtSec: number,
+    playerPos: WorldPoint,
+    playerFacing: WorldPoint,
+    playerGrid: GridCoord,
+  ): void {
+    this.powerUpSlot = tickSlot(this.powerUpSlot, dtSec);
+
+    if (this.decoy) {
+      this.decoy.remainingSec -= dtSec;
+      if (this.decoy.remainingSec <= 0) {
+        this.clearDecoy();
+      }
+    }
+
+    const pressed = this.brandon?.consumeSlotPress() ?? false;
+    const tool = this.powerUpSlot.tool;
+    if (!pressed || tool === null || !canUse(this.powerUpSlot)) {
+      return;
+    }
+    this.powerUpSlot = use(this.powerUpSlot);
+    this.powerUpUses += 1;
+
+    if (tool === 'mini_foam_spritz') {
+      if (this.fireEngine) {
+        douseArea(
+          this.fireEngine,
+          coneCells(playerGrid, playerFacing, SPRITZ_LENGTH_TILES, (s) => (s >= 2 ? 1 : 0)),
+        );
+      }
+      eventBus.emit('FLOATING_QUIP', {
+        x: Math.round(playerPos.x),
+        y: Math.round(playerPos.y - 20),
+        text: '*pssht*',
+        accentHex: PALETTE.crtMint,
+      });
+    } else {
+      this.clearDecoy();
+      const point = { x: Math.round(playerPos.x), y: Math.round(playerPos.y) };
+      const gfx = this.add.graphics().setDepth(7);
+      drawPowerUpIcon(gfx, 'rotisserie_decoy', point.x, point.y);
+      this.decoy = { point, remainingSec: DECOY_DURATION_SEC, gfx };
+      eventBus.emit('FLOATING_QUIP', {
+        x: point.x,
+        y: point.y - 20,
+        text: 'Hot chicken, aisle wherever!',
+        accentHex: PALETTE.amberGold,
+      });
+    }
+  }
+
+  private clearDecoy(): void {
+    this.decoy?.gfx.destroy();
+    this.decoy = null;
+  }
+
+  private updatePowerUpPickups(dtSec: number, playerPos: WorldPoint): void {
+    for (const pickup of this.powerUpPickups) {
+      if (!pickup.update(dtSec, playerPos)) {
+        continue;
+      }
+      const { slot, taken } = pickUp(this.powerUpSlot, pickup.id);
+      if (!taken) {
+        continue;
+      }
+      this.powerUpSlot = slot;
+      pickup.take();
+      const at = pickup.getWorldPos();
+      eventBus.emit('FLOATING_QUIP', {
+        x: at.x,
+        y: at.y - 16,
+        text: `Q: ${POWER_UPS[pickup.id].name.toUpperCase()}`,
+        accentHex: PALETTE.crtMint,
+      });
+    }
+    this.powerUpPickups = this.powerUpPickups.filter((pickup) => !pickup.isTaken());
   }
 
   private buildAnchorPool(maze: MazeData, minCount: number, rng: Rng): GridCoord[] {
@@ -1054,7 +1185,12 @@ export class WarehouseScene extends Phaser.Scene {
       visitedTileIndices: Array.from(this.visitedCells),
       department: this.blueprint.department,
       shoppingTargets,
-      actionSnapshot: this.brandon.getActionSnapshot(),
+      actionSnapshot: {
+        ...this.brandon.getActionSnapshot(),
+        slotTool: this.powerUpSlot.tool,
+        slotCooldownRemaining: this.powerUpSlot.cooldownSec,
+        slotCooldownTotal: this.powerUpSlot.tool ? POWER_UPS[this.powerUpSlot.tool].cooldownSec : 1,
+      },
       forklifts: this.forklifts.map((forklift) => forklift.getGridCoord()),
     });
   }
@@ -1159,6 +1295,14 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   /** Test bridge only (?test=1): end the running level without playing it, for the memory soak. */
+  /** Test bridge only: moves Brandon onto the centre of a tile. */
+  debugPlacePlayerAt(col: number, row: number): void {
+    if (this.status !== 'playing') {
+      return;
+    }
+    this.brandon?.debugPlaceAt(gridToWorldCenter({ col, row }));
+  }
+
   debugEndLevel(outcome: 'clear' | 'fail'): void {
     if (this.status !== 'playing') {
       return;
@@ -1422,6 +1566,14 @@ export class WarehouseScene extends Phaser.Scene {
       pickup.destroy();
     }
     this.shoppingPickups = [];
+
+    for (const pickup of this.powerUpPickups) {
+      pickup.destroy();
+    }
+    this.powerUpPickups = [];
+    this.powerUpSlot = EMPTY_SLOT;
+    this.powerUpUses = 0;
+    this.clearDecoy();
 
     this.brandon?.destroy();
     this.brandon = null;

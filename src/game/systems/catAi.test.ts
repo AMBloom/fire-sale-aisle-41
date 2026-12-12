@@ -11,6 +11,7 @@ import {
   CAT_WANDER_SPEED,
   CATNIP_MAGNET_RADIUS_PX,
   createCatAiState,
+  DECOY_MAGNET_RADIUS_PX,
   stepCatAi,
   triggerCatPspspsLure,
 } from './catAi.ts';
@@ -189,6 +190,58 @@ describe('catAi', () => {
     expect(nearRes.mode).toBe('lured');
     expect(nearRes.movedDistancePx).toBeCloseTo(CAT_LURED_SPEED * 0.1, 3);
     expect(nearState.lureTimerSec).toBeGreaterThanOrEqual(0.3);
+  });
+
+  it('lures toward a Rotisserie Decoy inside its radius, not beyond it (#77)', () => {
+    const rng = new Rng(515);
+    const far = createCatAiState({ x: 100, y: 100 }, rng);
+    far.mode = 'loaf';
+    far.modeTimerSec = 5;
+    const farRes = stepCatAi(far, {
+      dtSec: 0.1,
+      playerX: 2000,
+      playerY: 2000,
+      hasCatnipMagnet: false,
+      decoyPoint: { x: 100 + DECOY_MAGNET_RADIUS_PX + 5, y: 100 },
+      isSolid: NO_WALLS,
+      rng,
+    });
+    expect(farRes.mode).toBe('loaf');
+
+    const near = createCatAiState({ x: 100, y: 100 }, rng);
+    near.mode = 'loaf';
+    near.modeTimerSec = 5;
+    const nearRes = stepCatAi(near, {
+      dtSec: 0.1,
+      playerX: 2000,
+      playerY: 2000,
+      hasCatnipMagnet: false,
+      decoyPoint: { x: 100 + DECOY_MAGNET_RADIUS_PX - 10, y: 100 },
+      isSolid: NO_WALLS,
+      rng,
+    });
+    expect(nearRes.mode).toBe('lured');
+    expect(nearRes.x).toBeGreaterThan(100);
+    expect(near.lureTargetX).toBe(100 + DECOY_MAGNET_RADIUS_PX - 10);
+    expect(DECOY_MAGNET_RADIUS_PX).toBeLessThan(CATNIP_MAGNET_RADIUS_PX);
+  });
+
+  it('follows the catnip magnet over a decoy when both are in range', () => {
+    const rng = new Rng(525);
+    const state = createCatAiState({ x: 500, y: 500 }, rng);
+    state.mode = 'loaf';
+    state.modeTimerSec = 5;
+    stepCatAi(state, {
+      dtSec: 0.1,
+      playerX: 400,
+      playerY: 500,
+      hasCatnipMagnet: true,
+      decoyPoint: { x: 600, y: 500 },
+      isSolid: NO_WALLS,
+      rng,
+    });
+    expect(state.lureTargetX).toBe(400);
+    expect(state.x).toBeLessThan(500);
   });
 
   it('tracks paw print cadence every CAT_PAW_STEP_PX and rescues on overlap', () => {

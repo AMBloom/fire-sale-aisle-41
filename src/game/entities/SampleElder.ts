@@ -6,6 +6,7 @@ import { ANIM_KEYS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import { rollSampleEffect } from '../data/sampleEffects.ts';
 import { isBoxColliding, type SolidTileLookup } from '../systems/cartPhysics.ts';
+import { coneCells, douseArea, radiusCells } from '../systems/foam.ts';
 import type { FireEngine } from '../world/FireEngine.ts';
 import {
   GREYBOX_TEXTURES,
@@ -125,6 +126,7 @@ export class SampleElder {
     playerFacing: WorldPoint,
     isSolid: SolidTileLookup,
     fireEngine: FireEngine,
+    decoyPoint: WorldPoint | null = null,
   ): void {
     if (this.destroyed) {
       return;
@@ -138,7 +140,8 @@ export class SampleElder {
     this.eagerLureRemainingSec = Math.max(0, this.eagerLureRemainingSec - dt);
 
     if (this.pursuitRemainingSec > 0 && this.stunSec <= 0) {
-      this.moveToward(playerPos, PURSUIT_SPEED_PX_SEC * dt, isSolid);
+      // A dropped Rotisserie Decoy (#77) outranks Brandon while it lasts.
+      this.moveToward(decoyPoint ?? playerPos, PURSUIT_SPEED_PX_SEC * dt, isSolid);
     } else if (this.eagerLureRemainingSec > 0 && !this.served && this.eagerTarget !== null) {
       this.moveToward(this.eagerTarget, LURE_SPEED_PX_SEC * dt, isSolid);
     }
@@ -303,31 +306,12 @@ export class SampleElder {
   }
 
   private applyFoamBlast(playerPos: WorldPoint, playerFacing: WorldPoint, fireEngine: FireEngine): void {
+    // 1-tile radius around Brandon, plus a ~5-tile corridor ahead with 1-tile perpendicular spread.
     const origin = worldToGrid(playerPos);
-
-    // 1-tile radius around Brandon
-    for (let dr = -1; dr <= 1; dr += 1) {
-      for (let dc = -1; dc <= 1; dc += 1) {
-        fireEngine.setWet(origin.col + dc, origin.row + dr);
-      }
-    }
-
-    // ~5-tile corridor ahead of Brandon's facing with 1-tile perpendicular spread
-    const fMag = Math.hypot(playerFacing.x, playerFacing.y);
-    const fx = fMag > 1e-5 ? playerFacing.x / fMag : 0;
-    const fy = fMag > 1e-5 ? playerFacing.y / fMag : 1;
-    const perpX = -fy;
-    const perpY = fx;
-
-    for (let step = 0; step <= FOAM_CORRIDOR_STEPS; step += 1) {
-      const centerCol = origin.col + fx * step;
-      const centerRow = origin.row + fy * step;
-      for (let spread = -1; spread <= 1; spread += 1) {
-        const col = Math.round(centerCol + perpX * spread);
-        const row = Math.round(centerRow + perpY * spread);
-        fireEngine.setWet(col, row);
-      }
-    }
+    douseArea(fireEngine, [
+      ...radiusCells(origin, 1),
+      ...coneCells(origin, playerFacing, FOAM_CORRIDOR_STEPS, () => 1),
+    ]);
   }
 
   private moveToward(target: WorldPoint, maxDistPx: number, isSolid: SolidTileLookup): void {

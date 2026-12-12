@@ -30,9 +30,9 @@ export const PAUSE_BUTTON_H = 24;
 
 // Region 4: Bottom-Left Cooldown Bars
 export const COOLDOWN_X = 10;
-export const COOLDOWN_Y = 486;
+export const COOLDOWN_Y = 468;
 export const COOLDOWN_W = 236;
-export const COOLDOWN_H = 46;
+export const COOLDOWN_H = 64;
 
 // Region 5: Bottom-Right Audio Control Pill
 export const AUDIO_PILL_X = 726;

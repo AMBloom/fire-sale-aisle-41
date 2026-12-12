@@ -8,6 +8,8 @@ export const CAT_DASH_SPEED = 132;
 export const CAT_LURED_SPEED = 156;
 export const CAT_PICKUP_RADIUS_PX = 24;
 export const CATNIP_MAGNET_RADIUS_PX = 10 * TILE_SIZE;
+/** A Rotisserie Decoy (#77) pulls cats from a shorter range than the Catnip Gouda. */
+export const DECOY_MAGNET_RADIUS_PX = 6 * TILE_SIZE;
 export const CAT_PAW_STEP_PX = 14;
 
 const SUBSTEP_MAX_PX = 4;
@@ -49,6 +51,8 @@ export interface CatAiStepContext {
   readonly playerX: number;
   readonly playerY: number;
   readonly hasCatnipMagnet: boolean;
+  /** A dropped Rotisserie Decoy, if one is out (#77). */
+  readonly decoyPoint?: WorldPoint | null;
   readonly isSolid: SolidTileLookup;
   readonly rng: Rng;
 }
@@ -365,6 +369,18 @@ export function stepCatAi(state: CatAiState, ctx: CatAiStepContext): CatStepResu
     state.lureTargetX = ctx.playerX;
     state.lureTargetY = ctx.playerY;
   }
+  // The player's catnip wins; otherwise a nearby decoy lures the cat the same way.
+  const decoy = ctx.decoyPoint ?? null;
+  const decoyActive =
+    !magnetActive &&
+    decoy !== null &&
+    Math.hypot(decoy.x - state.x, decoy.y - state.y) <= DECOY_MAGNET_RADIUS_PX;
+  if (decoyActive) {
+    state.mode = 'lured';
+    state.lureTimerSec = Math.max(state.lureTimerSec, MAGNET_REFRESH_SEC);
+    state.lureTargetX = decoy.x;
+    state.lureTargetY = decoy.y;
+  }
 
   const prevX = state.x;
   const prevY = state.y;
@@ -375,7 +391,7 @@ export function stepCatAi(state: CatAiState, ctx: CatAiStepContext): CatStepResu
     state.lureTimerSec = Math.max(0, state.lureTimerSec - ctx.dtSec);
     stepLuredMovement(state, targetX, targetY, ctx.dtSec, ctx.isSolid);
 
-    if (state.lureTimerSec <= 0 && !magnetActive) {
+    if (state.lureTimerSec <= 0 && !magnetActive && !decoyActive) {
       chooseNextFreeMode(state, ctx.isSolid, ctx.rng, false);
     }
   } else if (state.mode === 'loaf') {

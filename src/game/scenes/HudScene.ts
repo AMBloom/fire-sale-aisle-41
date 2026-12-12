@@ -6,6 +6,7 @@ import { store, type ActiveSampleModifier } from '../../state/store.ts';
 import { SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import type { HudShoppingTargetView, MinimapSnapshot } from '../data/types.ts';
+import { POWER_UPS } from '../data/powerUps.ts';
 import { FIRE_CODE, TILE_CODE, type PlayerActionSnapshot } from '../world/types.ts';
 import {
   AUDIO_PILL_DEBUG_Y,
@@ -78,6 +79,9 @@ const DEFAULT_ACTION_SNAPSHOT: PlayerActionSnapshot = {
   isDrifting: false,
   pspspsCooldownRemaining: 0,
   pspspsCooldownTotal: 1,
+  slotTool: null,
+  slotCooldownRemaining: 0,
+  slotCooldownTotal: 1,
 };
 
 function clamp01(value: number): number {
@@ -162,6 +166,7 @@ export class HudScene extends Phaser.Scene {
   private cooldownBarsGfx: Phaser.GameObjects.Graphics | null = null;
   private driftLabelText: Phaser.GameObjects.Text | null = null;
   private pspspsLabelText: Phaser.GameObjects.Text | null = null;
+  private slotLabelText: Phaser.GameObjects.Text | null = null;
 
   // Bottom-Right Audio Control Pill objects
   private audioPillContainer: Phaser.GameObjects.Container | null = null;
@@ -446,6 +451,16 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(51);
 
+    this.slotLabelText = this.add
+      .text(COOLDOWN_X + 10, COOLDOWN_Y + 45, 'Q: --', {
+        fontFamily: MONO_FONT,
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: PALETTE.steelMid,
+      })
+      .setOrigin(0, 0)
+      .setDepth(51);
+
     this.cooldownBarsGfx = this.add.graphics().setDepth(51);
   }
 
@@ -577,6 +592,7 @@ export class HudScene extends Phaser.Scene {
     this.cooldownBarsGfx?.setVisible(showBottomPanels);
     this.driftLabelText?.setVisible(showBottomPanels);
     this.pspspsLabelText?.setVisible(showBottomPanels);
+    this.slotLabelText?.setVisible(showBottomPanels);
     this.audioPillContainer?.setVisible(showBottomPanels);
     this.pauseBtnContainer?.setVisible(showBottomPanels);
   }
@@ -1044,6 +1060,29 @@ export class HudScene extends Phaser.Scene {
 
     this.drawSingleCooldownBar(gfx, COOLDOWN_BAR_X, COOLDOWN_Y + 27, psRatio, psColor, psReady);
     this.pspspsLabelText?.setColor(psReady ? PALETTE.crtMint : PALETTE.steelMid);
+
+    // Q: <TOOL> bar for the power-up slot (#77); dimmed and empty until a pickup fills it.
+    const tool = action.slotTool;
+    const slotLabel = tool ? `Q: ${POWER_UPS[tool].shortLabel}` : 'Q: --';
+    if (this.slotLabelText && this.slotLabelText.text !== slotLabel) {
+      this.slotLabelText.setText(slotLabel);
+    }
+    const slotReady = tool !== null && action.slotCooldownRemaining <= 0;
+    const slotRatio =
+      tool === null
+        ? 0
+        : slotReady
+          ? 1
+          : clamp01(action.slotCooldownRemaining / Math.max(0.01, action.slotCooldownTotal));
+    this.drawSingleCooldownBar(
+      gfx,
+      COOLDOWN_BAR_X,
+      COOLDOWN_Y + 45,
+      slotRatio,
+      slotReady ? PALETTE.paperWhite : PALETTE.steelLight,
+      slotReady,
+    );
+    this.slotLabelText?.setColor(slotReady ? PALETTE.paperWhite : PALETTE.steelMid);
   }
 
   private drawSingleCooldownBar(
@@ -1103,6 +1142,7 @@ export class HudScene extends Phaser.Scene {
     this.cooldownBarsGfx = null;
     this.driftLabelText = null;
     this.pspspsLabelText = null;
+    this.slotLabelText = null;
     this.audioPillContainer = null;
     this.audioMasterText = null;
     this.audioMusicText = null;

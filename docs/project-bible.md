@@ -37,6 +37,7 @@ Keyboard covers the complete gameplay loop; mouse clicks work across menus, paus
 | **Move / Steer Cart** | `Arrow Keys` | `W A S D` | 8-directional movement with subtle cart momentum and corner-slide assist around rack ends. |
 | **Cart Drift / Shove** | `Space` | `Z` | Short forward speed burst + powerslide around pallet corners (~0.45s burst, ~2.5s cooldown) with an 8-bit squeaky front-left wheel SFX. Can nudge past pursuing sample elders. |
 | **Pspsps Cat Call** | `E` | `Shift` / `X` | Emits an animated `pspsps...` pixel sound ring (~6-tile radius, ~4.0s cooldown). Pings nearby stray cats on the minimap and lures them toward Brandon—at the risk of briefly attracting nearby Free Sample elders. |
+| **Power-Up (Slot 3)** | `Q` | `F` | Fires the power-up picked up off the floor (#77, ~10s cooldown, reusable all level; one held at a time, a different pickup swaps it). **Rotisserie Decoy** (from Level 2) drops a hot chicken for ~5s that pursuing Sample Elders chase instead of Brandon and that lures stray cats within ~6 tiles. **Mini Foam Spritz** (from Level 3) foams a 3-tile cone ahead of the cart. No drops on Level 1. |
 | **Confirm / Advance Dialogue** | `Enter` | `Space` / Click | Advances retro dialogue modals and confirms menu selections. |
 | **Pause / Menu** | `Esc` | `P` | Opens Pause overlay (Resume, Restart Level, Unlocked Level Select, Audio Mix/Mute, Controls). |
 
@@ -152,7 +153,7 @@ Calibrated directly to Brandon's visual reference photos so sub-agents and artis
   * *Top-Left:* Brandon pixel portrait + Member Badge, Level/Department name, Score, and `Cats Rescued [0/3]` icons.
   * *Top-Center:* Compact yellow notepad strip showing current target Shopping List item(s) (strikethrough animation on pickup) + active Free Sample buff/nerf timer pills.
   * *Top-Right:* Compact **Store Directory Minimap** (explored cart grooves, pulsing red fire frontier, cake beacon, temporary `Pspsps` cat pings) + Pause/Mute buttons.
-  * *Bottom-Left:* Cooldown indicators for `SPACE: Drift` and `E: Pspsps`.
+  * *Bottom-Left:* Cooldown indicators for `SPACE: Drift`, `E: Pspsps` and `Q: <power-up>` (dimmed `Q: --` until a pickup fills the slot).
 * **Retro Dialogue & Intercom (`DialogueScene.ts`):** Double-bordered pixel dialogue box (Pokémon/Animal Crossing aesthetic) with typewriter text blips and a `48×48` animated speaker portrait (Forty on green CRT scanlines or a smiling Free Sample elder).
 * **Thermal Receipt Endgame (`EndScene.ts`):**
   * Scrolls down from the top of the viewport with synthesized dot-matrix printer SFX.

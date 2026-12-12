@@ -13,6 +13,7 @@ import {
   computeExecutiveRank,
   formatShareableReceiptText,
   isBirthdayNoteUnlocked,
+  RECEIPT_LINE_WIDTH,
   type ReceiptFormatInput,
   type ThermalReceiptLine,
 } from '../data/receiptFormatter.ts';
@@ -21,6 +22,9 @@ import { SCENE_KEYS } from './keys.ts';
 import { copyTextToClipboard } from '../../util/clipboard.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
+const RECEIPT_MAX_FONT_PX = 11;
+/** Horizontal padding between the receipt paper's edge and its text, on each side. */
+const RECEIPT_TEXT_INSET_PX = 16;
 const PRINT_TICK_MS = 55;
 
 interface FooterActionButton {
@@ -198,11 +202,11 @@ export class EndScene extends Phaser.Scene {
       hasCompletedCampaign: store.hasCompletedCampaign,
     };
     this.receiptInput = receiptInput;
-    this.receiptLines = buildThermalReceiptLines(receiptInput);
 
     const birthdayUnlocked = isBirthdayNoteUnlocked(receiptInput);
     this.receiptCx = birthdayUnlocked ? 416 : 500;
     this.receiptW = birthdayUnlocked ? 388 : 428;
+    this.receiptLines = buildThermalReceiptLines(receiptInput, this.measureReceiptLineWidth());
 
     this.buildBackdrop();
     this.buildLeftFlank(receiptInput);
@@ -370,6 +374,24 @@ export class EndScene extends Phaser.Scene {
       .setDepth(5);
   }
 
+  /**
+   * How many receipt characters fit across the paper's text area, measured in the font actually in
+   * use (Courier New falls back to other monospace fonts on some systems). Measures the larger,
+   * 11px size; the 10px size used on long receipts is narrower, so it fits too.
+   */
+  private measureReceiptLineWidth(): number {
+    const sample = 'M'.repeat(40);
+    const probe = this.add.text(0, 0, sample, {
+      fontFamily: MONO_FONT,
+      fontSize: `${RECEIPT_MAX_FONT_PX}px`,
+      fontStyle: 'bold',
+    });
+    const charW = probe.width / sample.length;
+    probe.destroy();
+    const textAreaW = this.receiptW - RECEIPT_TEXT_INSET_PX * 2;
+    return charW > 0 ? Math.floor(textAreaW / charW) : RECEIPT_LINE_WIDTH;
+  }
+
   private buildReceiptPaper(): void {
     this.paperGfx = this.add.graphics().setDepth(4);
 
@@ -378,9 +400,8 @@ export class EndScene extends Phaser.Scene {
     this.lineStepPx = Math.max(11, Math.min(15, Math.floor(maxBodyH / totalLines)));
     this.receiptHeaderH = 18;
 
-    const textLeftX = Math.round(this.receiptCx - this.receiptW / 2) + 16;
-    const textWrapW = this.receiptW - 32;
-    const fontSizePx = this.lineStepPx >= 14 ? 11 : 10;
+    const textLeftX = Math.round(this.receiptCx - this.receiptW / 2) + RECEIPT_TEXT_INSET_PX;
+    const fontSizePx = this.lineStepPx >= 14 ? RECEIPT_MAX_FONT_PX : 10;
 
     for (let i = 0; i < this.receiptLines.length; i += 1) {
       const line = this.receiptLines[i];
@@ -430,7 +451,6 @@ export class EndScene extends Phaser.Scene {
           fontStyle,
           color,
           align,
-          wordWrap: line.style === 'disclaimer' ? { width: textWrapW } : undefined,
         })
         .setOrigin(originX, 0)
         .setDepth(6)

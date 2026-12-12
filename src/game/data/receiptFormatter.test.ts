@@ -3,6 +3,7 @@ import type { ReceiptTelemetry } from '../../state/store.ts';
 import {
   BIRTHDAY_NOTE_LINES,
   RECEIPT_LEGAL_DISCLAIMER,
+  RECEIPT_LINE_WIDTH,
   buildThermalReceiptLines,
   computeExecutiveRank,
   formatShareableReceiptText,
@@ -10,6 +11,7 @@ import {
   isBirthdayNoteUnlocked,
   type ReceiptFormatInput,
 } from './receiptFormatter.ts';
+import { SHOPPING_LIST_ITEMS } from './shoppingList.ts';
 
 function makeTelemetry(overrides: Partial<ReceiptTelemetry> = {}): ReceiptTelemetry {
   return {
@@ -35,6 +37,9 @@ function makeInput(overrides: Partial<ReceiptFormatInput> = {}): ReceiptFormatIn
     ...overrides,
   };
 }
+
+/** Content tests use a line wide enough that nothing wraps, so they check text, not layout. */
+const WIDE_ENOUGH_FOR_ANY_LINE = 80;
 
 describe('receiptFormatter', () => {
   describe('computeExecutiveRank', () => {
@@ -153,6 +158,7 @@ describe('receiptFormatter', () => {
             fireDamageLiability: 0,
           }),
         }),
+        WIDE_ENOUGH_FOR_ANY_LINE,
       );
 
       const texts = lines.map((line) => line.text);
@@ -193,6 +199,7 @@ describe('receiptFormatter', () => {
             fireDamageLiability: 7_250_000.5,
           }),
         }),
+        WIDE_ENOUGH_FOR_ANY_LINE,
       );
 
       const texts = lines.map((line) => line.text);
@@ -215,6 +222,73 @@ describe('receiptFormatter', () => {
       expect(texts).toContain('STATUS: CASHED OUT IN AISLE 2');
       expect(texts).toContain('EST. FIRE LIABILITY ....... $4,100,000.00');
       expect(formatUsd(4100000)).toBe('$4,100,000.00');
+    });
+  });
+
+  describe('buildThermalReceiptLines line width', () => {
+    // A long receipt (many items, big numbers, longest rank) and the empty-cart one, whose subtotal
+    // line is the longest free text on any receipt.
+    const receipts: Array<[string, ReceiptFormatInput]> = [
+      [
+        'victory, every item',
+        makeInput({
+          mode: 'victory',
+          level: 7,
+          score: 999_999,
+          collectedItemIds: SHOPPING_LIST_ITEMS.map((item) => item.id),
+          telemetry: makeTelemetry({
+            totalCatsRescued: 41,
+            samplesSurvived: 41,
+            footageDrifted: 99_999.9,
+            retriesUsed: 99,
+            fireDamageLiability: 987_654_321.99,
+          }),
+          hasCompletedCampaign: true,
+        }),
+      ],
+      [
+        'toasted, empty cart',
+        makeInput({ mode: 'toasted', level: 4, cause: 'cake_burned', collectedItemIds: [] }),
+      ],
+      ['cashout', makeInput({ mode: 'cashout', level: 1, collectedItemIds: [] })],
+    ];
+    // 44 is the default; 53 and 60 are what EndScene measures for the 388 px and 428 px papers.
+    const widths = [RECEIPT_LINE_WIDTH, 53, 60, 30];
+
+    for (const [name, input] of receipts) {
+      for (const width of widths) {
+        it(`${name}: every line fits in ${width} characters`, () => {
+          const lines = buildThermalReceiptLines(input, width);
+          const tooLong = lines.filter((line) => line.text.length > width).map((line) => line.text);
+          expect(tooLong).toEqual([]);
+        });
+      }
+    }
+
+    it('wraps a long line onto extra lines in the same style without losing words', () => {
+      const input = makeInput({ mode: 'toasted', level: 4, collectedItemIds: [] });
+      const narrow = buildThermalReceiptLines(input, RECEIPT_LINE_WIDTH);
+      const subtotal = 'SUBTOTAL (OBSCURE BULK GOODS): $0.00 (NO ITEMS SCANNED)';
+      const start = narrow.findIndex((line) => line.text.startsWith('SUBTOTAL'));
+      expect(start).toBeGreaterThanOrEqual(0);
+      const wrapped = narrow.slice(start, start + 2);
+      expect(wrapped.map((line) => line.style)).toEqual(['total', 'total']);
+      expect(wrapped.map((line) => line.text).join(' ')).toBe(subtotal);
+    });
+
+    it('sizes dividers to the width it is given', () => {
+      const lines = buildThermalReceiptLines(makeInput(), 53);
+      const dividers = lines.filter((line) => line.style === 'divider');
+      expect(dividers.length).toBeGreaterThan(0);
+      for (const divider of dividers) {
+        expect(divider.text).toHaveLength(53);
+      }
+    });
+
+    it('defaults to RECEIPT_LINE_WIDTH', () => {
+      expect(buildThermalReceiptLines(makeInput())).toEqual(
+        buildThermalReceiptLines(makeInput(), RECEIPT_LINE_WIDTH),
+      );
     });
   });
 

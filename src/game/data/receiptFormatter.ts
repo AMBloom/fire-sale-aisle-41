@@ -34,7 +34,7 @@ export const BIRTHDAY_NOTE_LINES: readonly string[] = [
   '— Andrew & Melinda',
 ] as const;
 
-const RECEIPT_LINE_WIDTH = 44;
+export const RECEIPT_LINE_WIDTH = 44;
 const DEFAULT_FIRE_LIABILITY_USD = 4_100_000;
 
 function formatWithCommas(integerPart: string): string {
@@ -132,11 +132,55 @@ export function isBirthdayNoteUnlocked(
 /**
  * Builds stylized thermal receipt lines for `EndScene`'s rolling printer reveal.
  */
-export function buildThermalReceiptLines(input: ReceiptFormatInput): readonly ThermalReceiptLine[] {
+/**
+ * Splits text into lines of at most `width` characters, breaking at spaces where it can and mid-word
+ * only when a single word is longer than the line.
+ */
+function wrapToWidth(text: string, width: number): string[] {
+  if (text.length <= width) {
+    return [text];
+  }
+  const out: string[] = [];
+  let current = '';
+  for (const word of text.split(' ')) {
+    let rest = word;
+    while (rest.length > width) {
+      if (current !== '') {
+        out.push(current);
+        current = '';
+      }
+      out.push(rest.slice(0, width));
+      rest = rest.slice(width);
+    }
+    if (current === '') {
+      current = rest;
+    } else if (current.length + 1 + rest.length <= width) {
+      current = `${current} ${rest}`;
+    } else {
+      out.push(current);
+      current = rest;
+    }
+  }
+  if (current !== '') {
+    out.push(current);
+  }
+  return out;
+}
+
+/**
+ * Builds the on-screen thermal receipt. Every returned line is at most `lineWidth` characters:
+ * dividers and dotted rows are sized to it, and any longer line is wrapped onto extra lines with the
+ * same style. EndScene passes the width that fits its paper; the default keeps the classic 44.
+ */
+export function buildThermalReceiptLines(
+  input: ReceiptFormatInput,
+  lineWidth: number = RECEIPT_LINE_WIDTH,
+): readonly ThermalReceiptLine[] {
+  const width = Math.max(1, Math.floor(lineWidth));
   const rank = computeExecutiveRank(input);
   const items = resolveCollectedItems(input.collectedItemIds);
-  const divider = '-'.repeat(RECEIPT_LINE_WIDTH);
-  const doubleDivider = '='.repeat(RECEIPT_LINE_WIDTH);
+  const divider = '-'.repeat(width);
+  const doubleDivider = '='.repeat(width);
 
   const lines: ThermalReceiptLine[] = [
     { text: 'WHOLESALE CLUB #41 // AISLE 41', style: 'header' },
@@ -162,12 +206,12 @@ export function buildThermalReceiptLines(input: ReceiptFormatInput): readonly Th
     for (const item of items) {
       subtotal += item.priceUsd;
       lines.push({
-        text: formatDottedRow(item.shortLabel.toUpperCase(), formatUsd(item.priceUsd)),
+        text: formatDottedRow(item.shortLabel.toUpperCase(), formatUsd(item.priceUsd), width),
         style: 'item',
       });
     }
     lines.push({
-      text: formatDottedRow('SUBTOTAL (OBSCURE BULK GOODS)', formatUsd(subtotal)),
+      text: formatDottedRow('SUBTOTAL (OBSCURE BULK GOODS)', formatUsd(subtotal), width),
       style: 'total',
     });
   }
@@ -212,7 +256,7 @@ export function buildThermalReceiptLines(input: ReceiptFormatInput): readonly Th
   lines.push({ text: divider, style: 'divider' });
   lines.push({ text: RECEIPT_LEGAL_DISCLAIMER, style: 'disclaimer' });
 
-  return lines;
+  return lines.flatMap((line) => wrapToWidth(line.text, width).map((text) => ({ text, style: line.style })));
 }
 
 /**

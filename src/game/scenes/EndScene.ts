@@ -13,7 +13,9 @@ import {
   computeExecutiveRank,
   formatShareableReceiptText,
   isBirthdayNoteUnlocked,
+  RECEIPT_BODY_H,
   RECEIPT_LINE_WIDTH,
+  RECEIPT_MIN_LINE_STEP,
   type ReceiptFormatInput,
   type ThermalReceiptLine,
 } from '../data/receiptFormatter.ts';
@@ -392,8 +394,7 @@ export class EndScene extends Phaser.Scene {
     this.paperGfx = this.add.graphics().setDepth(4);
 
     const totalLines = Math.max(1, this.receiptLines.length);
-    const maxBodyH = 408;
-    this.lineStepPx = Math.max(11, Math.min(15, Math.floor(maxBodyH / totalLines)));
+    this.lineStepPx = Math.max(RECEIPT_MIN_LINE_STEP, Math.min(15, Math.floor(RECEIPT_BODY_H / totalLines)));
     this.receiptHeaderH = 18;
 
     const textLeftX = Math.round(this.receiptCx - this.receiptW / 2) + RECEIPT_TEXT_INSET_PX;

@@ -35,6 +35,10 @@ export const BIRTHDAY_NOTE_LINES: readonly string[] = [
 ] as const;
 
 export const RECEIPT_LINE_WIDTH = 44;
+
+/** The paper's printable height in px, and the tightest line spacing it squeezes to (EndScene). */
+export const RECEIPT_BODY_H = 408;
+export const RECEIPT_MIN_LINE_STEP = 11;
 const DEFAULT_FIRE_LIABILITY_USD = 4_100_000;
 
 function formatWithCommas(integerPart: string): string {

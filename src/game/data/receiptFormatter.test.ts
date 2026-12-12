@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { ReceiptTelemetry } from '../../state/store.ts';
 import {
   BIRTHDAY_NOTE_LINES,
+  RECEIPT_BODY_H,
   RECEIPT_LEGAL_DISCLAIMER,
   RECEIPT_LINE_WIDTH,
+  RECEIPT_MIN_LINE_STEP,
   buildThermalReceiptLines,
   computeExecutiveRank,
   formatShareableReceiptText,
@@ -42,6 +44,22 @@ function makeInput(overrides: Partial<ReceiptFormatInput> = {}): ReceiptFormatIn
 const WIDE_ENOUGH_FOR_ANY_LINE = 80;
 
 describe('receiptFormatter', () => {
+  it('fits a run that collected the whole catalogue on the paper (#78)', () => {
+    // Retries spawn fresh items, so one run can collect every item; the longest receipt is a
+    // toasted one, which adds an incident line.
+    const lines = buildThermalReceiptLines(
+      makeInput({
+        mode: 'toasted',
+        level: 7,
+        cause: 'cake_burned',
+        score: 999_999,
+        collectedItemIds: SHOPPING_LIST_ITEMS.map((item) => item.id),
+        telemetry: makeTelemetry({ totalCatsRescued: 99, samplesSurvived: 99, retriesUsed: 99 }),
+      }),
+    );
+    expect(lines.length).toBeLessThanOrEqual(Math.floor(RECEIPT_BODY_H / RECEIPT_MIN_LINE_STEP));
+  });
+
   describe('computeExecutiveRank', () => {
     it('awards Executive Flame-Walker on victory with >=12 cats and <=2 retries', () => {
       const rank = computeExecutiveRank(

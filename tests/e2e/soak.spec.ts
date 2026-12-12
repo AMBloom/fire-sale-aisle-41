@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
+import { LEVEL_BLUEPRINTS } from '../../src/game/world/LevelBlueprints.ts';
 
 // Memory soak (#38): play every level with retries through the ?test=1 bridge and check that event
 // listeners, textures and WarehouseScene display objects never grow. Counts are not bytes: this
@@ -8,7 +9,7 @@ import type { FireSaleTestBridge } from '../../src/app/testBridge.ts';
 
 type Memory = FireSaleTestBridge['memory'];
 
-const LEVEL_COUNT = 7;
+const LEVEL_COUNT = LEVEL_BLUEPRINTS.length;
 // Long enough for a retry's floating quip (2.1 s) to expire and be destroyed.
 const SETTLE_TIMEOUT_MS = 6_000;
 

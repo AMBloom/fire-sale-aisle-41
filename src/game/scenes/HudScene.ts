@@ -7,6 +7,32 @@ import { SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import type { HudShoppingTargetView, MinimapSnapshot } from '../data/types.ts';
 import { FIRE_CODE, TILE_CODE, type PlayerActionSnapshot } from '../world/types.ts';
+import {
+  AUDIO_PILL_DEBUG_Y,
+  AUDIO_PILL_H,
+  AUDIO_PILL_W,
+  AUDIO_PILL_X,
+  AUDIO_PILL_Y,
+  COOLDOWN_H,
+  COOLDOWN_W,
+  COOLDOWN_X,
+  COOLDOWN_Y,
+  MEMBER_H,
+  MEMBER_W,
+  MEMBER_X,
+  MEMBER_Y,
+  MINIMAP_PANEL_H,
+  MINIMAP_PANEL_W,
+  MINIMAP_PANEL_X,
+  MINIMAP_PANEL_Y,
+  NOTEPAD_CX,
+  NOTEPAD_H,
+  NOTEPAD_W,
+  NOTEPAD_X,
+  NOTEPAD_Y,
+  PAUSE_BUTTON_GAP,
+  PAUSE_BUTTON_H,
+} from './hudLayout.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -17,18 +43,7 @@ const MINIMAP_PULSE_INTERVAL_SEC = 0.2;
 const SAMPLE_PILL_UPDATE_INTERVAL_SEC = 0.1;
 const MAX_SAMPLE_PILLS = 6;
 
-// Region 1: Top-Left Member Panel
-const MEMBER_X = 10;
-const MEMBER_Y = 8;
-const MEMBER_W = 274;
-const MEMBER_H = 80;
-
-// Region 2: Top-Center Legal Notepad & Active Sample Pills
-const NOTEPAD_CX = 492;
-const NOTEPAD_W = 290;
-const NOTEPAD_H = 52;
-const NOTEPAD_X = Math.round(NOTEPAD_CX - NOTEPAD_W / 2); // 347
-const NOTEPAD_Y = 8;
+// Region 2 extras: Active Sample Pills under the notepad
 const SAMPLE_AREA_MIN_X = 294;
 const SAMPLE_AREA_MAX_X = 758;
 const SAMPLE_PILLS_Y = 66;
@@ -36,29 +51,16 @@ const SAMPLE_PILL_W = 144;
 const SAMPLE_PILL_H = 24;
 const SAMPLE_PILL_GAP = 8;
 
-// Region 3: Top-Right Store Directory Minimap
-const MINIMAP_PANEL_X = 766;
-const MINIMAP_PANEL_Y = 8;
-const MINIMAP_PANEL_W = 184;
-const MINIMAP_PANEL_H = 156;
+// Region 3 extras: minimap viewport inside its panel
 const MINIMAP_VIEW_X = 770;
 const MINIMAP_VIEW_Y = 28;
 const MINIMAP_VIEW_W = 176;
 const MINIMAP_VIEW_H = 132;
 
-// Region 4: Bottom-Left Cooldown Bars
-const COOLDOWN_X = 10;
-const COOLDOWN_Y = 486;
-const COOLDOWN_W = 236;
-const COOLDOWN_H = 46;
+// Region 4 extras: cooldown bars inside their panel
 const COOLDOWN_BAR_X = 112;
 const COOLDOWN_BAR_W = 124;
 const COOLDOWN_BAR_H = 10;
-
-// Region 5: Bottom-Right Audio Control Pill
-const AUDIO_PILL_X = 726;
-const AUDIO_PILL_W = 224;
-const AUDIO_PILL_H = 34;
 
 const DEFAULT_DEPARTMENTS: Readonly<Record<number, string>> = {
   1: 'Produce & Entry',
@@ -406,9 +408,9 @@ export class HudScene extends Phaser.Scene {
 
   private buildPauseButton(): void {
     const btnX = MINIMAP_PANEL_X;
-    const btnY = MINIMAP_PANEL_Y + MINIMAP_PANEL_H + 6;
+    const btnY = MINIMAP_PANEL_Y + MINIMAP_PANEL_H + PAUSE_BUTTON_GAP;
     const btnW = MINIMAP_PANEL_W;
-    const btnH = 24;
+    const btnH = PAUSE_BUTTON_H;
 
     const container = this.add.container(btnX, btnY).setDepth(52);
     const frameGfx = this.add.graphics();
@@ -469,7 +471,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private buildAudioPill(): void {
-    const pillY = this.flags.debug ? 472 : 498;
+    const pillY = this.flags.debug ? AUDIO_PILL_DEBUG_Y : AUDIO_PILL_Y;
     const container = this.add.container(AUDIO_PILL_X, pillY).setDepth(52);
 
     const frameGfx = this.add.graphics();

@@ -45,6 +45,13 @@ export interface FireSaleTestBridge {
   readonly activeSampleIds: readonly string[];
   readonly dialogueActive: boolean;
   readonly hudActive: boolean;
+  /** The warehouse camera's scroll bounds in world px, or null outside a level (#20). */
+  readonly cameraBounds: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  } | null;
   readonly pauseActive: boolean;
   readonly endActive: boolean;
   readonly endToast: string | null;
@@ -174,6 +181,14 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
     },
     get hudActive(): boolean {
       return game.scene.isActive(SCENE_KEYS.HUD);
+    },
+    get cameraBounds() {
+      const scene = getWarehouseScene();
+      if (!scene) {
+        return null;
+      }
+      const b = scene.cameras.main.getBounds();
+      return { x: b.x, y: b.y, width: b.width, height: b.height };
     },
     get pauseActive(): boolean {
       return game.scene.isActive(SCENE_KEYS.PAUSE);

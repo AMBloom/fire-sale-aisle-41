@@ -66,6 +66,7 @@ import {
   type LevelEnvironmentData,
   type MazeData,
 } from '../world/types.ts';
+import { computePaddedCameraBounds } from './hudLayout.ts';
 import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
@@ -977,12 +978,9 @@ export class WarehouseScene extends Phaser.Scene {
 
   private configureCamera(worldWidth: number, worldHeight: number, maze: MazeData): void {
     const cam = this.cameras.main;
-    const boundsX = worldWidth < GAME_WIDTH ? -Math.round((GAME_WIDTH - worldWidth) / 2) : 0;
-    const boundsW = Math.max(worldWidth, GAME_WIDTH);
-    const boundsY = worldHeight < GAME_HEIGHT ? -Math.round((GAME_HEIGHT - worldHeight) / 2) : 0;
-    const boundsH = Math.max(worldHeight, GAME_HEIGHT);
-
-    cam.setBounds(boundsX, boundsY, boundsW, boundsH);
+    // Padded by the HUD's depth on each edge so the outer fire lanes can scroll out from under it (#20).
+    const bounds = computePaddedCameraBounds(worldWidth, worldHeight);
+    cam.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
     cam.setRoundPixels(true);
 
     const spawnCenter = gridToWorldCenter(maze.spawn);

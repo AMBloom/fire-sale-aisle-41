@@ -11,7 +11,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../viewport.ts';
 export const MEMBER_X = 10;
 export const MEMBER_Y = 8;
 export const MEMBER_W = 274;
-export const MEMBER_H = 80;
+export const MEMBER_H = 72;
 
 // Region 2: Top-Center Legal Notepad
 export const NOTEPAD_CX = 492;

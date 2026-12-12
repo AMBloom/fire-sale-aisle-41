@@ -144,7 +144,6 @@ export class HudScene extends Phaser.Scene {
   // Top-Left Member Panel objects
   private levelDeptText: Phaser.GameObjects.Text | null = null;
   private scoreText: Phaser.GameObjects.Text | null = null;
-  private catsLabelText: Phaser.GameObjects.Text | null = null;
   private catIconsGfx: Phaser.GameObjects.Graphics | null = null;
 
   // Top-Center Notepad & Sample Pills objects
@@ -263,7 +262,7 @@ export class HudScene extends Phaser.Scene {
 
     // Portrait inset (48x48 texture at integer scale 1).
     const frameX = MEMBER_X + 8;
-    const frameY = MEMBER_Y + 15;
+    const frameY = MEMBER_Y + 11;
     gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
     gfx.fillRect(frameX, frameY, 50, 50);
     gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
@@ -293,16 +292,6 @@ export class HudScene extends Phaser.Scene {
         fontSize: '12px',
         fontStyle: 'bold',
         color: PALETTE.paperWhite,
-      })
-      .setOrigin(0, 0)
-      .setDepth(51);
-
-    this.catsLabelText = this.add
-      .text(textX, MEMBER_Y + 58, 'CATS: [0/3]', {
-        fontFamily: MONO_FONT,
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: PALETTE.steelLight,
       })
       .setOrigin(0, 0)
       .setDepth(51);
@@ -574,7 +563,6 @@ export class HudScene extends Phaser.Scene {
     const cats = store.catsRescued;
     if (cats !== this.lastDrawnCats) {
       this.lastDrawnCats = cats;
-      this.catsLabelText?.setText(`CATS: [${cats}/3]`);
       this.redrawCatIcons(cats);
     }
 
@@ -630,12 +618,17 @@ export class HudScene extends Phaser.Scene {
     }
     gfx.clear();
 
-    const startX = MEMBER_X + 154;
-    const iconY = MEMBER_Y + 57;
-    const stepX = 22;
+    // Three heads under the score, drawn at integer scale 2 (28x22 each).
+    const s = 2;
+    const startX = MEMBER_X + 66;
+    const iconY = MEMBER_Y + 44;
+    const stepX = 34;
 
     for (let i = 0; i < 3; i += 1) {
       const ix = startX + i * stepX;
+      const px = (x: number, y: number, w: number, h: number): void => {
+        gfx.fillRect(ix + x * s, iconY + y * s, w * s, h * s);
+      };
       const rescued = i < catsRescued;
 
       const outlineColor = toColorNumber(PALETTE.outline);
@@ -643,24 +636,24 @@ export class HudScene extends Phaser.Scene {
       const earInnerColor = toColorNumber(rescued ? PALETTE.amberGold : PALETTE.concreteShadow);
       const eyeColor = toColorNumber(rescued ? PALETTE.flameGold : PALETTE.concreteCrease);
 
-      // Pixel cat head silhouette (14x11).
+      // Pixel cat head silhouette (14x11 art pixels).
       gfx.fillStyle(outlineColor, 1);
-      gfx.fillRect(ix, iconY, 4, 4);
-      gfx.fillRect(ix + 10, iconY, 4, 4);
-      gfx.fillRect(ix, iconY + 2, 14, 9);
+      px(0, 0, 4, 4);
+      px(10, 0, 4, 4);
+      px(0, 2, 14, 9);
 
       gfx.fillStyle(bodyColor, 1);
-      gfx.fillRect(ix + 1, iconY + 1, 2, 3);
-      gfx.fillRect(ix + 11, iconY + 1, 2, 3);
-      gfx.fillRect(ix + 1, iconY + 3, 12, 7);
+      px(1, 1, 2, 3);
+      px(11, 1, 2, 3);
+      px(1, 3, 12, 7);
 
       gfx.fillStyle(earInnerColor, 1);
-      gfx.fillRect(ix + 2, iconY + 2, 1, 2);
-      gfx.fillRect(ix + 11, iconY + 2, 1, 2);
+      px(2, 2, 1, 2);
+      px(11, 2, 1, 2);
 
       gfx.fillStyle(eyeColor, 1);
-      gfx.fillRect(ix + 3, iconY + 5, 2, 2);
-      gfx.fillRect(ix + 9, iconY + 5, 2, 2);
+      px(3, 5, 2, 2);
+      px(9, 5, 2, 2);
     }
   }
 
@@ -1094,7 +1087,6 @@ export class HudScene extends Phaser.Scene {
 
     this.levelDeptText = null;
     this.scoreText = null;
-    this.catsLabelText = null;
     this.catIconsGfx = null;
 
     this.notepadStrikeGfx = null;

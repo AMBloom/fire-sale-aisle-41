@@ -61,7 +61,7 @@ async function clickGame(page: Page, x: number, y: number): Promise<void> {
 test.describe('title menu', () => {
   test('rows, level select wrap-around and HOW TO PLAY', async ({ page }) => {
     await openTitle(page);
-    const levelArrows = { visible: true, leftX: 376, rightX: 868, y: 296 };
+    const levelArrows = { visible: true, leftX: 376, rightX: 824, y: 296 };
     expect(await menu(page)).toEqual({
       scene: 'TitleScene',
       selected: 0,
@@ -118,7 +118,7 @@ test.describe('title menu', () => {
 
   test('clicking the level arrows and a row', async ({ page }) => {
     await openTitle(page);
-    await clickGame(page, 868, 296);
+    await clickGame(page, 824, 296);
     let m = await menu(page);
     expect(m.selected).toBe(1);
     expect(m.rows[1].text).toBe(`LEVEL SELECT: < LVL 2: ${dept(2)} >`);

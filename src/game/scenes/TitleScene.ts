@@ -282,7 +282,7 @@ export class TitleScene extends Phaser.Scene {
     // Menu panel on the center-right wing so Spotlight Brandon shines cleanly on the left.
     const panelX = 330;
     const panelY = 160;
-    const panelW = 584;
+    const panelW = 540;
     const panelH = 266;
 
     const panelGfx = this.add.graphics().setDepth(3);
@@ -393,9 +393,9 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private buildAudioStatusBadge(): void {
-    const badgeX = 622;
+    const badgeX = 600;
     const badgeY = 466;
-    const badgeW = 584;
+    const badgeW = 540;
     const badgeH = 30;
 
     const alreadyUnlocked = this.audioBridge?.isUnlocked() ?? false;

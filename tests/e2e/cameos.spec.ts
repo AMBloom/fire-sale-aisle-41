@@ -87,3 +87,35 @@ test('Level 3 Sam cameo transitions from calm to engulfed with "This is fine..."
   expect(pageErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
+
+test('Level 5 Andrew cameo grants palette_invert and E toggles .palette-inverted on canvas', async ({
+  page,
+}) => {
+  const { consoleErrors, pageErrors, failedRequests } = watchPageErrors(page);
+
+  await startLevel(page, 5, 'nofire=1&motion=reduce');
+  const cameos = await page.evaluate(() => window.__fireSale!.cameos);
+  expect(cameos).toHaveLength(1);
+  const andrew = cameos[0];
+  expect(andrew.id).toBe('andrew');
+  expect(andrew.state).toBe('calm');
+
+  // Move Brandon adjacent to Andrew to receive the Palette Inverter reward.
+  await page.evaluate(({ col, row }) => window.__fireSale!.debug.placePlayerAt(col, row), {
+    col: andrew.col - 1,
+    row: andrew.row,
+  });
+  await page.waitForFunction(() => window.__fireSale?.powerUp?.tool === 'palette_invert', null, {
+    timeout: 5_000,
+  });
+
+  const canvas = page.locator('#game-container canvas');
+  await expect(canvas).not.toHaveClass(/palette-inverted/);
+
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveClass(/palette-inverted/);
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});

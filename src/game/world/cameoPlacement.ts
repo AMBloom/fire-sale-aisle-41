@@ -152,7 +152,7 @@ function createsLocalDeadEnd(
   return false;
 }
 
-function isFootprintValid(
+function isFootprintClear(
   maze: MazeData,
   workingTiles: Uint8Array,
   landmarks: readonly LandmarkPlacement[],
@@ -206,32 +206,42 @@ function isFootprintValid(
     }
   }
 
-  if (spec.solid) {
-    const scratch = new Uint8Array(workingTiles);
-    for (let dr = 0; dr < h; dr += 1) {
-      for (let dc = 0; dc < w; dc += 1) {
-        scratch[(r + dr) * cols + (c + dc)] = TILE_CODE.SHELF;
-      }
-    }
-    if (createsLocalDeadEnd(scratch, cols, rows, c, r, w, h)) {
-      return false;
-    }
-    const validation = validateMazeSolvability({
-      cols,
-      rows,
-      tiles: scratch,
-      spawn,
-      cake,
-      shortestPathLength: 0,
-      candidateAnchors,
-      isSolid: createCombinedIsSolid(cols, rows, scratch, (sc, sr) => maze.isSolid(sc, sr)),
-    });
-    if (!validation.solvable || validation.unreachableAnchors.length > 0) {
-      return false;
+  return true;
+}
+
+function passesSolidValidation(
+  maze: MazeData,
+  workingTiles: Uint8Array,
+  spec: CameoSpec,
+  c: number,
+  r: number,
+): boolean {
+  if (!spec.solid) {
+    return true;
+  }
+  const { cols, rows, spawn, cake, candidateAnchors } = maze;
+  const w = spec.widthTiles;
+  const h = spec.heightTiles;
+  const scratch = new Uint8Array(workingTiles);
+  for (let dr = 0; dr < h; dr += 1) {
+    for (let dc = 0; dc < w; dc += 1) {
+      scratch[(r + dr) * cols + (c + dc)] = TILE_CODE.SHELF;
     }
   }
-
-  return true;
+  if (createsLocalDeadEnd(scratch, cols, rows, c, r, w, h)) {
+    return false;
+  }
+  const validation = validateMazeSolvability({
+    cols,
+    rows,
+    tiles: scratch,
+    spawn,
+    cake,
+    shortestPathLength: 0,
+    candidateAnchors,
+    isSolid: createCombinedIsSolid(cols, rows, scratch, (sc, sr) => maze.isSolid(sc, sr)),
+  });
+  return validation.solvable && validation.unreachableAnchors.length === 0;
 }
 
 function buildCandidateMetrics(
@@ -301,12 +311,9 @@ function buildCandidateMetrics(
   };
 }
 
-function chooseCandidateForStrategy(
-  shuffled: readonly CandidateCell[],
-  spec: CameoSpec,
-): CandidateCell | null {
+function orderCandidatesForStrategy(shuffled: readonly CandidateCell[], spec: CameoSpec): CandidateCell[] {
   if (shuffled.length === 0) {
-    return null;
+    return [];
   }
 
   if (spec.placement === 'fast_burn_corner') {
@@ -316,38 +323,35 @@ function chooseCandidateForStrategy(
           cand.inCornerZone && !cand.touchesInitialFlame && !cand.touchesInitialSeed && cand.minArrival >= 2,
       )
       .sort((a, b) => a.minArrival * 3 + a.cornerDist - (b.minArrival * 3 + b.cornerDist));
-    if (tier1.length > 0) {
-      return tier1[0];
-    }
+    const tier1Set = new Set(tier1);
 
     const tier2 = shuffled
-      .filter((cand) => !cand.touchesInitialFlame && cand.minArrival >= 1)
+      .filter((cand) => !tier1Set.has(cand) && !cand.touchesInitialFlame && cand.minArrival >= 1)
       .sort((a, b) => a.minArrival * 3 + a.cornerDist - (b.minArrival * 3 + b.cornerDist));
-    if (tier2.length > 0) {
-      return tier2[0];
-    }
+    const tier2Set = new Set(tier2);
 
     const tier3 = shuffled
-      .filter((cand) => !cand.touchesInitialFlame)
+      .filter((cand) => !tier1Set.has(cand) && !tier2Set.has(cand) && !cand.touchesInitialFlame)
       .sort((a, b) => a.cornerDist - b.cornerDist);
-    if (tier3.length > 0) {
-      return tier3[0];
-    }
+    const tier3Set = new Set(tier3);
 
-    return shuffled[0];
+    const rest = shuffled.filter((cand) => !tier1Set.has(cand) && !tier2Set.has(cand) && !tier3Set.has(cand));
+    return [...tier1, ...tier2, ...tier3, ...rest];
   }
 
   if (spec.placement === 'north_corner') {
     const calm = shuffled
       .filter((cand) => !cand.touchesInitialFlame)
       .sort((a, b) => a.northCornerDist + a.row * 2 - (b.northCornerDist + b.row * 2));
-    return calm[0] ?? shuffled[0];
+    const calmSet = new Set(calm);
+    return [...calm, ...shuffled.filter((cand) => !calmSet.has(cand))];
   }
 
   const alcoves = shuffled
     .filter((cand) => !cand.touchesInitialFlame)
     .sort((a, b) => b.adjacentShelves - a.adjacentShelves);
-  return alcoves[0] ?? shuffled[0];
+  const alcoveSet = new Set(alcoves);
+  return [...alcoves, ...shuffled.filter((cand) => !alcoveSet.has(cand))];
 }
 
 /**
@@ -387,14 +391,15 @@ export function selectCameoPlacements(
 
     for (let r = 1; r <= rows - 1 - h; r += 1) {
       for (let c = 1; c <= cols - 1 - w; c += 1) {
-        if (!isFootprintValid(maze, workingTiles, landmarks, placements, spec, c, r)) {
+        if (!isFootprintClear(maze, workingTiles, landmarks, placements, spec, c, r)) {
           continue;
         }
         valid.push(buildCandidateMetrics(maze, c, r, spec, initialFlameSet, initialSeedSet, arrivalSteps));
       }
     }
 
-    const picked = chooseCandidateForStrategy(rng.shuffle(valid), spec);
+    const ranked = orderCandidatesForStrategy(rng.shuffle(valid), spec);
+    const picked = ranked.find((cand) => passesSolidValidation(maze, workingTiles, spec, cand.col, cand.row));
     if (!picked) {
       continue;
     }

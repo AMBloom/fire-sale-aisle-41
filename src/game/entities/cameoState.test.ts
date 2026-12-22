@@ -63,13 +63,22 @@ describe('CameoEntity state machine and CAMEO_SPECS invariants (#112)', () => {
       });
 
       it('cycles encounter quips in order on proximity/bump and enforces cooldown', () => {
+        if (spec.rescuable) {
+          const logic = createCameoLogicState();
+          const rescued = stepCameoLogic(logic, spec, 0.1, true, false);
+          expect(rescued.enteredRescued).toBe(true);
+          expect(rescued.emittedQuip).toBe(spec.rescuedQuip ?? spec.encounterQuips[0]);
+          expect(logic.state).toBe('rescued');
+          return;
+        }
+
         const logic = createCameoLogicState();
 
         const first = stepCameoLogic(logic, spec, 0.1, true, false);
         expect(first).toEqual({
           enteredEngulfed: false,
           enteredRescued: false,
-          grantedPowerUp: null,
+          grantedPowerUp: spec.rewardPowerUp ?? null,
           emittedQuip: spec.encounterQuips[0],
           accentHex: spec.accentHex,
         });
@@ -91,9 +100,11 @@ describe('CameoEntity state machine and CAMEO_SPECS invariants (#112)', () => {
       it('transitions calm -> engulfed immediately when FLAME touches footprint or 1-tile border, bypassing encounter cooldown', () => {
         const logic = createCameoLogicState();
 
-        // Put encounter quip on fresh cooldown.
-        stepCameoLogic(logic, spec, 0.1, true, false);
-        expect(logic.cooldownRemainingSec).toBeCloseTo(spec.quipCooldownSec, 5);
+        if (!spec.rescuable) {
+          // Put encounter quip on fresh cooldown.
+          stepCameoLogic(logic, spec, 0.1, true, false);
+          expect(logic.cooldownRemainingSec).toBeCloseTo(spec.quipCooldownSec, 5);
+        }
 
         const borderFire = makeFireGrid(20, 20, [[4, 6]]);
         expect(

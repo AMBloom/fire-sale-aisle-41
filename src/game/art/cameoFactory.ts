@@ -714,11 +714,548 @@ interface BespokeCameoDrawer {
   ) => void;
 }
 
+/**
+ * Level 1 — Kyle (1x1, 32x48): Canadian dork in red/black plaid flannel, red toque, glasses,
+ * holding a d20 and a flared-base bulbous glass bottle.
+ */
+function drawKyleCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, 32, 48);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+
+  // Floor shadow.
+  p.px(6, 42, 20, 4, PALETTE.outline);
+  p.px(8, 43, 16, 2, PALETTE.voidBlack);
+
+  // Jeans & boots.
+  p.box(9, 32 + bob, 6, 10, PALETTE.rackBase);
+  p.box(17, 32 + bob, 6, 10, PALETTE.rackBase);
+  p.box(8, 40, 7, 4, PALETTE.brandonSkinShadow);
+  p.box(17, 40, 7, 4, PALETTE.brandonSkinShadow);
+
+  // Red & black plaid flannel torso.
+  p.box(7, 21 + bob, 18, 12, PALETTE.hazardRed);
+  p.px(8, 24 + bob, 16, 2, PALETTE.outline);
+  p.px(8, 28 + bob, 16, 2, PALETTE.outline);
+  p.px(11, 22 + bob, 2, 10, PALETTE.outline);
+  p.px(19, 22 + bob, 2, 10, PALETTE.outline);
+  p.px(15, 22 + bob, 2, 10, PALETTE.brandonSneakerLeftShadow);
+
+  // Arms.
+  p.box(4, 22 + bob, 4, 9, PALETTE.hazardRed);
+  p.box(24, 22 + bob, 4, 9, PALETTE.hazardRed);
+  p.box(4, 29 + bob, 4, 3, PALETTE.brandonHenleyHighlight);
+  p.box(24, 29 + bob, 4, 3, PALETTE.brandonHenleyHighlight);
+
+  // Head & pale skin.
+  p.box(9, 9 + bob, 14, 13, PALETTE.paperWhite);
+  p.px(10, 10 + bob, 12, 10, PALETTE.brandonHenleyHighlight);
+  p.px(10, 19 + bob, 12, 2, PALETTE.brandonHenleyBase);
+
+  // Red knit toque / beanie + pom-pom.
+  p.box(14, 2 + bob, 4, 4, PALETTE.paperWhite);
+  p.box(8, 5 + bob, 16, 7, PALETTE.hazardRed);
+  p.px(9, 9 + bob, 14, 2, PALETTE.brandonSneakerLeftShadow);
+  p.px(10, 6 + bob, 4, 2, PALETTE.brandonSneakerLeftHighlight);
+
+  // Glasses with calm cyan or firelit gold glint.
+  const glint = engulfed
+    ? alt
+      ? PALETTE.flameCore
+      : PALETTE.flameGold
+    : PALETTE.brandonSneakerRightHighlight;
+  p.px(10, 14 + bob, 5, 4, PALETTE.outline);
+  p.px(17, 14 + bob, 5, 4, PALETTE.outline);
+  p.px(15, 15 + bob, 2, 1, PALETTE.outline);
+  p.px(11, 15 + bob, 3, 2, engulfed ? PALETTE.flameCrimson : PALETTE.deepNavy);
+  p.px(18, 15 + bob, 3, 2, engulfed ? PALETTE.flameCrimson : PALETTE.deepNavy);
+  p.px(11, 15 + bob, 1, 1, glint);
+  p.px(18, 15 + bob, 1, 1, glint);
+  // Goofy friendly grin.
+  p.px(13, 19 + bob, 6, 1, PALETTE.brandonJoggersShadow);
+
+  // Left hand: green d20 polyhedral die.
+  p.box(1, 27 + (alt ? 0 : 1), 5, 5, PALETTE.crtGreen);
+  p.px(2, 28 + (alt ? 0 : 1), 2, 1, PALETTE.crtBrightGreen);
+  p.px(3, 29 + (alt ? 0 : 1), 1, 1, PALETTE.paperWhite);
+
+  // Right hand: flared-base bulbous amber/teal glass bottle.
+  p.box(25, 21 + bob, 6, 10, PALETTE.crtTeal);
+  p.px(26, 22 + bob, 4, 4, PALETTE.crtMint);
+  p.box(26, 18 + bob, 4, 4, PALETTE.paperWhite);
+  p.px(24, 30 + bob, 8, 2, PALETTE.outline);
+  p.px(25, 30 + bob, 6, 1, PALETTE.crtMint);
+
+  if (engulfed) {
+    const sway = alt ? 1 : -1;
+    p.flame(7, 45, alt ? 14 : 11, 3, sway);
+    p.flame(16, 46, alt ? 12 : 16, 4, -sway);
+    p.flame(25, 45, alt ? 15 : 12, 3, sway);
+    p.px(alt ? 6 : 8, alt ? 13 : 16, 2, 2, PALETTE.flameCore);
+    p.px(alt ? 24 : 22, alt ? 11 : 14, 2, 2, PALETTE.flameGold);
+  }
+}
+
+/**
+ * Level 2 — Evi (2x2, 64x64): Attractive female chef with vibrant cyan/blue hair, white chef coat
+ * over dark moto accents, motorcycle helmet & sourdough pastry counter beside her.
+ */
+function drawEviCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, 64, 64);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+
+  // Floor shadow.
+  p.px(5, 47, 54, 13, PALETTE.outline);
+  p.px(7, 48, 50, 10, PALETTE.voidBlack);
+
+  // Chef coat with dark moto shoulder stripe & double-breasted buttons.
+  p.box(19, 24 + bob, 26, 14, PALETTE.paperWhite);
+  p.px(20, 25 + bob, 24, 3, PALETTE.steelLight);
+  p.px(20, 25 + bob, 5, 11, PALETTE.outline);
+  p.px(39, 25 + bob, 5, 11, PALETTE.outline);
+  p.px(29, 26 + bob, 1, 10, PALETTE.steelMid);
+  p.px(26, 28 + bob, 2, 2, PALETTE.outline);
+  p.px(32, 28 + bob, 2, 2, PALETTE.outline);
+  p.px(26, 32 + bob, 2, 2, PALETTE.outline);
+  p.px(32, 32 + bob, 2, 2, PALETTE.outline);
+
+  // Vibrant cyan/blue hair draped behind head & shoulders.
+  p.box(21, 7 + bob, 22, 18, PALETTE.brandonSneakerRightShadow);
+  p.box(22, 8 + bob, 20, 15, PALETTE.brandonSneakerRightBase);
+  p.px(24, 8 + bob, 10, 3, PALETTE.brandonSneakerRightHighlight);
+
+  // Face.
+  p.box(25, 11 + bob, 14, 13, PALETTE.brandonHenleyHighlight);
+  p.px(26, 12 + bob, 12, 10, PALETTE.brandonSkinHighlight);
+  p.px(26, 21 + bob, 12, 2, PALETTE.brandonSkinBase);
+  // Side bangs.
+  p.px(23, 12 + bob, 3, 12, PALETTE.brandonSneakerRightBase);
+  p.px(38, 12 + bob, 3, 10, PALETTE.brandonSneakerRightBase);
+  p.px(24, 10 + bob, 14, 3, PALETTE.brandonSneakerRightHighlight);
+
+  // Sharp confident eyes + smirk.
+  const eyeGlint = engulfed ? (alt ? PALETTE.flameCore : PALETTE.flameGold) : PALETTE.paperWhite;
+  p.px(28, 16 + bob, 2, 2, PALETTE.outline);
+  p.px(34, 16 + bob, 2, 2, PALETTE.outline);
+  p.px(28, 16 + bob, 1, 1, eyeGlint);
+  p.px(34, 16 + bob, 1, 1, eyeGlint);
+  p.px(30, 20 + bob, 5, 1, PALETTE.brandonSneakerLeftShadow);
+
+  // Sourdough pastry counter in front.
+  p.box(4, 36, 56, 21, PALETTE.brandonSkinShadow);
+  p.px(5, 37, 54, 4, PALETTE.cardboardWarm);
+  p.px(5, 41, 54, 2, PALETTE.outline);
+  p.px(6, 44, 52, 11, PALETTE.rackDeep);
+  p.px(8, 46, 22, 7, PALETTE.rackShadow);
+  p.px(34, 46, 22, 7, PALETTE.rackShadow);
+
+  // Golden sourdough boules on counter.
+  p.box(23, 30, 14, 8, PALETTE.amberDeep);
+  p.px(25, 31, 10, 4, PALETTE.cardboardWarm);
+  p.px(26, 32, 8, 1, PALETTE.flameGold);
+  p.px(28, 33, 2, 2, PALETTE.brandonSkinShadow);
+  p.px(32, 33, 2, 2, PALETTE.brandonSkinShadow);
+
+  // Sleek dark motorcycle helmet with cyan visor stripe resting on left side of counter.
+  p.box(5, 25, 14, 12, PALETTE.voidBlack);
+  p.px(6, 26, 12, 4, PALETTE.rackHighlight);
+  p.box(7, 29, 10, 5, PALETTE.brandonSneakerRightBase);
+  p.px(8, 30, 4, 2, PALETTE.brandonSneakerRightHighlight);
+
+  // Whisk & croissant on right side of counter.
+  p.box(43, 31 + (alt ? -1 : 0), 12, 6, PALETTE.amberGold);
+  p.px(45, 32 + (alt ? -1 : 0), 8, 2, PALETTE.flameCore);
+  p.px(40, 27 + (alt ? -1 : 0), 2, 10, PALETTE.steelLight);
+
+  if (engulfed) {
+    const sway = alt ? 2 : -2;
+    p.flame(11, 58, alt ? 19 : 16, 5, sway);
+    p.flame(23, 60, alt ? 16 : 21, 5, -sway);
+    p.flame(34, 60, alt ? 21 : 17, 6, sway);
+    p.flame(45, 59, alt ? 17 : 20, 5, -sway);
+    p.flame(55, 58, alt ? 20 : 16, 5, sway);
+    p.px(alt ? 16 : 14, alt ? 14 : 17, 2, 2, PALETTE.flameCore);
+    p.px(alt ? 48 : 50, alt ? 16 : 12, 2, 2, PALETTE.flameGold);
+  }
+}
+
+/**
+ * Level 4 — Melinda (2x2, 64x64, rescuable): Attractive female accordionist with brown-and-red hair
+ * playing a crisp pixel accordion surrounded by a ring of stacked white toilet paper rolls.
+ */
+function drawMelindaCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, 64, 64);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+
+  const drawTpRoll = (x: number, y: number): void => {
+    p.box(x, y, 9, 9, PALETTE.paperWhite);
+    p.px(x + 1, y + 1, 7, 2, PALETTE.steelLight);
+    p.px(x + 3, y + 3, 3, 2, PALETTE.concreteShadow);
+    p.px(x + 1, y + 6, 7, 2, PALETTE.brandonHenleyBase);
+  };
+
+  // Back TP roll ring.
+  drawTpRoll(5, 36);
+  drawTpRoll(50, 36);
+  drawTpRoll(8, 28);
+  drawTpRoll(47, 28);
+
+  // Floor shadow.
+  p.px(10, 48, 44, 11, PALETTE.outline);
+  p.px(12, 49, 40, 8, PALETTE.voidBlack);
+
+  // Dark teal/burgundy outfit torso.
+  p.box(21, 24 + bob, 22, 16, PALETTE.crtTeal);
+  p.px(23, 25 + bob, 18, 3, PALETTE.crtMint);
+
+  // Brown-and-red hair framing shoulders.
+  p.box(21, 6 + bob, 22, 18, PALETTE.brandonSkinShadow);
+  p.px(22, 7 + bob, 20, 6, PALETTE.gingerCat);
+  p.px(23, 7 + bob, 8, 3, PALETTE.flameRedOrange);
+  p.px(33, 8 + bob, 7, 2, PALETTE.brandonSkinBase);
+
+  // Face.
+  p.box(25, 11 + bob, 14, 13, PALETTE.brandonHenleyHighlight);
+  p.px(26, 12 + bob, 12, 10, PALETTE.brandonSkinHighlight);
+  p.px(23, 12 + bob, 3, 11, PALETTE.gingerCat);
+  p.px(38, 12 + bob, 3, 11, PALETTE.brandonSkinShadow);
+
+  const eyeGlint = engulfed ? (alt ? PALETTE.flameCore : PALETTE.flameGold) : PALETTE.paperWhite;
+  p.px(28, 16 + bob, 2, 2, PALETTE.outline);
+  p.px(34, 16 + bob, 2, 2, PALETTE.outline);
+  p.px(28, 16 + bob, 1, 1, eyeGlint);
+  p.px(34, 16 + bob, 1, 1, eyeGlint);
+  p.px(30, 20 + bob, 4, 1, PALETTE.brandonSneakerLeftShadow);
+
+  // Crisp pixel accordion flexing gently in/out on alt frames!
+  const spread = alt ? 2 : 0;
+  const ax = 17 - spread;
+  const aw = 30 + spread * 2;
+  p.box(ax, 28 + bob, 7, 13, PALETTE.brandonSneakerLeftBase);
+  p.box(ax + aw - 7, 28 + bob, 7, 13, PALETTE.brandonSneakerLeftBase);
+  p.box(ax + 6, 29 + bob, aw - 12, 11, PALETTE.paperWhite);
+  for (let bx = ax + 8; bx < ax + aw - 8; bx += 3) {
+    p.px(bx, 30 + bob, 1, 9, PALETTE.outline);
+  }
+  // Piano keys on right wing.
+  p.px(ax + aw - 5, 30 + bob, 3, 9, PALETTE.paperWhite);
+  p.px(ax + aw - 4, 31 + bob, 1, 2, PALETTE.outline);
+  p.px(ax + aw - 4, 35 + bob, 1, 2, PALETTE.outline);
+  // Hands holding accordion straps.
+  p.box(ax + 1, 32 + bob, 4, 4, PALETTE.brandonSkinHighlight);
+  p.box(ax + aw - 5, 32 + bob, 4, 4, PALETTE.brandonSkinHighlight);
+
+  // Front ring of stacked white TP rolls.
+  drawTpRoll(7, 45);
+  drawTpRoll(18, 48);
+  drawTpRoll(37, 48);
+  drawTpRoll(48, 45);
+  drawTpRoll(27, 49);
+
+  if (!engulfed) {
+    // Floating musical note glint.
+    p.px(alt ? 46 : 44, alt ? 12 : 14, 2, 5, PALETTE.crtBrightGreen);
+    p.px(alt ? 44 : 42, alt ? 15 : 17, 3, 2, PALETTE.crtBrightGreen);
+    p.px(alt ? 48 : 46, alt ? 12 : 14, 2, 2, PALETTE.crtBrightGreen);
+  } else {
+    const sway = alt ? 2 : -2;
+    p.flame(10, 58, alt ? 18 : 15, 5, sway);
+    p.flame(23, 60, alt ? 15 : 20, 5, -sway);
+    p.flame(35, 60, alt ? 20 : 16, 5, sway);
+    p.flame(48, 59, alt ? 16 : 19, 5, -sway);
+    p.px(alt ? 15 : 13, alt ? 14 : 17, 2, 2, PALETTE.flameCore);
+    p.px(alt ? 49 : 51, alt ? 15 : 12, 2, 2, PALETTE.flameGold);
+  }
+}
+
+/**
+ * Level 5 — Andrew (2x2, 64x64, fast_burn_corner, grants palette_invert): Nerdy glasses-wearing dev
+ * hunched over a glowing laptop vibe-coding, raising one wrist to admire a gleaming wristwatch.
+ */
+function drawAndrewCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, 64, 64);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+
+  // Floor mat shadow.
+  p.px(6, 46, 52, 13, PALETTE.outline);
+  p.px(8, 47, 48, 10, PALETTE.voidBlack);
+
+  // Desk chair back.
+  p.box(22, 8, 20, 22, PALETTE.rackShadow);
+  p.px(24, 10, 16, 18, PALETTE.deepNavy);
+
+  // Andrew's navy hoodie torso.
+  p.box(19, 25 + bob, 26, 13, PALETTE.deepNavy);
+  p.px(21, 26 + bob, 22, 4, PALETTE.rackHighlight);
+
+  // Head & short brown/dark hair.
+  p.box(24, 10 + bob, 16, 16, PALETTE.paperWhite);
+  p.px(25, 11 + bob, 14, 13, PALETTE.brandonHenleyHighlight);
+  p.box(24, 8 + bob, 16, 6, PALETTE.brandonHairBase);
+  p.px(26, 9 + bob, 8, 2, PALETTE.brandonHairHighlight);
+
+  // Nerdy glasses with code cyan or firelit glare.
+  const glint = engulfed ? (alt ? PALETTE.flameCore : PALETTE.flameGold) : PALETTE.crtMint;
+  p.px(25, 16 + bob, 6, 5, PALETTE.outline);
+  p.px(33, 16 + bob, 6, 5, PALETTE.outline);
+  p.px(31, 18 + bob, 2, 1, PALETTE.outline);
+  p.px(26, 17 + bob, 4, 3, engulfed ? PALETTE.flameCrimson : PALETTE.deepNavy);
+  p.px(34, 17 + bob, 4, 3, engulfed ? PALETTE.flameCrimson : PALETTE.deepNavy);
+  p.px(26, 17 + bob, 2, 1, glint);
+  p.px(34, 17 + bob, 2, 1, glint);
+  p.px(29, 23 + bob, 6, 1, PALETTE.brandonJoggersShadow);
+
+  // Desk in front.
+  p.box(5, 36, 54, 21, PALETTE.rackDeep);
+  p.px(6, 37, 52, 4, PALETTE.rackHighlight);
+  p.px(6, 41, 52, 2, PALETTE.outline);
+  p.px(8, 44, 22, 10, PALETTE.deepNavy);
+  p.px(34, 44, 22, 10, PALETTE.deepNavy);
+
+  // Glowing laptop angled toward Andrew.
+  p.box(12, 24, 22, 15, PALETTE.steelMid);
+  p.px(13, 25, 20, 12, engulfed ? PALETTE.deepNavy : PALETTE.voidBlack);
+  p.px(15, 27, 10, 1, engulfed ? PALETTE.flameGold : PALETTE.crtBrightGreen);
+  p.px(15, 29, 14, 1, engulfed ? PALETTE.flameOrange : PALETTE.crtMint);
+  p.px(15, 31, alt ? 12 : 8, 1, engulfed ? PALETTE.flameRedOrange : PALETTE.amberGold);
+  p.px(15, 33, 11, 1, engulfed ? PALETTE.flameCore : PALETTE.brandonSneakerRightHighlight);
+
+  // Raised right arm admiring gleaming silver/gold wristwatch!
+  p.box(41, 23 + bob, 10, 6, PALETTE.deepNavy);
+  p.box(43, 19 + bob, 6, 6, PALETTE.brandonHenleyHighlight);
+  // Watch bracelet + bezel + dial.
+  p.box(41, 22 + bob, 8, 6, PALETTE.steelLight);
+  p.box(42, 23 + bob, 6, 4, PALETTE.amberGold);
+  p.px(43, 24 + bob, 4, 2, engulfed ? PALETTE.flameCrimson : PALETTE.voidBlack);
+  p.px(44, 24 + bob, 2, 1, PALETTE.crtMint);
+  if (!engulfed && alt) {
+    // Watch lume/bezel glint starburst!
+    p.px(49, 18, 1, 5, PALETTE.paperWhite);
+    p.px(47, 20, 5, 1, PALETTE.flameCore);
+  }
+
+  if (engulfed) {
+    const sway = alt ? 2 : -2;
+    p.flame(10, 59, alt ? 20 : 17, 5, sway);
+    p.flame(22, 60, alt ? 17 : 21, 5, -sway);
+    p.flame(33, 61, alt ? 22 : 18, 6, sway);
+    p.flame(45, 60, alt ? 18 : 21, 5, -sway);
+    p.flame(55, 59, alt ? 21 : 17, 5, sway);
+    p.flame(6, 44, alt ? 15 : 12, 3, -1);
+    p.flame(58, 44, alt ? 12 : 15, 3, 1);
+    p.px(alt ? 15 : 13, alt ? 13 : 16, 2, 2, PALETTE.flameCore);
+    p.px(alt ? 49 : 51, alt ? 15 : 12, 2, 2, PALETTE.flameGold);
+  }
+}
+
+/**
+ * Level 6 — Jaga (1x1, 32x48): Buff, broad-shouldered Nigerian jock silhouette in athletic
+ * tank/jersey with shinobi/weeb headband energy.
+ */
+function drawJagaCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, 32, 48);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+
+  // Floor shadow.
+  p.px(5, 42, 22, 4, PALETTE.outline);
+  p.px(7, 43, 18, 2, PALETTE.voidBlack);
+
+  // Athletic shorts & sneakers.
+  p.box(8, 32 + bob, 7, 10, PALETTE.deepNavy);
+  p.box(17, 32 + bob, 7, 10, PALETTE.deepNavy);
+  p.box(7, 40, 8, 4, PALETTE.paperWhite);
+  p.box(17, 40, 8, 4, PALETTE.paperWhite);
+  p.px(9, 41, 4, 1, PALETTE.flameOrange);
+  p.px(19, 41, 4, 1, PALETTE.flameOrange);
+
+  // Broad-shouldered athletic tank/jersey (orange & navy weeb-jock drip!).
+  p.box(5, 20 + bob, 22, 13, PALETTE.flameOrange);
+  p.px(7, 21 + bob, 18, 3, PALETTE.deepNavy);
+  p.px(12, 24 + bob, 8, 6, PALETTE.paperWhite);
+  p.px(13, 25 + bob, 2, 4, PALETTE.outline);
+  p.px(17, 25 + bob, 2, 4, PALETTE.outline);
+
+  // Muscular arms (deep skin ramp).
+  p.box(2, 21 + bob, 5, 11, PALETTE.brandonSkinShadow);
+  p.px(3, 22 + bob, 3, 6, PALETTE.brandonSkinBase);
+  p.box(25, 21 + bob, 5, 11, PALETTE.brandonSkinShadow);
+  p.px(26, 22 + bob, 3, 6, PALETTE.brandonSkinBase);
+  // Orange wristband.
+  p.px(3, 29 + bob, 3, 2, PALETTE.amberGold);
+  p.px(26, 29 + bob, 3, 2, PALETTE.amberGold);
+
+  // Head & short fade.
+  p.box(9, 8 + bob, 14, 13, PALETTE.brandonSkinShadow);
+  p.px(10, 9 + bob, 12, 10, PALETTE.brandonSkinBase);
+  p.box(9, 6 + bob, 14, 4, PALETTE.brandonHairBase);
+
+  // Hidden-Leaf-inspired metal forehead protector headband!
+  p.box(9, 9 + bob, 14, 4, PALETTE.deepNavy);
+  p.box(12, 9 + bob, 8, 4, PALETTE.steelLight);
+  p.px(14, 10 + bob, 4, 2, PALETTE.rackShadow);
+
+  // Eyes & confident grin.
+  const eyeGlint = engulfed ? (alt ? PALETTE.flameCore : PALETTE.flameGold) : PALETTE.paperWhite;
+  p.px(12, 15 + bob, 2, 2, PALETTE.outline);
+  p.px(18, 15 + bob, 2, 2, PALETTE.outline);
+  p.px(12, 15 + bob, 1, 1, eyeGlint);
+  p.px(18, 15 + bob, 1, 1, eyeGlint);
+  p.px(13, 18 + bob, 6, 2, PALETTE.paperWhite);
+
+  if (engulfed) {
+    const sway = alt ? 1 : -1;
+    p.flame(6, 45, alt ? 14 : 11, 3, sway);
+    p.flame(16, 46, alt ? 12 : 16, 4, -sway);
+    p.flame(26, 45, alt ? 15 : 12, 3, sway);
+    p.px(alt ? 7 : 9, alt ? 12 : 15, 2, 2, PALETTE.flameCore);
+    p.px(alt ? 24 : 22, alt ? 10 : 13, 2, 2, PALETTE.flameGold);
+  }
+}
+
+/**
+ * Level 7 — Karen (1x1, 32x48): Brandon's mom — light-skinned African American lady with warm curly
+ * bob, cozy cardigan, handbag, unmistakable mom energy + ready to call the manager.
+ */
+function drawKarenCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, 32, 48);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+
+  // Floor shadow.
+  p.px(6, 42, 20, 4, PALETTE.outline);
+  p.px(8, 43, 16, 2, PALETTE.voidBlack);
+
+  // Slacks & flats.
+  p.box(9, 32 + bob, 6, 10, PALETTE.rackShadow);
+  p.box(17, 32 + bob, 6, 10, PALETTE.rackShadow);
+  p.box(8, 40, 7, 4, PALETTE.outline);
+  p.box(17, 40, 7, 4, PALETTE.outline);
+
+  // Cozy plum/amber cardigan over cream top.
+  p.box(7, 21 + bob, 18, 12, PALETTE.flameCrimson);
+  p.px(12, 22 + bob, 8, 10, PALETTE.brandonHenleyHighlight);
+  p.px(11, 22 + bob, 2, 10, PALETTE.brandonSneakerLeftHighlight);
+  p.px(19, 22 + bob, 2, 10, PALETTE.brandonSneakerLeftHighlight);
+
+  // Arms.
+  p.box(4, 22 + bob, 4, 9, PALETTE.flameCrimson);
+  p.box(24, 22 + bob, 4, 9, PALETTE.flameCrimson);
+  p.box(4, 29 + bob, 4, 3, PALETTE.brandonSkinHighlight);
+  p.box(24, 29 + bob, 4, 3, PALETTE.brandonSkinHighlight);
+
+  // Classic handbag on right arm.
+  p.box(23, 29 + bob, 8, 8, PALETTE.brandonSkinShadow);
+  p.px(24, 31 + bob, 6, 2, PALETTE.amberGold);
+  p.px(26, 27 + bob, 2, 3, PALETTE.outline);
+
+  // Warm curly bob hair.
+  p.box(6, 6 + bob, 20, 15, PALETTE.brandonHairBase);
+  p.px(8, 7 + bob, 4, 2, PALETTE.brandonHairHighlight);
+  p.px(18, 7 + bob, 4, 2, PALETTE.brandonHairHighlight);
+  p.px(7, 13 + bob, 3, 4, PALETTE.brandonHairHighlight);
+  p.px(22, 13 + bob, 3, 4, PALETTE.brandonHairHighlight);
+
+  // Light-skinned warm complexion face.
+  p.box(10, 10 + bob, 12, 12, PALETTE.brandonSkinHighlight);
+  p.px(11, 11 + bob, 10, 9, PALETTE.cardboardWarm);
+  p.px(11, 19 + bob, 10, 2, PALETTE.brandonSkinHighlight);
+
+  // Determined mom eyes & lipstick smile.
+  const eyeGlint = engulfed ? (alt ? PALETTE.flameCore : PALETTE.flameGold) : PALETTE.paperWhite;
+  p.px(12, 14 + bob, 2, 2, PALETTE.outline);
+  p.px(18, 14 + bob, 2, 2, PALETTE.outline);
+  p.px(12, 14 + bob, 1, 1, eyeGlint);
+  p.px(18, 14 + bob, 1, 1, eyeGlint);
+  // Gold hoop earrings.
+  p.px(9, 17 + bob, 2, 2, PALETTE.amberGold);
+  p.px(21, 17 + bob, 2, 2, PALETTE.amberGold);
+  p.px(14, 18 + bob, 4, 1, PALETTE.hazardRed);
+
+  if (engulfed) {
+    const sway = alt ? 1 : -1;
+    p.flame(7, 45, alt ? 14 : 11, 3, sway);
+    p.flame(16, 46, alt ? 12 : 16, 4, -sway);
+    p.flame(25, 45, alt ? 15 : 12, 3, sway);
+    p.px(alt ? 6 : 8, alt ? 12 : 15, 2, 2, PALETTE.flameCore);
+    p.px(alt ? 24 : 22, alt ? 10 : 13, 2, 2, PALETTE.flameGold);
+  }
+}
+
 const BESPOKE_CAMEO_DRAWERS: Readonly<Record<string, BespokeCameoDrawer>> = {
+  kyle: {
+    frameWidth: 32,
+    frameHeight: 48,
+    drawFrame: drawKyleCameoFrame,
+  },
+  evi: {
+    frameWidth: 64,
+    frameHeight: 64,
+    drawFrame: drawEviCameoFrame,
+  },
   sam_reeves: {
     frameWidth: 64,
     frameHeight: 64,
     drawFrame: drawSamCameoFrame,
+  },
+  melinda: {
+    frameWidth: 64,
+    frameHeight: 64,
+    drawFrame: drawMelindaCameoFrame,
+  },
+  andrew: {
+    frameWidth: 64,
+    frameHeight: 64,
+    drawFrame: drawAndrewCameoFrame,
+  },
+  jaga: {
+    frameWidth: 32,
+    frameHeight: 48,
+    drawFrame: drawJagaCameoFrame,
+  },
+  karen: {
+    frameWidth: 32,
+    frameHeight: 48,
+    drawFrame: drawKarenCameoFrame,
   },
 };
 

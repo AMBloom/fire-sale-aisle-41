@@ -28,8 +28,8 @@ describe('EventBus', () => {
       calls.push(payload.totalRescued);
     });
 
-    bus.emit('CAT_RESCUED', { catId: 'cat-1', coat: 'tuxedo', totalRescued: 1 });
-    bus.emit('CAT_RESCUED', { catId: 'cat-2', coat: 'tabby', totalRescued: 2 });
+    bus.emit('CAT_RESCUED', { catId: 'cat-1', catName: 'Tuxedo', coat: 'tuxedo', totalRescued: 1 });
+    bus.emit('CAT_RESCUED', { catId: 'cat-2', catName: 'Cee-Lo', coat: 'tabby', totalRescued: 2 });
 
     expect(calls).toEqual([1]);
     expect(bus.listenerCount('CAT_RESCUED')).toBe(0);

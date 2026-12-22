@@ -99,7 +99,7 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
     expect(snapshot.bpm).toBe(98);
     expect(snapshot.activeStems).toEqual(['drums', 'bass']);
 
-    eventBus.emit('CAT_RESCUED', { catId: 'cat-1', coat: 'tuxedo', totalRescued: 1 });
+    eventBus.emit('CAT_RESCUED', { catId: 'cat-1', catName: 'Tuxedo', coat: 'tuxedo', totalRescued: 1 });
     eventBus.emit('FIRE_PROXIMITY', { minTileDistance: 3, urgency: 0.72 });
     eventBus.emit('DIALOGUE_PAUSE', { speaker: 'forty' });
     eventBus.emit('DIALOGUE_BLIP', { speaker: 'forty', charIndex: 0 });

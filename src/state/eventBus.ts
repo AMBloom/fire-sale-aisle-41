@@ -19,7 +19,7 @@ export interface GameEventMap {
   LEVEL_COMPLETE: { level: number; score: number; catsRescued: number; elapsedSec: number };
   LEVEL_FAILED: { level: number; cause: LevelFailCause; elapsedSec: number };
   GAME_RETRY: { level: number; seed: number };
-  CAT_RESCUED: { catId: string; coat: CatCoat; totalRescued: number };
+  CAT_RESCUED: { catId: string; catName: string; coat: CatCoat; totalRescued: number };
   SAMPLE_PICKED_UP: { effectId: string; kind: SampleEffectKind; isFirstOfRun: boolean; durationSec: number };
   SHOPPING_ITEM_COLLECTED: { itemId: string; label: string; totalCollected: number };
   POWERUP_PICKED_UP: { id: PowerUpId };

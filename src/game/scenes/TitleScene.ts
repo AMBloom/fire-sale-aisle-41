@@ -60,6 +60,9 @@ export class TitleScene extends Phaser.Scene {
   private audioStatusText: Phaser.GameObjects.Text | null = null;
   private audioBadgeBg: Phaser.GameObjects.Rectangle | null = null;
   private howToPlayContainer: Phaser.GameObjects.Container | null = null;
+  private howToPlayBezel: Phaser.GameObjects.Rectangle | null = null;
+  private howToPlayBody: Phaser.GameObjects.Text | null = null;
+  private howToPlayDismiss: Phaser.GameObjects.Text | null = null;
   private readonly menuRows: MenuRowWidgets[] = [];
   private readonly menu: readonly TitleRow[] = [
     { id: 'start', stepper: false, label: () => 'START RUN', activate: () => this.startWarehouseRun() },
@@ -170,6 +173,43 @@ export class TitleScene extends Phaser.Scene {
     };
   }
 
+  /** Test-only, for the `?test=1` bridge: screen-space bounds of the open HOW TO PLAY modal. */
+  debugHowToPlayLayout(): {
+    readonly box: {
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+    };
+    readonly body: {
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+    };
+    readonly dismiss: {
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+    };
+  } | null {
+    if (!this.isHowToPlayOpen || !this.howToPlayBezel || !this.howToPlayBody || !this.howToPlayDismiss) {
+      return null;
+    }
+    const toRect = (b: Phaser.Geom.Rectangle) => ({
+      left: b.left,
+      right: b.right,
+      top: b.top,
+      bottom: b.bottom,
+    });
+    return {
+      box: toRect(this.howToPlayBezel.getBounds()),
+      body: toRect(this.howToPlayBody.getBounds()),
+      dismiss: toRect(this.howToPlayDismiss.getBounds()),
+    };
+  }
+
   private resetRuntimeState(): void {
     this.selectedRow = 0;
     this.selectedLevel = 1;
@@ -180,6 +220,9 @@ export class TitleScene extends Phaser.Scene {
     this.audioStatusText = null;
     this.audioBadgeBg = null;
     this.howToPlayContainer = null;
+    this.howToPlayBezel = null;
+    this.howToPlayBody = null;
+    this.howToPlayDismiss = null;
   }
 
   private buildBackdropAndFlameBorder(): void {
@@ -424,8 +467,8 @@ export class TitleScene extends Phaser.Scene {
   private buildHowToPlayOverlay(): void {
     const cx = Math.round(GAME_WIDTH / 2);
     const cy = Math.round(GAME_HEIGHT / 2);
-    const boxW = 720;
-    const boxH = 340;
+    const boxW = 760;
+    const boxH = 380;
 
     const dimmer = this.add
       .rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, toColorNumber(PALETTE.voidBlack), 0.82)
@@ -437,7 +480,7 @@ export class TitleScene extends Phaser.Scene {
       .setStrokeStyle(3, toColorNumber(PALETTE.amberGold), 1);
 
     const title = this.add
-      .text(cx, cy - 132, 'HOW TO SURVIVE AISLE 41', {
+      .text(cx, cy - 154, 'HOW TO SURVIVE AISLE 41', {
         fontFamily: MONO_FONT,
         fontSize: '22px',
         fontStyle: 'bold',
@@ -449,7 +492,7 @@ export class TitleScene extends Phaser.Scene {
       'OBJECTIVE: Push your cart through burning wholesale aisles to reach',
       '           the 41ST BIRTHDAY CAKE before the fire gets you or the cake!',
       '',
-      'STRAY CATS: Press [SPACE] (PSPSPS) to lure cats into your basket (+12% speed/cat).',
+      'STRAY CATS: Press [SPACE] (PSPSPS) to lure cats (+12% speed/cat).',
       'BULK ITEMS: Scan obscure shopping items on your yellow legal notepad.',
       'FREE SAMPLES: Sample tables & Elders grant wild buffs or questionable nerfs.',
       '',
@@ -460,16 +503,17 @@ export class TitleScene extends Phaser.Scene {
     ].join('\n');
 
     const body = this.add
-      .text(cx - 324, cy - 94, bodyLines, {
+      .text(cx - 352, cy - 122, bodyLines, {
         fontFamily: MONO_FONT,
-        fontSize: '14px',
+        fontSize: '13px',
         color: PALETTE.paperWhite,
-        lineSpacing: 6,
+        lineSpacing: 5,
+        wordWrap: { width: boxW - 56 },
       })
       .setOrigin(0, 0);
 
     const dismiss = this.add
-      .text(cx, cy + 132, '[PRESS ENTER, SPACE, ESC, OR CLICK TO CLOSE]', {
+      .text(cx, cy + 158, '[PRESS ENTER, SPACE, ESC, OR CLICK TO CLOSE]', {
         fontFamily: MONO_FONT,
         fontSize: '13px',
         fontStyle: 'bold',
@@ -482,6 +526,9 @@ export class TitleScene extends Phaser.Scene {
       this.setHowToPlayVisible(false);
     });
 
+    this.howToPlayBezel = bezel;
+    this.howToPlayBody = body;
+    this.howToPlayDismiss = dismiss;
     this.howToPlayContainer = this.add
       .container(0, 0, [dimmer, outer, bezel, title, body, dismiss])
       .setDepth(50)
@@ -583,6 +630,9 @@ export class TitleScene extends Phaser.Scene {
     this.audioStatusText = null;
     this.audioBadgeBg = null;
     this.howToPlayContainer = null;
+    this.howToPlayBezel = null;
+    this.howToPlayBody = null;
+    this.howToPlayDismiss = null;
     this.menuRows.length = 0;
   }
 }

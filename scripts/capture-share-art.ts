@@ -53,8 +53,9 @@ async function main(): Promise<void> {
         image.src = `data:image/png;base64,${pngBase64}`;
         await image.decode();
         const sx = Math.round((image.naturalWidth - cropWidth) / 2);
-        // Anchored to the top: the title sits in the first 60 px of the 540 px frame.
-        const sy = 0;
+        // y: 8..428 keeps top margin above the y = 10 header while clearing
+        // TITLE: PROBABLY PARALEGAL and the bottom menu border at y = 426.
+        const sy = 8;
         const draw = (factor: number, type: string, quality?: number): string => {
           const canvas = document.createElement('canvas');
           canvas.width = cropWidth * factor;

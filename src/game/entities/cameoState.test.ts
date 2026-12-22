@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '../art/palette.ts';
-import type { CameoSpec } from '../data/cameos.ts';
+import {
+  CAMEO_SPECS,
+  getCameoCalmAnimKey,
+  getCameoEngulfedAnimKey,
+  getCameoTextureKey,
+} from '../data/cameos.ts';
+import { FINAL_LEVEL } from '../world/LevelBlueprints.ts';
 import { FIRE_CODE, type FireCode } from '../world/types.ts';
 import {
   createCameoLogicState,
@@ -9,22 +15,7 @@ import {
   type CameoFireLookup,
 } from './CameoEntity.ts';
 
-function makeSpec(): CameoSpec {
-  return {
-    id: 'sam_reeves',
-    level: 3,
-    placement: 'fast_burn_corner',
-    widthTiles: 2,
-    heightTiles: 2,
-    solid: true,
-    spriteKey: 'cameo-sam',
-    encounterRadiusPx: 60,
-    quipCooldownSec: 4.5,
-    encounterQuips: ['Rust rewrite?', 'Gemini 4 Neon > Opus 5.5.', 'Keep e2e green.'],
-    engulfedQuip: 'This is fine...',
-    accentHex: PALETTE.crtMint,
-  };
-}
+const MAX_QUIP_LENGTH = 56;
 
 function makeFireGrid(
   cols: number,
@@ -41,66 +32,97 @@ function makeFireGrid(
   };
 }
 
-describe('CameoEntity state machine (#112)', () => {
-  it('cycles encounter quips in order on proximity/bump and enforces cooldown', () => {
-    const spec = makeSpec();
-    const logic = createCameoLogicState();
+describe('CameoEntity state machine and CAMEO_SPECS invariants (#112)', () => {
+  it('keeps unique IDs and valid convention keys across CAMEO_SPECS', () => {
+    const ids = CAMEO_SPECS.map((spec) => spec.id);
+    expect(new Set(ids).size).toBe(ids.length);
 
-    const first = stepCameoLogic(logic, spec, 0.1, true, false);
-    expect(first).toEqual({
-      enteredEngulfed: false,
-      emittedQuip: 'Rust rewrite?',
-      accentHex: PALETTE.crtMint,
-    });
-    expect(logic.quipCount).toBe(1);
+    expect(getCameoTextureKey('sam_reeves')).toBe('cameo-sam');
+    expect(getCameoCalmAnimKey('sam_reeves')).toBe('anim-cameo-sam-calm');
+    expect(getCameoEngulfedAnimKey('sam_reeves')).toBe('anim-cameo-sam-engulfed');
 
-    // Cooldown blocks immediate re-trigger.
-    const blocked = stepCameoLogic(logic, spec, 1.0, true, false);
-    expect(blocked.emittedQuip).toBeNull();
-    expect(logic.quipCount).toBe(1);
-
-    // After cooldown expires, emits second quip, then third, then wraps to first.
-    const second = stepCameoLogic(logic, spec, 3.6, true, false);
-    expect(second.emittedQuip).toBe('Gemini 4 Neon > Opus 5.5.');
-    const third = stepCameoLogic(logic, spec, 4.6, true, false);
-    expect(third.emittedQuip).toBe('Keep e2e green.');
-    const fourth = stepCameoLogic(logic, spec, 4.6, true, false);
-    expect(fourth.emittedQuip).toBe('Rust rewrite?');
+    expect(getCameoTextureKey('melinda_keys')).toBe('cameo-melinda-keys');
+    expect(getCameoCalmAnimKey('melinda_keys')).toBe('anim-cameo-melinda-keys-calm');
+    expect(getCameoEngulfedAnimKey('melinda_keys')).toBe('anim-cameo-melinda-keys-engulfed');
   });
 
-  it('transitions calm -> engulfed immediately when FLAME touches footprint or 1-tile border, bypassing encounter cooldown', () => {
-    const spec = makeSpec();
-    const logic = createCameoLogicState();
+  for (const spec of CAMEO_SPECS) {
+    describe(`spec: ${spec.id}`, () => {
+      it('satisfies level, radius, cooldown, and quip-length invariants', () => {
+        expect(spec.level).toBeGreaterThanOrEqual(1);
+        expect(spec.level).toBeLessThanOrEqual(FINAL_LEVEL);
+        expect(spec.encounterRadiusPx).toBeGreaterThan(0);
+        expect(spec.quipCooldownSec).toBeGreaterThan(0);
+        expect(spec.encounterQuips.length).toBeGreaterThanOrEqual(1);
 
-    // Put encounter quip on fresh 4.5s cooldown.
-    stepCameoLogic(logic, spec, 0.1, true, false);
-    expect(logic.cooldownRemainingSec).toBeCloseTo(4.5, 5);
+        for (const line of [...spec.encounterQuips, spec.engulfedQuip]) {
+          expect(line.trim().length).toBeGreaterThan(0);
+          expect(line.length).toBeLessThanOrEqual(MAX_QUIP_LENGTH);
+        }
+      });
 
-    // Flame enters 1-tile border around (5, 5) 2x2 footprint -> immediate engulfed transition!
-    const borderFire = makeFireGrid(20, 20, [[4, 6]]);
-    expect(isCameoTouchingFlame({ col: 5, row: 5, widthTiles: 2, heightTiles: 2 }, borderFire)).toBe(true);
+      it('cycles encounter quips in order on proximity/bump and enforces cooldown', () => {
+        const logic = createCameoLogicState();
 
-    const engulfed = stepCameoLogic(logic, spec, 0.1, false, true);
-    expect(engulfed).toEqual({
-      enteredEngulfed: true,
-      emittedQuip: 'This is fine...',
-      accentHex: PALETTE.flameGold,
+        const first = stepCameoLogic(logic, spec, 0.1, true, false);
+        expect(first).toEqual({
+          enteredEngulfed: false,
+          emittedQuip: spec.encounterQuips[0],
+          accentHex: spec.accentHex,
+        });
+        expect(logic.quipCount).toBe(1);
+
+        // Cooldown blocks immediate re-trigger.
+        const blocked = stepCameoLogic(logic, spec, spec.quipCooldownSec * 0.25, true, false);
+        expect(blocked.emittedQuip).toBeNull();
+        expect(logic.quipCount).toBe(1);
+
+        // Step past cooldown for each remaining line and confirm wrap-around to index 0.
+        for (let i = 1; i <= spec.encounterQuips.length; i += 1) {
+          const next = stepCameoLogic(logic, spec, spec.quipCooldownSec + 0.1, true, false);
+          expect(next.emittedQuip).toBe(spec.encounterQuips[i % spec.encounterQuips.length]);
+        }
+        expect(logic.quipCount).toBe(spec.encounterQuips.length + 1);
+      });
+
+      it('transitions calm -> engulfed immediately when FLAME touches footprint or 1-tile border, bypassing encounter cooldown', () => {
+        const logic = createCameoLogicState();
+
+        // Put encounter quip on fresh cooldown.
+        stepCameoLogic(logic, spec, 0.1, true, false);
+        expect(logic.cooldownRemainingSec).toBeCloseTo(spec.quipCooldownSec, 5);
+
+        const borderFire = makeFireGrid(20, 20, [[4, 6]]);
+        expect(
+          isCameoTouchingFlame(
+            { col: 5, row: 5, widthTiles: spec.widthTiles, heightTiles: spec.heightTiles },
+            borderFire,
+          ),
+        ).toBe(true);
+
+        const engulfed = stepCameoLogic(logic, spec, 0.1, false, true);
+        expect(engulfed).toEqual({
+          enteredEngulfed: true,
+          emittedQuip: spec.engulfedQuip,
+          accentHex: PALETTE.flameGold,
+        });
+        expect(logic.state).toBe('engulfed');
+        expect(logic.lastQuip).toBe(spec.engulfedQuip);
+
+        // Stays engulfed forever; encountering again after cooldown repeats engulfedQuip even if flame clears.
+        const duringCooldown = stepCameoLogic(logic, spec, spec.quipCooldownSec * 0.25, true, false);
+        expect(duringCooldown.emittedQuip).toBeNull();
+
+        const repeat = stepCameoLogic(logic, spec, spec.quipCooldownSec, true, false);
+        expect(repeat).toEqual({
+          enteredEngulfed: false,
+          emittedQuip: spec.engulfedQuip,
+          accentHex: PALETTE.flameGold,
+        });
+        expect(logic.state).toBe('engulfed');
+      });
     });
-    expect(logic.state).toBe('engulfed');
-    expect(logic.lastQuip).toBe('This is fine...');
-
-    // Stays engulfed forever; encountering again after cooldown repeats engulfedQuip even if flame clears.
-    const duringCooldown = stepCameoLogic(logic, spec, 1.0, true, false);
-    expect(duringCooldown.emittedQuip).toBeNull();
-
-    const repeat = stepCameoLogic(logic, spec, 4.0, true, false);
-    expect(repeat).toEqual({
-      enteredEngulfed: false,
-      emittedQuip: 'This is fine...',
-      accentHex: PALETTE.flameGold,
-    });
-    expect(logic.state).toBe('engulfed');
-  });
+  }
 
   it('ignores distant flames beyond the 1-tile border', () => {
     const farFire = makeFireGrid(20, 20, [

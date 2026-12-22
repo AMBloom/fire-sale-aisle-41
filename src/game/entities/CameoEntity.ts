@@ -1,7 +1,13 @@
 import type Phaser from 'phaser';
 import { eventBus } from '../../state/eventBus.ts';
 import { PALETTE } from '../art/palette.ts';
-import type { CameoSpec } from '../data/cameos.ts';
+import {
+  getCameoFrameDimensions,
+  resolveCameoCalmAnimKey,
+  resolveCameoEngulfedAnimKey,
+  resolveCameoTextureKey,
+  type CameoSpec,
+} from '../data/cameos.ts';
 import type { CameoPlacement } from '../world/cameoPlacement.ts';
 import { FIRE_CODE, TILE_SIZE, type FireCode, type WorldPoint } from '../world/types.ts';
 
@@ -153,19 +159,22 @@ export class CameoEntity {
     this.id = placement.cameoId;
     this.reducedMotion = options?.reducedMotion ?? false;
 
+    const textureKey = resolveCameoTextureKey(placement.spec);
+    const animCalmKey = resolveCameoCalmAnimKey(placement.spec);
+    const { height: frameH } = getCameoFrameDimensions(placement.spec);
+    const footprintBottomY = Math.round((placement.row + placement.spec.heightTiles) * TILE_SIZE);
+    const spriteY = Math.round(footprintBottomY - frameH / 2);
+    const spriteTopY = footprintBottomY - frameH;
+
     this.centerX = Math.round((placement.col + placement.spec.widthTiles / 2) * TILE_SIZE);
     this.centerY = Math.round((placement.row + placement.spec.heightTiles / 2) * TILE_SIZE);
     this.quipX = this.centerX;
-    this.quipY = Math.max(18, Math.round(placement.row * TILE_SIZE - 8));
+    this.quipY = Math.max(18, Math.round(spriteTopY - 8));
 
-    if (scene.textures.exists(placement.spec.spriteKey)) {
-      this.sprite = scene.add.sprite(this.centerX, this.centerY, placement.spec.spriteKey, 0).setDepth(6);
-      if (
-        !this.reducedMotion &&
-        placement.spec.animCalmKey &&
-        scene.anims.exists(placement.spec.animCalmKey)
-      ) {
-        this.sprite.play(placement.spec.animCalmKey);
+    if (scene.textures.exists(textureKey)) {
+      this.sprite = scene.add.sprite(this.centerX, spriteY, textureKey, 0).setDepth(6);
+      if (!this.reducedMotion && scene.anims.exists(animCalmKey)) {
+        this.sprite.play(animCalmKey);
       }
     } else {
       this.sprite = null;
@@ -189,17 +198,13 @@ export class CameoEntity {
 
     const res = stepCameoLogic(this.logic, spec, dtSec, inRangeOrBumped, touchingFlame);
 
-    if (
-      res.enteredEngulfed &&
-      this.sprite &&
-      spec.animEngulfedKey &&
-      this.scene.anims.exists(spec.animEngulfedKey)
-    ) {
+    const animEngulfedKey = resolveCameoEngulfedAnimKey(spec);
+    if (res.enteredEngulfed && this.sprite && this.scene.anims.exists(animEngulfedKey)) {
       if (!this.reducedMotion) {
-        this.sprite.play(spec.animEngulfedKey);
+        this.sprite.play(animEngulfedKey);
       } else {
         this.sprite.stop();
-        const anim = this.scene.anims.get(spec.animEngulfedKey);
+        const anim = this.scene.anims.get(animEngulfedKey);
         const firstFrame = anim?.frames[0]?.textureFrame;
         if (firstFrame !== undefined) {
           this.sprite.setFrame(firstFrame);

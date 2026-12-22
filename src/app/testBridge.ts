@@ -60,6 +60,27 @@ export interface FireSaleTestBridge {
   readonly pauseActive: boolean;
   /** The open menu (pause over title), row by row, or null if neither is active. */
   readonly menu: (MenuDebug & { readonly scene: string; readonly howToPlayOpen?: boolean }) | null;
+  /** Bounds of the open HOW TO PLAY modal on TitleScene, or null if closed (#126). */
+  readonly howToPlayLayout: {
+    readonly box: {
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+    };
+    readonly body: {
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+    };
+    readonly dismiss: {
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+    };
+  } | null;
   readonly endActive: boolean;
   readonly endToast: string | null;
   readonly memory: {
@@ -249,6 +270,12 @@ export function installTestBridge(game: Phaser.Game, audioBridge: AudioBridge): 
         };
       }
       return null;
+    },
+    get howToPlayLayout() {
+      if (!game.scene.isActive(SCENE_KEYS.TITLE)) {
+        return null;
+      }
+      return (game.scene.getScene(SCENE_KEYS.TITLE) as TitleScene).debugHowToPlayLayout();
     },
     get endActive(): boolean {
       return game.scene.isActive(SCENE_KEYS.END);

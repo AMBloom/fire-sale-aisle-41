@@ -92,6 +92,14 @@ test.describe('title menu', () => {
     expect(m.rows[2]).toMatchObject({ text: '> HOW TO PLAY <', color: SELECTED });
     await press(page, 'Enter');
     expect((await menu(page)).howToPlayOpen).toBe(true);
+    const layout = await page.evaluate(() => window.__fireSale!.howToPlayLayout);
+    expect(layout).not.toBeNull();
+    if (layout) {
+      expect(layout.body.left).toBeGreaterThanOrEqual(layout.box.left + 8);
+      expect(layout.body.right).toBeLessThanOrEqual(layout.box.right - 8);
+      expect(layout.body.bottom).toBeLessThan(layout.dismiss.top - 8);
+      expect(layout.dismiss.bottom).toBeLessThanOrEqual(layout.box.bottom - 8);
+    }
     await press(page, 'ArrowDown');
     expect((await menu(page)).selected).toBe(2);
     await press(page, 'Escape');

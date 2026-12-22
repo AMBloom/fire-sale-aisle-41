@@ -59,6 +59,9 @@ export class TitleScene extends Phaser.Scene {
 
   private audioStatusText: Phaser.GameObjects.Text | null = null;
   private audioBadgeBg: Phaser.GameObjects.Rectangle | null = null;
+  private spotlightSprite: Phaser.GameObjects.Sprite | null = null;
+  private isSpinningBrandon = false;
+  private readonly spinTimers: Phaser.Time.TimerEvent[] = [];
   private howToPlayContainer: Phaser.GameObjects.Container | null = null;
   private howToPlayBezel: Phaser.GameObjects.Rectangle | null = null;
   private howToPlayBody: Phaser.GameObjects.Text | null = null;
@@ -233,6 +236,9 @@ export class TitleScene extends Phaser.Scene {
     this.menuRows.length = 0;
     this.audioStatusText = null;
     this.audioBadgeBg = null;
+    this.spotlightSprite = null;
+    this.isSpinningBrandon = false;
+    this.spinTimers.length = 0;
     this.howToPlayContainer = null;
     this.howToPlayBezel = null;
     this.howToPlayBody = null;
@@ -296,7 +302,31 @@ export class TitleScene extends Phaser.Scene {
     beamGfx.fillEllipse(spotX, spotY + 66, 94, 16);
 
     if (this.textures.exists(SPRITE_KEYS.brandonSpotlight)) {
-      this.add.image(spotX, spotY, SPRITE_KEYS.brandonSpotlight).setScale(2).setDepth(4);
+      const baseY = 368; // 64x64 at scale 2 with bottom_pad=5 -> feet sit at y=358
+      const sprite = this.add
+        .sprite(spotX, baseY, SPRITE_KEYS.brandonSpotlight)
+        .setOrigin(0.5, 1)
+        .setScale(2)
+        .setDepth(4)
+        .setInteractive({ useHandCursor: true });
+
+      sprite.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        pointer.event.stopPropagation();
+        if (this.isHowToPlayOpen || this.isSpinningBrandon) {
+          return;
+        }
+        const bridge = this.audioBridge;
+        if (bridge && !bridge.isUnlocked()) {
+          void bridge.unlock().then(() => {
+            bridge.director.playTitleSpinFlourish();
+          });
+        } else {
+          bridge?.director.playTitleSpinFlourish();
+        }
+        this.triggerBrandonSpin(baseY);
+      });
+
+      this.spotlightSprite = sprite;
     }
 
     // Member nameplate under Spotlight Brandon.
@@ -318,6 +348,60 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(5);
+  }
+
+  private triggerBrandonSpin(baseY: number): void {
+    const sprite = this.spotlightSprite;
+    if (!sprite) {
+      return;
+    }
+    this.isSpinningBrandon = true;
+
+    const schedule = (delayMs: number, fn: () => void): void => {
+      const timer = this.time.delayedCall(delayMs, () => {
+        if (this.spotlightSprite !== sprite) {
+          return;
+        }
+        fn();
+      });
+      this.spinTimers.push(timer);
+    };
+
+    if (this.flags.reducedMotion || !this.textures.exists(SPRITE_KEYS.brandonAtlas)) {
+      sprite.setY(baseY - 8);
+      schedule(120, () => {
+        sprite.setY(baseY);
+        this.isSpinningBrandon = false;
+      });
+      return;
+    }
+
+    // Foot-aligned integer Y offsets keeping bottom-most visible pixel locked to feetY = 358:
+    // brandon-atlas frames are 48x48 at scale 2 (bottom_pad=1 for down/left/right, 3 for up).
+    const spinSteps: ReadonlyArray<{ readonly frame: number; readonly y: number }> = [
+      { frame: 0, y: 360 }, // idleDown0
+      { frame: 4, y: 360 }, // idleLeft0
+      { frame: 2, y: 364 }, // idleUp0
+      { frame: 6, y: 360 }, // idleRight0
+      { frame: 0, y: 360 }, // idleDown0
+    ];
+
+    spinSteps.forEach((step, idx) => {
+      schedule(idx * 80, () => {
+        sprite.setTexture(SPRITE_KEYS.brandonAtlas, step.frame);
+        sprite.setY(step.y);
+      });
+    });
+
+    const hopAtMs = spinSteps.length * 80;
+    schedule(hopAtMs, () => {
+      sprite.setTexture(SPRITE_KEYS.brandonSpotlight);
+      sprite.setY(baseY - 10);
+    });
+    schedule(hopAtMs + 100, () => {
+      sprite.setY(baseY);
+      this.isSpinningBrandon = false;
+    });
   }
 
   private buildMarqueeAndMenu(): void {
@@ -694,6 +778,13 @@ export class TitleScene extends Phaser.Scene {
     this.unsubscribeAudio = null;
     this.unsubscribeMute?.();
     this.unsubscribeMute = null;
+
+    for (const timer of this.spinTimers) {
+      timer.remove(false);
+    }
+    this.spinTimers.length = 0;
+    this.isSpinningBrandon = false;
+    this.spotlightSprite = null;
 
     this.audioStatusText = null;
     this.audioBadgeBg = null;

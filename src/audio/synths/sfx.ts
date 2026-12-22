@@ -537,6 +537,27 @@ export class SfxEngine {
   }
 
   /**
+   * Playful retro DJ flick + ascending arpeggio flourish when clicking Spotlight Brandon on TitleScreen.
+   */
+  playTitleSpinFlourish(): void {
+    if (!this.initialized) {
+      return;
+    }
+    const now = tone().now();
+    if (this.driftNoise) {
+      const nt = this.driftNoiseGuard.nextSafeTime(now);
+      this.driftNoise.triggerAttackRelease(0.04, nt, 0.52);
+    }
+    if (this.chimeSynth) {
+      const notesHz = [523.25, 659.25, 783.99, 1046.5];
+      for (let i = 0; i < notesHz.length; i += 1) {
+        const ct = this.chimeSynthGuard.nextSafeTime(now + 0.03 + i * 0.045);
+        this.chimeSynth.triggerAttackRelease(notesHz[i], i === 3 ? 0.12 : 0.055, ct, 0.65);
+      }
+    }
+  }
+
+  /**
    * Warm 2-note pop when dropping a Rotisserie Decoy on the floor.
    */
   playDecoyDrop(): void {

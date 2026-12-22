@@ -312,6 +312,13 @@ export class AudioDirector {
   }
 
   /**
+   * Triggers the playful Title Screen Spotlight Brandon turnaround flourish SFX.
+   */
+  playTitleSpinFlourish(): void {
+    this.sfx.playTitleSpinFlourish();
+  }
+
+  /**
    * Stops the Title Screen lobby groove if currently playing and restores full music bus gain.
    */
   stopTitleGroove(): void {

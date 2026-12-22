@@ -90,7 +90,7 @@ export interface FireSaleTestBridge {
     readonly row: number;
     readonly w: number;
     readonly h: number;
-    readonly state: 'calm' | 'engulfed';
+    readonly state: 'calm' | 'rescued' | 'engulfed';
     readonly quipCount: number;
     readonly lastQuip: string | null;
   }[];

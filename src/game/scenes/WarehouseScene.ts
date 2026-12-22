@@ -152,7 +152,7 @@ export interface WarehouseTelemetrySnapshot {
     readonly row: number;
     readonly w: number;
     readonly h: number;
-    readonly state: 'calm' | 'engulfed';
+    readonly state: 'calm' | 'rescued' | 'engulfed';
     readonly quipCount: number;
     readonly lastQuip: string | null;
   }[];
@@ -401,7 +401,33 @@ export class WarehouseScene extends Phaser.Scene {
         ? this.findBumpedCameoIds(playerPos, step.blockedX, step.blockedY)
         : null;
     for (const cameo of this.run.cameos) {
-      cameo.update(dtSec, playerPos, this.run.fireEngine, bumpedCameoIds?.has(cameo.id) ?? false);
+      const res = cameo.update(dtSec, playerPos, this.run.fireEngine, bumpedCameoIds?.has(cameo.id) ?? false);
+      if (res.enteredRescued) {
+        const p = cameo.getPlacement();
+        for (let dr = 0; dr < p.heightTiles; dr += 1) {
+          for (let dc = 0; dc < p.widthTiles; dc += 1) {
+            this.run.cameoSolidTiles.delete((p.row + dr) * maze.cols + (p.col + dc));
+          }
+        }
+        store.addScore(500);
+        eventBus.emit('POWERUP_PICKED_UP', { id: 'rotisserie_decoy' });
+        eventBus.emit('FLOATING_QUIP', {
+          x: Math.round((p.col + p.widthTiles / 2) * TILE_SIZE),
+          y: Math.max(18, Math.round(p.row * TILE_SIZE - 26)),
+          text: '+500 CAMEO RESCUED!',
+          accentHex: PALETTE.crtBrightGreen,
+        });
+      }
+      if (res.grantedPowerUp) {
+        this.run.powerUpSlot = { tool: res.grantedPowerUp, cooldownSec: 0 };
+        eventBus.emit('POWERUP_PICKED_UP', { id: res.grantedPowerUp });
+        eventBus.emit('FLOATING_QUIP', {
+          x: Math.round(playerPos.x),
+          y: Math.round(playerPos.y - 26),
+          text: `${POWER_UPS[res.grantedPowerUp].name.toUpperCase()} EQUIPPED! HIT [E]!`,
+          accentHex: PALETTE.crtMint,
+        });
+      }
     }
     for (const pickup of this.run.shoppingPickups) {
       pickup.update(dtSec, playerPos);
@@ -911,6 +937,15 @@ export class WarehouseScene extends Phaser.Scene {
         y: Math.round(playerPos.y - 20),
         text: 'FOAM CODE VIOLATION!',
         accentHex: PALETTE.crtMint,
+      });
+    } else if (tool === 'palette_invert') {
+      this.run.paletteInverted = !this.run.paletteInverted;
+      this.syncPaletteInvertClass();
+      eventBus.emit('FLOATING_QUIP', {
+        x: Math.round(playerPos.x),
+        y: Math.round(playerPos.y - 20),
+        text: this.run.paletteInverted ? 'PALETTE INVERTED!' : 'PALETTE RESTORED!',
+        accentHex: PALETTE.paperWhite,
       });
     } else {
       this.clearDecoy();
@@ -1613,7 +1648,21 @@ export class WarehouseScene extends Phaser.Scene {
     }
   }
 
+  private syncPaletteInvertClass(): void {
+    const canvas = this.game?.canvas;
+    if (!canvas) {
+      return;
+    }
+    if (this.run.paletteInverted) {
+      canvas.classList.add('palette-inverted');
+    } else {
+      canvas.classList.remove('palette-inverted');
+    }
+  }
+
   private teardownLevel(): void {
+    this.run.paletteInverted = false;
+    this.syncPaletteInvertClass();
     this.dialogueQueue.length = 0;
     this.dialogueLaunchPending = false;
     this.run.destroy();

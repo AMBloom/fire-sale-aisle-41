@@ -551,6 +551,26 @@ export class SfxEngine {
   }
 
   /**
+   * Sci-fi frequency-sweep warp bleep when toggling the Palette Inverter power-up.
+   */
+  playPaletteInvert(): void {
+    if (!this.initialized || !this.utilitySynth) {
+      return;
+    }
+    const now = tone().now();
+    const t1 = this.utilitySynthGuard.nextSafeTime(now);
+    this.utilitySynth.frequency.cancelScheduledValues(t1);
+    this.utilitySynth.triggerAttackRelease(330, 0.09, t1, 0.65);
+    this.utilitySynth.frequency.setValueAtTime(330, t1);
+    this.utilitySynth.frequency.exponentialRampToValueAtTime(1320, t1 + 0.08);
+    const t2 = this.utilitySynthGuard.nextSafeTime(now + 0.095);
+    this.utilitySynth.frequency.cancelScheduledValues(t2);
+    this.utilitySynth.triggerAttackRelease(1320, 0.11, t2, 0.6);
+    this.utilitySynth.frequency.setValueAtTime(1320, t2);
+    this.utilitySynth.frequency.exponentialRampToValueAtTime(440, t2 + 0.1);
+  }
+
+  /**
    * Candle-blowout filtered-noise whoosh + joyful 4-note retro fanfare.
    */
   playLevelClear(): void {

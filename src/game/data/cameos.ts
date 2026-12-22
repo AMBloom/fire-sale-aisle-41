@@ -1,5 +1,6 @@
 import { ANIM_KEYS, SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, type PaletteHex } from '../art/palette.ts';
+import type { PowerUpId } from './powerUps.ts';
 
 export type CameoPlacementStrategy = 'fast_burn_corner' | 'north_corner' | 'aisle_alcove';
 
@@ -60,6 +61,11 @@ export interface CameoSpec {
   readonly encounterQuips: readonly string[];
   readonly engulfedQuip: string;
   readonly accentHex: string;
+  /** Optional: encountering while calm rescues the cameo (+500 score, clears solid tiles). */
+  readonly rescuable?: boolean;
+  readonly rescuedQuip?: string;
+  /** Optional: encountering while calm grants this Slot 3 power-up once per level. */
+  readonly rewardPowerUp?: PowerUpId;
 }
 
 interface LegacyCameoKeys {

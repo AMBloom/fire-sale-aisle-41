@@ -128,6 +128,8 @@ export class AudioDirector {
       eventBus.on('POWERUP_USED', ({ id }) => {
         if (id === 'mini_foam_spritz') {
           this.sfx.playFoamSpritz();
+        } else if (id === 'palette_invert') {
+          this.sfx.playPaletteInvert();
         } else {
           this.sfx.playDecoyDrop();
         }

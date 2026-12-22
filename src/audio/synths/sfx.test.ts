@@ -29,6 +29,7 @@ describe('SfxEngine lazy initialization safety', () => {
       sfx.playPaSquawk();
       sfx.playFoamSpritz();
       sfx.playDecoyDrop();
+      sfx.playPaletteInvert();
       sfx.playForkliftBeep();
       sfx.playReceiptPrintTick();
       sfx.setFireProximity(0);

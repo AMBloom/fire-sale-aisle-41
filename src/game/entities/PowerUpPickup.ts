@@ -139,7 +139,7 @@ export function drawPowerUpIcon(gfx: Phaser.GameObjects.Graphics, id: PowerUpId,
     gfx.fillStyle(toColorNumber(PALETTE.steelLight), 1);
     px(-3, -10, 1, 1);
     px(1, -11, 1, 1);
-  } else {
+  } else if (id === 'mini_foam_spritz') {
     // Pressurized crimson spritz canister + steel valve/lever.
     gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
     px(-5, -5, 10, 13);
@@ -170,5 +170,28 @@ export function drawPowerUpIcon(gfx: Phaser.GameObjects.Graphics, id: PowerUpId,
     px(10, -9, 2, 2);
     gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
     px(3, -8, 3, 2);
+  } else {
+    // Half-dark / half-light inverted pixel prism (yin-yang vibes).
+    gfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    px(-7, -7, 14, 14);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(-6, -6, 12, 12);
+    gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
+    px(0, -6, 6, 12);
+    px(-2, -5, 2, 4);
+    px(-3, -4, 1, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(0, 1, 2, 4);
+    px(2, 2, 1, 2);
+    // Tiny opposite dots.
+    gfx.fillStyle(toColorNumber(PALETTE.voidBlack), 1);
+    px(-3, 2, 2, 2);
+    gfx.fillStyle(toColorNumber(PALETTE.paperWhite), 1);
+    px(2, -4, 2, 2);
+    // Subtle cyan/magenta edge glints.
+    gfx.fillStyle(toColorNumber(PALETTE.crtMint), 1);
+    px(-8, -2, 1, 4);
+    gfx.fillStyle(toColorNumber(PALETTE.amberGold), 1);
+    px(7, -2, 1, 4);
   }
 }

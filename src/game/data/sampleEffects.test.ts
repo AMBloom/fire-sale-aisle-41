@@ -38,7 +38,7 @@ describe('sampleEffects', () => {
       kind: 'buff',
       durationSec: 7,
       shortTag: 'ESPRESSO +30%',
-      quip: 'Third-degree roast! Totally legal energy!',
+      quip: 'Third-degree roast! Peak ranch-hand energy!',
     });
     expect(SAMPLE_EFFECT_SPECS.aloe_shield).toEqual({
       id: 'aloe_shield',
@@ -87,7 +87,7 @@ describe('sampleEffects', () => {
       kind: 'nerf',
       durationSec: 6,
       shortTag: 'COUPON CHASE',
-      quip: 'Excuse me sir, sign this wholesale waiver while running!',
+      quip: 'Excuse me sir, grab this organic cat-ranch freebie while running!',
     });
     expect(SAMPLE_EFFECT_SPECS.reversed_aisles).toEqual({
       id: 'reversed_aisles',

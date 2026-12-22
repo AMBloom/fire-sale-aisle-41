@@ -3,7 +3,7 @@ import { getShoppingItemById } from './shoppingList.ts';
 import type { EndSceneMode, LevelFailCause, ShoppingListItem } from './types.ts';
 
 export type ExecutiveRank =
-  'Charred Clearance Legend' | 'Gold Star Survivor' | 'Supreme Cat Counsel' | 'Executive Flame-Walker';
+  'Charred Clearance Legend' | 'Gold Star Survivor' | 'Supreme Cat Rancher' | 'Executive Flame-Walker';
 
 export interface ReceiptFormatInput {
   readonly mode: EndSceneMode;
@@ -21,12 +21,12 @@ export interface ThermalReceiptLine {
 }
 
 export const RECEIPT_LEGAL_DISCLAIMER =
-  'NOT LEGAL ADVICE. NO ATTORNEY-CLIENT RELATIONSHIP FORMED IN AISLE 41.';
+  'NOT CERTIFIED FARMING ADVICE. NO CAT-RANCH LIABILITY ACCEPTED IN AISLE 41.';
 
 export const BIRTHDAY_NOTE_LINES: readonly string[] = [
   'HAPPY 41ST BIRTHDAY, BRANDON!',
   '',
-  'You survived 41 flaming warehouse aisles, rescued every stray cat in sight, and dodged enough liability waivers to make a compliance officer weep.',
+  'You survived 41 flaming warehouse aisles, rescued every stray cat in sight, and proved beyond a shadow of a doubt that feline ranching is your true calling.',
   '',
   'May your year ahead have zero burning birthday cakes, plenty of good bulk snacks, and smooth cart drifts.',
   '',
@@ -119,7 +119,7 @@ export function computeExecutiveRank(input: ReceiptFormatInput): ExecutiveRank {
     return 'Gold Star Survivor';
   }
   if (input.telemetry.totalCatsRescued >= 6) {
-    return 'Supreme Cat Counsel';
+    return 'Supreme Cat Rancher';
   }
   return 'Charred Clearance Legend';
 }
@@ -188,7 +188,7 @@ export function buildThermalReceiptLines(
 
   const lines: ThermalReceiptLine[] = [
     { text: 'WHOLESALE CLUB #41 // AISLE 41', style: 'header' },
-    { text: 'MEMBER: BRANDON — TITLE: PROBABLY PARALEGAL', style: 'header' },
+    { text: 'MEMBER: BRANDON — TITLE: ASPIRING CAT FARMER', style: 'header' },
     { text: doubleDivider, style: 'divider' },
     { text: formatStatusBanner(input.mode, input.level), style: 'banner' },
   ];

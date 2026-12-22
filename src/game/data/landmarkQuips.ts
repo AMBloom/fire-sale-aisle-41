@@ -12,11 +12,11 @@ export const LANDMARK_QUIPS: Readonly<Record<LandmarkId, readonly string[]>> = {
   [LANDMARK_KEYS.bakeryCroissants]: ['36 croissants. Zero chill.', 'Butter content: classified.'],
   [LANDMARK_KEYS.techTvWall]: ['85 inches of birthday glare.', 'No returns after fire.'],
   [LANDMARK_KEYS.techCableJungle]: ['HDMI-to-vibes adapter.', 'Tangled since 2009.'],
-  [LANDMARK_KEYS.apparelTables]: ['Refold that, counsel.', 'Kirkland couture, slightly warm.'],
+  [LANDMARK_KEYS.apparelTables]: ['Refold that, rancher.', 'Kirkland couture, slightly warm.'],
   [LANDMARK_KEYS.apparelSweatshirts]: ['Bulk fleece. Peak comfort.', 'Fits all. Allegedly.'],
   [LANDMARK_KEYS.petTpMonolith]: ['2020 called. Wants its fort.', 'Highly flammable majesty.'],
   [LANDMARK_KEYS.petCatTree]: ['Cats prefer the empty box.', '4 stories, zero rent.'],
   [LANDMARK_KEYS.butcherFreezer]: ["Close it! You're letting fire in.", 'Walk-in chill zone.'],
-  [LANDMARK_KEYS.butcherDeliSlicer]: ['Thin slice of liability.', 'Notarized cold cuts.'],
+  [LANDMARK_KEYS.butcherDeliSlicer]: ['Thin slice of kibble.', 'Farm-fresh cold cuts.'],
   [LANDMARK_KEYS.aisle41HotDog]: ['$1.50 forever. Sworn oath.', 'Soda included. Fire extra.'],
 };

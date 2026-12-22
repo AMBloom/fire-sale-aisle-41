@@ -18,7 +18,7 @@
 
 The wholesale club is on fire. The rotisserie dome is still glowing. Smiling retirees in hairnets are aggressively offering lukewarm toothpicked appetizers. And somewhere on the other side of Aisle 41 sits Brandon's 41st birthday cake.
 
-Playing as **Brandon**—rocking mismatched sneakers and a laminated club badge that reads `TITLE: LEGAL-ADJACENT (UNVERIFIED)`—you push a squeaky-wheeled shopping cart through **7 escalating warehouse departments**:
+Playing as **Brandon**—rocking mismatched sneakers and a laminated club badge that reads `TITLE: ASPIRING CAT FARMER`—you push a squeaky-wheeled shopping cart through **7 escalating warehouse departments**:
 
 - **Scoop up wandering stray cats** (3 per level) into your cart basket for stacking speed boosts and live musical stems.
 - **Cross off an absurd persistent shopping list** (_48-Pack of Strictly Left-Handed Scissors_, _5-Gallon Drum of Unidentified Beige Sauce_, _1,000-Pack of "Not Technically Legal Advice" Disclaimer Stamps_, and more).
@@ -144,4 +144,4 @@ fire-sale-aisle-41/
 
 ---
 
-> _DISCLAIMER: Playing Fire Sale: Aisle 41 does not establish an attorney-client relationship, a paralegal-client relationship, or valid wholesale club membership reciprocity. Please keep all rescued cats inside the cart while the warehouse is on fire. Happy 41st, Brandon!_ 🐾🔥🎂
+> _DISCLAIMER: Playing Fire Sale: Aisle 41 does not grant certified cat-farming accreditation, valid wholesale club membership reciprocity, or free-range tabby insurance. Please keep all rescued cats inside the cart while the warehouse is on fire. Happy 41st, Brandon!_ 🐾🔥🎂

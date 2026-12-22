@@ -113,7 +113,7 @@ describe('receiptFormatter', () => {
       expect(lowCounts).toBe('Gold Star Survivor');
     });
 
-    it('awards Supreme Cat Counsel on non-victory with >=6 cats rescued', () => {
+    it('awards Supreme Cat Rancher on non-victory with >=6 cats rescued', () => {
       const rank = computeExecutiveRank(
         makeInput({
           mode: 'toasted',
@@ -122,7 +122,7 @@ describe('receiptFormatter', () => {
           telemetry: makeTelemetry({ totalCatsRescued: 6 }),
         }),
       );
-      expect(rank).toBe('Supreme Cat Counsel');
+      expect(rank).toBe('Supreme Cat Rancher');
     });
 
     it('awards Charred Clearance Legend on non-victory with <6 cats rescued', () => {
@@ -181,7 +181,7 @@ describe('receiptFormatter', () => {
 
       const texts = lines.map((line) => line.text);
       expect(texts).toContain('WHOLESALE CLUB #41 // AISLE 41');
-      expect(texts).toContain('MEMBER: BRANDON — TITLE: PROBABLY PARALEGAL');
+      expect(texts).toContain('MEMBER: BRANDON — TITLE: ASPIRING CAT FARMER');
       expect(texts).toContain('STATUS: 41ST BIRTHDAY SURVIVOR!');
 
       expect(texts.some((line) => line.includes('LEFT-HAND SCISSORS X48') && line.includes('$18.99'))).toBe(

@@ -19,8 +19,8 @@
 
 ### Comedy & Characterization Pillars
 * **Brandon (Playable Protagonist):** Rendered in expressive 3/4 top-down pixel art faithful to his real-life likeness—compact, stocky build, warm golden-brown complexion, short curly fade with neat stubble, a distinct rounded belly and prominently contoured rear end that give his cart-pushing hustle immediate silhouette comedy, and **high-contrast mismatched sneakers** visibly alternating on every stride.
-* **The Nebulous Legal Career:** Nobody is completely sure whether Brandon is a paralegal, legal assistant, compliance specialist, or rogue notary. The game leans into this ambiguity throughout: his wholesale club ID badge reads `TITLE: LEGAL-ADJACENT (UNVERIFIED)`, sample elders ask him to review liability waivers mid-fire, and the endgame receipt disclaims any attorney-client relationship.
-* **"Forty" on the Warehouse PA (Disembodied Sidekick):** An affectionate pixel-art tribute to Bay Area hip-hop legend E-40 (thick frames, gold chain, glowing green/amber CRT intercom scanlines). He checks in via retro dialogue boxes between levels and at major milestones with original Bay Area / Hyphy-inspired hype lines (*"Captain Save-a-Cat!"*, *"Ghost-ride the shopping cart!"*, *"Choices, Brandon—CHOICES!"*, *"Still don't know if you're a paralegal or a judge, playa, but you're legally obligated to reach that cake!"*). All dialogue is original tribute writing with no copyrighted lyrics.
+* **Aspiring Cat Farmer:** Brandon's wholesale club ID badge reads `TITLE: ASPIRING CAT FARMER`. Every warehouse run doubles as an uncertified feline-ranching field test, complete with rescued stray cats, sample elders hawking organic ranch freebies, and a receipt disclaiming certified farming advice.
+* **"Forty" on the Warehouse PA (Disembodied Sidekick):** An affectionate pixel-art tribute to Bay Area hip-hop legend E-40 (thick frames, gold chain, glowing green/amber CRT intercom scanlines). He checks in via retro dialogue boxes between levels and at major milestones with original Bay Area / Hyphy-inspired hype lines (*"Captain Save-a-Cat!"*, *"Ghost-ride the shopping cart!"*, *"Choices, Brandon—CHOICES!"*, *"Channel pure Bay Area horsepower, my ASPIRING CAT FARMER legend!"*). All dialogue is original tribute writing with no copyrighted lyrics.
 * **Wholesale Club Surrealism:** Raging flames close in from the aisles while smiling retirees in hairnets cheerfully offer lukewarm appetizers, the rotisserie dome glows serenely, and overhead announcements promote bulk deals on 40-count boxes of 41st-birthday candles.
 
 ---
@@ -138,7 +138,7 @@ Calibrated directly to Brandon's visual reference photos so sub-agents and artis
   * `idle_special` (Easter egg after 3+ seconds of no input: glances toward the camera with a deadpan smirk and gives his belly a quick pat before gripping the cart again)
 * **Synced Shopping Cart Layer:** Separate sprite layer anchored in front of Brandon per facing direction with 4 fill states (`0`, `1`, `2`, `3` animated cats bobbing in sync with the soundtrack BPM + tiny sparkling groceries).
 * **Photo-Direct Portrait & Key-Art Hooks:**
-  * **HUD Member Badge (`48×48`):** Warm side-eyed grin facing slightly left-of-center inside a laminated club ID (`TITLE: PROBABLY PARALEGAL`).
+  * **HUD Member Badge (`48×48`):** Warm side-eyed grin facing slightly left-of-center inside a laminated club ID (`TITLE: ASPIRING CAT FARMER`).
   * **Spotlight Pose:** Dramatic two-hands-raised spotlight stance—used on the Title Screen under a flickering warehouse spotlight, on Free Sample ambushes, or on the Aisle 41 victory card.
 
 #### Starter Character Color Ramp (to verify against floor contrast in Sprint 3)
@@ -160,7 +160,7 @@ Calibrated directly to Brandon's visual reference photos so sub-agents and artis
 * **Retro Dialogue & Intercom (`DialogueScene.ts`):** Double-bordered pixel dialogue box (Pokémon/Animal Crossing aesthetic) with typewriter text blips and a `48×48` animated speaker portrait (Forty on green CRT scanlines or a smiling Free Sample elder).
 * **Thermal Receipt Endgame (`EndScene.ts`):**
   * Scrolls down from the top of the viewport with synthesized dot-matrix printer SFX.
-  * Prints Store #41 header, Member Info (`BRANDON — TITLE: PROBABLY PARALEGAL`), itemized obscure goods with absurd prices, `STRAY CATS SAVED x N .... PRICELESS`, `FREE SAMPLES SURVIVED`, `AISLE FOOTAGE DRIFTED`, `EST. FIRE DAMAGE LIABILITY ($4,100,000.00)`, legal non-advice disclaimer, and an **Executive Member Rank** (e.g., *Gold Star Survivor*, *Supreme Cat Counsel*, *Executive Flame-Walker*).
+  * Prints Store #41 header, Member Info (`BRANDON — TITLE: ASPIRING CAT FARMER`), itemized obscure goods with absurd prices, `STRAY CATS SAVED x N ...... PRICELESS`, `FREE SAMPLES SURVIVED`, `AISLE FOOTAGE DRIFTED`, `EST. FIRE LIABILITY ($4,100,000.00)`, cat-ranch disclaimer, and an **Executive Member Rank** (e.g., *Gold Star Survivor*, *Supreme Cat Rancher*, *Executive Flame-Walker*).
   * Includes a **"Copy Score Receipt"** clipboard button (emoji/ASCII receipt formatted for group chats) and an unlockable **41st Birthday Note from Andrew & Melinda** upon clearing Aisle 41.
 
 ---

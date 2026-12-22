@@ -1,36 +1,36 @@
 /**
- * Original Bay Area / Hyphy-inspired PA intercom script bank for Forty.
+ * Original Bay Area / Vallejo / E-40 tribute PA intercom script bank for Forty.
  * Zero copyrighted lyrics or verbatim song quotes.
  */
 
 const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
   1: [
-    'Aisle check, Vallejo style! Brandon, my ASPIRING CAT FARMER brother, grab that cart and dodge the sparks in Produce & Entry!',
-    'Scoop stray cats with [SPACE] pspsps, watch those mystery free samples, and roll straight for the birthday cake!',
+    'Magazine Street live! Yup! Ambassador of the Bay on the mic—Brandon, my ASPIRING CAT FARMER, roll that cart through Produce & Entry!',
+    'Broccoli steaming on its own? Nope! Scoop Cee-Lo, Andre & Tuxedo with [SPACE] pspsps, dodge sketchy samples, and hit the cake!',
   ],
   2: [
-    'Sprinkle the PA! Bakery & Rotisserie is toasting harder than a Friday sideshow—keep your wheels slick with [SHIFT] drift!',
-    'Save the warehouse kitties, dodge any sketchy sample trays, and claim that frosted birthday cake before it melts!',
+    'Sprinkle Me with flour, Vallejo! Bakery & Rotisserie is getting toasted—keep your casters sideways with [SHIFT] drift!',
+    'Snag those strays, pass on the burnt crumbs (Nope!), and hustle straight for the birthday cake before the glaze melts!',
   ],
   3: [
-    'Yee! Big screens sparking in Tech & TV Wall—good thing your cat-farming hustle comes with zero warranty!',
-    'Check your aisle directory, snag your list items, round up the strays, and coast straight to the cake!',
+    '40 Water checking the intercom! Big screens slapping in Tech & TV Wall—your cat-farming gig comes with zero warranties, Yup!',
+    'Read the aisle directory, stack that bulk fetti on the list, round up the strays, and coast straight to the cake!',
   ],
   4: [
-    'Folded fleece catching heat in Apparel & Home! Ghost-ride that shopping cart through the cross-aisles!',
-    'Free sample elders are posted up heavy—take the smart bites, rescue those cats, and protect the cake!',
+    'Sick Wid It energy in Apparel & Home! Folded fleece catching heat—tell me when to go and ghost-ride that cart!',
+    'Sample elders holding down the function—grab the smart bites (Yup!), dodge the coupon trap (Nope!), and save the cake!',
   ],
   5: [
-    'Paper towers and kibble bags popping off in Pet Supplies & Paper! Every stray cat in here is calling your name!',
-    "Your cat-ranch resume says 'crisis logistics' now—hit [SPACE] pspsps and hustle to the birthday cake!",
+    'The Click would be proud! Paper towers and kibble popping off in Pet Supplies & Paper—every stray is hollering for their rancher!',
+    'Skip the Earl Stevens wine-aisle detour for now, hit [SPACE] pspsps, and keep that cart sliding straight to the cake!',
   ],
   6: [
-    'Frosty meat lockers vs. grease-wave flames in Butcher & Cold Storage—this warehouse is straight upside down!',
-    'Keep the cart sideways, test those samples at your own liability, pack the cats, and save the cake!',
+    'Frosty meat lockers vs. roaring grease waves in Butcher & Cold Storage—this whole warehouse function is sideways!',
+    'Choices on the floor: burnt floor brisket? Nope! Rescued cats and 40 Water cool? Yup! Pack the squad and claim the cake!',
   ],
   7: [
-    'AISLE 41 RED ALERT! Full complex meltdown—every alarm, every stray cat, and the big birthday cake on the line!',
-    'Channel pure Bay Area horsepower, my ASPIRING CAT FARMER legend! All cats aboard, zero fences, straight to the cake!',
+    'AISLE 41 RED ALERT! Magazine Street alarms blaring—full complex meltdown with every stray cat and the big cake on the line!',
+    'Channel the Ambassador of the Bay, my ASPIRING CAT FARMER legend! Tell me when to go—zero fences, straight to the cake!',
   ],
 };
 
@@ -46,37 +46,37 @@ export function getFortyLevelIntroLines(level: number, department: string): read
 
   const deptLabel = department.trim().length > 0 ? department.trim() : `Sector ${normalizedLevel}`;
   return [
-    `Warehouse PA live in ${deptLabel}! Brandon, keep that ASPIRING CAT FARMER cart rolling past the smoke!`,
-    'Call the stray cats with [SPACE], dodge the wild free samples, and secure that birthday cake!',
+    `Magazine Street PA live in ${deptLabel}! Brandon, keep that ASPIRING CAT FARMER cart sliding sideways past the smoke!`,
+    'Call the stray cats with [SPACE], stay 40 Water cool on the samples, and secure that birthday cake!',
   ];
 }
 
 export const FORTY_FIRST_CAT_QUIPS: readonly string[] = [
-  'Captain Save-a-Cat! Cart speed just jumped +12%!',
-  'First tabby aboard! That shopping cart just shifted into Bay Bridge overdrive!',
-  'One stray rescued and the front casters stopped squeaking—push that pace!',
-  'Paws in the basket, legal waivers in the trash—extra cart hustle unlocked!',
+  'Captain Save-a-Cat! Cart speed just jumped +12%—Yup!',
+  'First stray aboard! That cart just kicked into Vallejo overdrive!',
+  'Sick Wid It rescue! Casters stopped squeaking—stay sideways!',
+  'One paw on deck! Tell me when to go—extra cart hustle unlocked!',
 ];
 
 export const FORTY_FULL_CART_QUIPS: readonly string[] = [
-  'Three cats on deck! Ghost-ride that shopping cart straight to the cake!',
-  "Full furry VIP section! Nobody's stopping this cart—floor it to the birthday cake!",
-  'Three for three on stray rescues! Cut the cross-aisle and claim that cake, boss!',
-  'Maximum cat capacity reached! Put forty-one miles an hour on those wheels to the cake!',
+  'Three cats on deck! Ghost-ride that cart straight to the cake—Yup!',
+  'Full Click in the basket! Function moving heavy to the birthday cake!',
+  'Captain Save-a-Cat cleared the board! Cut the cross-aisle and claim that cake!',
+  'Cee-Lo, Andre & Tuxedo secure! Slide sideways at forty-one to the cake!',
 ];
 
 export const FORTY_RETRY_PEP_TALKS: readonly string[] = [
-  'Run it back! Even a Bay Area legend needs a fresh cart and clean bearings!',
-  "Shake off the soot, my ASPIRING CAT FARMER friend—that cake isn't gonna rescue itself!",
-  'New aisle layout, same iron will! Hit [SHIFT] to drift early and scoop them cats!',
-  'PA system still hot, sneakers still mismatched—clock back in and beat the blaze!',
+  'Run it back! Even the Ambassador of the Bay needs fresh bearings and 40 Water!',
+  'Burn out in the aisle? Nope! Shake the soot off, my ASPIRING CAT FARMER—round two!',
+  'New Magazine Street layout, same Sick Wid It grit! Hit [SHIFT] drift early!',
+  'Intercom hot, speakers slapping, kicks mismatched—clock back in and beat the blaze!',
 ];
 
 export const FORTY_CAT_FARMER_JOKES: readonly string[] = [
-  "HR asked what 'ASPIRING CAT FARMER' means; I told 'em free-range tabbies in aisle 41!",
-  'You cannot herd cats unless you push a bulk cart sideways at full drift!',
-  'Brandon once sketched a feline pasture map on a sample napkin—binding in all forty-one aisles!',
-  'No crop insurance on warehouse fire drills, just pure overtime in mismatched kicks!',
+  "HR asked about 'ASPIRING CAT FARMER'; told 'em free-range tabbies, Vallejo style—Yup!",
+  "You can't herd The Click unless you drift a bulk cart sideways at full speed!",
+  'Brandon mapped a feline pasture on an Earl Stevens napkin—good in all 41 aisles!',
+  'Broccoli in the produce bin, fetti in the budget, overtime in mismatched kicks!',
 ];
 
 /**

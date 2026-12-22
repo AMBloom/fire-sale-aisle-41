@@ -20,15 +20,14 @@ export interface ThermalReceiptLine {
   readonly style: 'header' | 'banner' | 'item' | 'total' | 'disclaimer' | 'divider';
 }
 
-export const RECEIPT_LEGAL_DISCLAIMER =
-  'NOT CERTIFIED FARMING ADVICE. NO CAT-RANCH LIABILITY ACCEPTED IN AISLE 41.';
+export const RECEIPT_LEGAL_DISCLAIMER = 'EARL STEVENS & 40 WATER APPROVED. NO CAT-RANCH LIABILITY. YUP!';
 
 export const BIRTHDAY_NOTE_LINES: readonly string[] = [
   'HAPPY 41ST BIRTHDAY, BRANDON!',
   '',
   'You survived 41 flaming warehouse aisles, rescued every stray cat in sight, and proved beyond a shadow of a doubt that feline ranching is your true calling.',
   '',
-  'May your year ahead have zero burning birthday cakes, plenty of good bulk snacks, and smooth cart drifts.',
+  'May your year ahead have zero burning birthday cakes, plenty of good bulk snacks, and smooth sideways cart drifts.',
   '',
   'With love & questionable bulk deals,',
   '— Andrew & Melinda',

@@ -58,7 +58,7 @@ import { ForkliftHazard } from '../entities/ForkliftHazard.ts';
 import { SampleElder } from '../entities/SampleElder.ts';
 import { drawPowerUpIcon, PowerUpPickup } from '../entities/PowerUpPickup.ts';
 import { ShoppingItemPickup } from '../entities/ShoppingItemPickup.ts';
-import { CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
+import { CANONICAL_STRAY_CATS, CAT_RESCUE_SCORE, StrayCat } from '../entities/StrayCat.ts';
 import { PLAYER_HALF_SIZE } from '../systems/cartPhysics.ts';
 import { coneCells, douseArea } from '../systems/foam.ts';
 import { LANDMARK_QUIPS } from '../data/landmarkQuips.ts';
@@ -581,8 +581,8 @@ export class WarehouseScene extends Phaser.Scene {
       eventBus.on('FLOATING_QUIP', (payload) => {
         this.spawnFloatingQuip(payload);
       }),
-      eventBus.on('CAT_RESCUED', ({ totalRescued }) => {
-        this.spawnCatRescueQuip(totalRescued);
+      eventBus.on('CAT_RESCUED', ({ catName, totalRescued }) => {
+        this.spawnCatRescueQuip(catName, totalRescued);
         this.emitHudMinimapSync();
       }),
       eventBus.on('SHOPPING_ITEM_COLLECTED', () => {
@@ -750,7 +750,8 @@ export class WarehouseScene extends Phaser.Scene {
       );
     }
 
-    const shuffledCoats = catsRng.shuffle(CAT_COATS);
+    // Keep exact 4-coat catsRng shuffle consumption so seeded cat anchors stay invariant.
+    const fallbackCoats = catsRng.shuffle(CAT_COATS);
     const trackCanvas = this.run.trackCanvas;
     if (trackCanvas) {
       for (let i = 0; i < catCount; i += 1) {
@@ -759,10 +760,13 @@ export class WarehouseScene extends Phaser.Scene {
           break;
         }
         cursor += 1;
-        const coat = shuffledCoats[i % shuffledCoats.length];
+        const canonical = CANONICAL_STRAY_CATS[i];
+        const name = canonical ? canonical.name : `Cat ${i + 1}`;
+        const coat = canonical ? canonical.coat : fallbackCoats[i % fallbackCoats.length];
         this.run.strayCats.push(
           new StrayCat(this, anchor, trackCanvas, catsRng.fork(`cat-${i}`), {
             catId: `lvl${this.run.level}-cat-${i + 1}`,
+            name,
             coat,
             reducedMotion: this.flags.reducedMotion,
           }),
@@ -1307,12 +1311,12 @@ export class WarehouseScene extends Phaser.Scene {
   /**
    * One notification per rescue, above Brandon: the score line, plus Forty's line on the 1st and 3rd cat.
    */
-  private spawnCatRescueQuip(totalRescued: number): void {
+  private spawnCatRescueQuip(catName: string, totalRescued: number): void {
     const pos = this.run.brandon?.getWorldPos();
     if (!pos) {
       return;
     }
-    const scoreLine = `+${CAT_RESCUE_SCORE} CAT SAVED!`;
+    const scoreLine = `+${CAT_RESCUE_SCORE} ${catName.toUpperCase()} SAVED!`;
     let fortyLine: string | null = null;
     let accentHex: string = PALETTE.crtMint;
     if (totalRescued === 1) {

@@ -46,8 +46,21 @@ const CAT_LOAF_ANIMS: Record<CatCoat, string> = {
   void: ANIM_KEYS.catLoafVoid,
 };
 
+export interface CanonicalStrayCat {
+  readonly name: string;
+  readonly coat: CatCoat;
+}
+
+/** Canonical stray cat trio spawned on every level (Melinda's UAT note, #135). */
+export const CANONICAL_STRAY_CATS: readonly CanonicalStrayCat[] = [
+  { name: 'Cee-Lo', coat: 'tabby' },
+  { name: 'Andre', coat: 'calico' },
+  { name: 'Tuxedo', coat: 'tuxedo' },
+];
+
 export interface StrayCatOptions {
   readonly catId: string;
+  readonly name: string;
   readonly coat: CatCoat;
   readonly reducedMotion?: boolean;
 }
@@ -58,6 +71,7 @@ export interface StrayCatOptions {
  * and rescue scoring.
  */
 export class StrayCat {
+  readonly name: string;
   private readonly scene: Phaser.Scene;
   private readonly catId: string;
   private readonly coat: CatCoat;
@@ -83,6 +97,7 @@ export class StrayCat {
   ) {
     this.scene = scene;
     this.catId = options.catId;
+    this.name = options.name;
     this.coat = options.coat;
     this.reducedMotion = options.reducedMotion ?? false;
     this.trackCanvas = trackCanvas;
@@ -177,6 +192,7 @@ export class StrayCat {
       store.addScore(CAT_RESCUE_SCORE);
       eventBus.emit('CAT_RESCUED', {
         catId: this.catId,
+        catName: this.name,
         coat: this.coat,
         totalRescued,
       });

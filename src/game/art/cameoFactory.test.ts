@@ -49,28 +49,26 @@ afterEach(() => {
 });
 
 describe('cameoFactory', () => {
-  it('generates sam_reeves bespoke 64x64 spritesheet and legacy animations', () => {
+  it('generates all 7 birthday cameos with exact frame dimensions and calm/engulfed animations', () => {
     env = installFakeArtEnvironment();
     const { scene, animations } = attachFakeAnims(env);
 
     generateCameoTextures(scene);
 
-    expect(env.textures).toHaveLength(1);
-    expect(env.textures[0]).toMatchObject({
-      key: 'cameo-sam',
-      kind: 'spritesheet',
-      width: 256,
-      height: 64,
-    });
-    expect(animations.map((a) => a.key)).toEqual(['anim-cameo-sam-calm', 'anim-cameo-sam-engulfed']);
-    expect(animations[0]?.frames).toEqual([
-      { key: 'cameo-sam', frame: 0 },
-      { key: 'cameo-sam', frame: 1 },
+    expect(env.textures.map((t) => ({ key: t.key, width: t.width, height: t.height }))).toEqual([
+      { key: 'cameo-kyle', width: 128, height: 48 },
+      { key: 'cameo-evi', width: 256, height: 64 },
+      { key: 'cameo-sam', width: 256, height: 64 },
+      { key: 'cameo-melinda', width: 256, height: 64 },
+      { key: 'cameo-andrew', width: 256, height: 64 },
+      { key: 'cameo-jaga', width: 128, height: 48 },
+      { key: 'cameo-karen', width: 128, height: 48 },
     ]);
-    expect(animations[1]?.frames).toEqual([
-      { key: 'cameo-sam', frame: 2 },
-      { key: 'cameo-sam', frame: 3 },
-    ]);
+    expect(animations).toHaveLength(14);
+    expect(animations.some((a) => a.key === 'anim-cameo-sam-calm')).toBe(true);
+    expect(animations.some((a) => a.key === 'anim-cameo-sam-engulfed')).toBe(true);
+    expect(animations.some((a) => a.key === 'anim-cameo-melinda-calm')).toBe(true);
+    expect(animations.some((a) => a.key === 'anim-cameo-andrew-engulfed')).toBe(true);
   });
 
   it('auto-generates 1x1 (32x48) and 2x2 (64x64) procedural spritesheets with convention keys and flames, idempotently', () => {

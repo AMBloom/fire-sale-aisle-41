@@ -26,6 +26,8 @@ export class AudioEngine {
   private static instance: AudioEngine | null = null;
 
   private _state: AudioEngineState = 'uninitialized';
+  private nativeContext: AudioContext | null = null;
+  private contextAttached = false;
   private masterGain: Tone.Gain | null = null;
   private masterVolume: Tone.Volume | null = null;
   private masterLimiter: Tone.Limiter | null = null;
@@ -62,10 +64,31 @@ export class AudioEngine {
     return this._state === 'running' && this.masterGain !== null;
   }
 
+  private ensureAndResumeNativeContextSync(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    if (this.nativeContext === null) {
+      const AudioCtor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtor) {
+        this.nativeContext = new AudioCtor();
+      }
+    }
+    if (this.nativeContext && this.nativeContext.state === 'suspended') {
+      void this.nativeContext.resume().catch(() => {});
+    }
+  }
+
   /**
    * Unlocks the browser AudioContext on user gesture and lazily builds the master limiter bus.
    */
   async init(): Promise<void> {
+    // Create and resume the native AudioContext synchronously inside the gesture before any await
+    // so cold-load dynamic import('tone') never expires transient user activation (#127).
+    this.ensureAndResumeNativeContextSync();
+
     if (this._state === 'running' && this.masterGain !== null) {
       return;
     }
@@ -78,7 +101,14 @@ export class AudioEngine {
       try {
         // Tone is loaded here, inside the unlocking gesture, not at page load (#17).
         await loadTone();
+        if (this.nativeContext !== null && !this.contextAttached) {
+          tone().setContext(new (tone().Context)(this.nativeContext), true);
+          this.contextAttached = true;
+        }
         await tone().start();
+        if (this.nativeContext && this.nativeContext.state === 'suspended') {
+          await this.nativeContext.resume().catch(() => {});
+        }
 
         if (this.masterGain === null) {
           // Follow the context from here on: Tone.start() can resolve while it is still suspended,

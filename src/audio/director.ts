@@ -19,6 +19,8 @@ import { VinylFx } from './synths/vinylFx.ts';
 import { STEM_IDS, type MusicDirectorSnapshot, type StemId } from './types.ts';
 
 const CALM_FILTER_CUTOFF_HZ = 1800;
+const TITLE_LOBBY_FILTER_CUTOFF_HZ = 1400;
+const TITLE_LOBBY_STEMS: readonly StemId[] = ['drums', 'bass', 'keys'];
 export const FORTY_PA_SCRATCH_DELAY_SEC = 0.12;
 
 function countHeldSteps<T>(pattern: readonly (T | null)[], startIndex: number, maxSteps: number): number {
@@ -61,6 +63,7 @@ export class AudioDirector {
   private isGamePaused = false;
   private isDialoguePaused = false;
   private levelEnded = false;
+  private playbackMode: 'idle' | 'title' | 'level' = 'idle';
 
   private currentLevel = 1;
   private currentGroove: GroovePreset = getGrooveForLevel(1);
@@ -272,8 +275,60 @@ export class AudioDirector {
     this.vinylFx.playScratch('intro', FORTY_PA_SCRATCH_DELAY_SEC);
   }
 
+  /**
+   * Starts a mellow low-pass-filtered lobby groove on the Title Screen.
+   * Refuses to override an active level groove unless `force` is true (e.g. returning to Title).
+   */
+  startTitleGroove(force: boolean = false): void {
+    if (this.disposed) {
+      return;
+    }
+    if (!force && this.playbackMode === 'level') {
+      return;
+    }
+    const groove = getGrooveForLevel(1);
+    this.playbackMode = 'title';
+    this.currentLevel = groove.level;
+    this.currentGroove = groove;
+    this.urgency = 0;
+    this.beatPulse = false;
+    this.levelEnded = false;
+    this.isGamePaused = false;
+    this.isDialoguePaused = false;
+    this.pendingFortyPaCue = false;
+    this.pendingStart = true;
+
+    this.clearPendingStemTransition();
+    this.queuedStems = null;
+    this.applyActiveStems(TITLE_LOBBY_STEMS);
+    this.mixer.setLobbyMode(true);
+    this.mixer.setMusicFilterCutoff(TITLE_LOBBY_FILTER_CUTOFF_HZ, 0.08);
+    this.sfx.silenceAmbience();
+    this.engine.setBpm(groove.bpm);
+
+    if (this.initialized) {
+      this.applyGrooveAndStart();
+    }
+  }
+
+  /**
+   * Stops the Title Screen lobby groove if currently playing and restores full music bus gain.
+   */
+  stopTitleGroove(): void {
+    if (this.playbackMode !== 'title') {
+      return;
+    }
+    this.playbackMode = 'idle';
+    this.pendingStart = false;
+    this.beatPulse = false;
+    this.mixer.setLobbyMode(false);
+    this.barScheduler.stop();
+    this.engine.stopTransport();
+  }
+
   private handleLevelStart(level: number): void {
     const groove = getGrooveForLevel(level);
+    this.playbackMode = 'level';
     this.currentLevel = groove.level;
     this.currentGroove = groove;
     this.urgency = 0;
@@ -286,6 +341,7 @@ export class AudioDirector {
     this.clearPendingStemTransition();
     this.queuedStems = null;
     this.applyActiveStems(getActiveStemsForCats(0));
+    this.mixer.setLobbyMode(false);
     this.mixer.setMusicFilterCutoff(CALM_FILTER_CUTOFF_HZ, 0.05);
     this.sfx.silenceAmbience();
     this.engine.setBpm(groove.bpm);

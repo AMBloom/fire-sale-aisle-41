@@ -17,6 +17,7 @@ const DEFAULT_FILTER_HZ = 1800;
 const STEM_FADE_SEC = 0.04;
 const DUCK_FADE_SEC = 0.08;
 const DUCK_GAIN = 0.32;
+const LOBBY_GAIN = 0.5;
 
 interface ChannelEntry {
   state: StemChannelState;
@@ -64,6 +65,7 @@ export class StemMixer {
   private musicVolumeDb = 0;
   private sfxVolumeDb = 0;
   private musicDucking = false;
+  private lobbyMode = false;
   private musicFilterCutoffHz = DEFAULT_FILTER_HZ;
 
   private musicBusInput: Tone.Gain | null = null;
@@ -93,7 +95,7 @@ export class StemMixer {
   init(masterBus: Tone.ToneAudioNode): void {
     this.dispose();
 
-    const musicBusInput = new (tone().Gain)(this.musicDucking ? DUCK_GAIN : 1);
+    const musicBusInput = new (tone().Gain)(this.targetMusicBusGain());
     const musicFilter = new (tone().Filter)({
       frequency: this.musicFilterCutoffHz,
       type: 'lowpass',
@@ -228,10 +230,29 @@ export class StemMixer {
 
   setMusicDucking(ducked: boolean): void {
     this.musicDucking = ducked;
+    this.syncMusicBusGain();
+  }
+
+  setLobbyMode(active: boolean): void {
+    this.lobbyMode = active;
+    this.syncMusicBusGain();
+  }
+
+  private targetMusicBusGain(): number {
+    if (this.musicDucking) {
+      return DUCK_GAIN;
+    }
+    if (this.lobbyMode) {
+      return LOBBY_GAIN;
+    }
+    return 1;
+  }
+
+  private syncMusicBusGain(): void {
     if (!this.musicBusInput) {
       return;
     }
-    this.musicBusInput.gain.rampTo(ducked ? DUCK_GAIN : 1, DUCK_FADE_SEC);
+    this.musicBusInput.gain.rampTo(this.targetMusicBusGain(), DUCK_FADE_SEC);
   }
 
   setVolume(id: BusId, db: number, rampTime?: number): void {

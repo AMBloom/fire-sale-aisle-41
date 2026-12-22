@@ -3,7 +3,7 @@
  * Pure data and slot rules; WarehouseScene applies the effects.
  */
 
-export type PowerUpId = 'rotisserie_decoy' | 'mini_foam_spritz';
+export type PowerUpId = 'rotisserie_decoy' | 'mini_foam_spritz' | 'palette_invert';
 
 export interface PowerUpSpec {
   readonly id: PowerUpId;
@@ -13,6 +13,8 @@ export interface PowerUpSpec {
   readonly cooldownSec: number;
   /** The first level whose floor drops this tool. */
   readonly firstLevel: number;
+  /** Set false for cameo-only rewards that must never spawn on the floor. */
+  readonly floorDrop?: boolean;
 }
 
 export const POWER_UPS: Readonly<Record<PowerUpId, PowerUpSpec>> = {
@@ -29,6 +31,14 @@ export const POWER_UPS: Readonly<Record<PowerUpId, PowerUpSpec>> = {
     shortLabel: 'SPRITZ',
     cooldownSec: 10,
     firstLevel: 3,
+  },
+  palette_invert: {
+    id: 'palette_invert',
+    name: 'Palette Inverter',
+    shortLabel: 'INVERT',
+    cooldownSec: 1.5,
+    firstLevel: 99,
+    floorDrop: false,
   },
 };
 
@@ -77,5 +87,7 @@ export function tickSlot(slot: PowerUpSlot, dtSec: number): PowerUpSlot {
 
 /** Pickups to scatter on a level: none on L1, a decoy from L2, a decoy and a spritz from L3. */
 export function powerUpDropsForLevel(level: number): PowerUpId[] {
-  return (Object.keys(POWER_UPS) as PowerUpId[]).filter((id) => level >= POWER_UPS[id].firstLevel);
+  return (Object.keys(POWER_UPS) as PowerUpId[]).filter(
+    (id) => POWER_UPS[id].floorDrop !== false && level >= POWER_UPS[id].firstLevel,
+  );
 }

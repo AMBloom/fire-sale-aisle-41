@@ -25,3 +25,7 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+
+#game-container canvas.palette-inverted {
+  filter: invert(1);
+}

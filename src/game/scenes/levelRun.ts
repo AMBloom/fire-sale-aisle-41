@@ -70,6 +70,7 @@ export class LevelRun {
   powerUpPickups: PowerUpPickup[] = [];
   powerUpSlot: PowerUpSlot = EMPTY_SLOT;
   powerUpUses = 0;
+  paletteInverted = false;
   decoy: { point: WorldPoint; remainingSec: number; gfx: Phaser.GameObjects.Graphics } | null = null;
   floatingQuips: FloatingQuipVisual[] = [];
   bannerContainer: Phaser.GameObjects.Container | null = null;

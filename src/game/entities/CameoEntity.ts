@@ -11,7 +11,7 @@ import {
 import type { CameoPlacement } from '../world/cameoPlacement.ts';
 import { FIRE_CODE, TILE_SIZE, type FireCode, type WorldPoint } from '../world/types.ts';
 
-export type CameoState = 'calm' | 'engulfed';
+export type CameoState = 'calm' | 'rescued' | 'engulfed';
 
 export interface CameoFireLookup {
   readonly cols: number;
@@ -25,10 +25,13 @@ export interface CameoLogicState {
   cooldownRemainingSec: number;
   quipCount: number;
   lastQuip: string | null;
+  rewardGranted: boolean;
 }
 
 export interface CameoStepResult {
   readonly enteredEngulfed: boolean;
+  readonly enteredRescued: boolean;
+  readonly grantedPowerUp: NonNullable<CameoSpec['rewardPowerUp']> | null;
   readonly emittedQuip: string | null;
   readonly accentHex: string;
 }
@@ -44,6 +47,7 @@ export function createCameoLogicState(): CameoLogicState {
     cooldownRemainingSec: 0,
     quipCount: 0,
     lastQuip: null,
+    rewardGranted: false,
   };
 }
 
@@ -84,6 +88,16 @@ export function stepCameoLogic(
   const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? dtSec : 0;
   logic.cooldownRemainingSec = Math.max(0, logic.cooldownRemainingSec - safeDt);
 
+  if (logic.state === 'rescued') {
+    return {
+      enteredEngulfed: false,
+      enteredRescued: false,
+      grantedPowerUp: null,
+      emittedQuip: null,
+      accentHex: spec.accentHex,
+    };
+  }
+
   if (logic.state === 'calm' && touchingFlame) {
     logic.state = 'engulfed';
     logic.quipCount += 1;
@@ -91,14 +105,55 @@ export function stepCameoLogic(
     logic.cooldownRemainingSec = spec.quipCooldownSec;
     return {
       enteredEngulfed: true,
+      enteredRescued: false,
+      grantedPowerUp: null,
       emittedQuip: spec.engulfedQuip,
       accentHex: PALETTE.flameGold,
+    };
+  }
+
+  if (logic.state === 'calm' && inRangeOrBumped && spec.rescuable) {
+    const line = spec.rescuedQuip ?? spec.encounterQuips[0] ?? 'Rescued!';
+    logic.state = 'rescued';
+    logic.quipCount += 1;
+    logic.lastQuip = line;
+    logic.cooldownRemainingSec = spec.quipCooldownSec;
+    const grantedPowerUp = spec.rewardPowerUp && !logic.rewardGranted ? spec.rewardPowerUp : null;
+    if (grantedPowerUp) {
+      logic.rewardGranted = true;
+    }
+    return {
+      enteredEngulfed: false,
+      enteredRescued: true,
+      grantedPowerUp,
+      emittedQuip: line,
+      accentHex: PALETTE.crtBrightGreen,
+    };
+  }
+
+  if (logic.state === 'calm' && inRangeOrBumped && spec.rewardPowerUp && !logic.rewardGranted) {
+    logic.rewardGranted = true;
+    const line = spec.encounterQuips[logic.encounterIndex % Math.max(1, spec.encounterQuips.length)] ?? null;
+    if (line !== null) {
+      logic.encounterIndex += 1;
+      logic.quipCount += 1;
+      logic.lastQuip = line;
+      logic.cooldownRemainingSec = spec.quipCooldownSec;
+    }
+    return {
+      enteredEngulfed: false,
+      enteredRescued: false,
+      grantedPowerUp: spec.rewardPowerUp,
+      emittedQuip: line,
+      accentHex: spec.accentHex,
     };
   }
 
   if (!inRangeOrBumped || logic.cooldownRemainingSec > 0) {
     return {
       enteredEngulfed: false,
+      enteredRescued: false,
+      grantedPowerUp: null,
       emittedQuip: null,
       accentHex: spec.accentHex,
     };
@@ -110,6 +165,8 @@ export function stepCameoLogic(
     logic.cooldownRemainingSec = spec.quipCooldownSec;
     return {
       enteredEngulfed: false,
+      enteredRescued: false,
+      grantedPowerUp: null,
       emittedQuip: spec.engulfedQuip,
       accentHex: PALETTE.flameGold,
     };
@@ -118,6 +175,8 @@ export function stepCameoLogic(
   if (spec.encounterQuips.length === 0) {
     return {
       enteredEngulfed: false,
+      enteredRescued: false,
+      grantedPowerUp: null,
       emittedQuip: null,
       accentHex: spec.accentHex,
     };
@@ -130,6 +189,8 @@ export function stepCameoLogic(
   logic.cooldownRemainingSec = spec.quipCooldownSec;
   return {
     enteredEngulfed: false,
+    enteredRescued: false,
+    grantedPowerUp: null,
     emittedQuip: line,
     accentHex: spec.accentHex,
   };
@@ -186,12 +247,18 @@ export class CameoEntity {
     playerPos: WorldPoint,
     fireEngine: CameoFireLookup | null,
     bumped: boolean = false,
-  ): void {
+  ): CameoStepResult {
+    const spec = this.placement.spec;
     if (this.destroyed) {
-      return;
+      return {
+        enteredEngulfed: false,
+        enteredRescued: false,
+        grantedPowerUp: null,
+        emittedQuip: null,
+        accentHex: spec.accentHex,
+      };
     }
 
-    const spec = this.placement.spec;
     const dist = Math.hypot(playerPos.x - this.centerX, playerPos.y - this.centerY);
     const inRangeOrBumped = bumped || dist <= spec.encounterRadiusPx;
     const touchingFlame = isCameoTouchingFlame(this.placement, fireEngine);
@@ -212,6 +279,11 @@ export class CameoEntity {
       }
     }
 
+    if (res.enteredRescued && this.sprite) {
+      this.sprite.setVisible(false);
+      this.sprite.destroy();
+    }
+
     if (res.emittedQuip !== null) {
       eventBus.emit('FLOATING_QUIP', {
         x: this.quipX,
@@ -220,6 +292,8 @@ export class CameoEntity {
         accentHex: res.accentHex,
       });
     }
+
+    return res;
   }
 
   getState(): CameoState {

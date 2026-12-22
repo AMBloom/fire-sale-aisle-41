@@ -1,5 +1,15 @@
 import type Phaser from 'phaser';
-import { ANIM_KEYS, SPRITE_KEYS } from './assetKeys.ts';
+import {
+  CAMEO_SPECS,
+  getCameoFrameDimensions,
+  resolveCameoCalmAnimKey,
+  resolveCameoEngulfedAnimKey,
+  resolveCameoTextureKey,
+  type CameoColorRamp,
+  type CameoProceduralAppearance,
+  type CameoSkinPreset,
+  type CameoSpec,
+} from '../data/cameos.ts';
 import { PALETTE, type PaletteHex } from './palette.ts';
 import { createPixelSpritesheet } from './pixelCanvas.ts';
 
@@ -28,6 +38,79 @@ function box(
   if (w > 2 && h > 2) {
     px(ctx, x + 1, y + 1, w - 2, h - 2, fill);
   }
+}
+
+interface FramePainter {
+  px(x: number, y: number, w: number, h: number, color: PaletteHex): void;
+  box(x: number, y: number, w: number, h: number, fill: PaletteHex, outline?: PaletteHex): void;
+  flame(baseX: number, baseY: number, height: number, halfW: number, leanX: number): void;
+}
+
+function makeClippedPainter(
+  ctx: CanvasRenderingContext2D,
+  originX: number,
+  originY: number,
+  frameW: number,
+  frameH: number,
+): FramePainter {
+  const drawPx = (x: number, y: number, w: number, h: number, color: PaletteHex): void => {
+    const x0 = Math.max(0, Math.trunc(x));
+    const y0 = Math.max(0, Math.trunc(y));
+    const x1 = Math.min(frameW, Math.trunc(x + w));
+    const y1 = Math.min(frameH, Math.trunc(y + h));
+    if (x1 <= x0 || y1 <= y0) {
+      return;
+    }
+    ctx.fillStyle = color;
+    ctx.fillRect(originX + x0, originY + y0, x1 - x0, y1 - y0);
+  };
+
+  const drawBox = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: PaletteHex,
+    outline: PaletteHex = PALETTE.outline,
+  ): void => {
+    drawPx(x, y, w, h, outline);
+    if (w > 2 && h > 2) {
+      drawPx(x + 1, y + 1, w - 2, h - 2, fill);
+    }
+  };
+
+  const drawFlame = (baseX: number, baseY: number, height: number, halfW: number, leanX: number): void => {
+    const tipY = baseY - height;
+    for (let y = tipY; y <= baseY; y += 1) {
+      if (y < 0 || y >= frameH) {
+        continue;
+      }
+      const t = (baseY - y) / Math.max(1, height);
+      const cx = Math.round(baseX + leanX * t * t);
+      const w = Math.max(1, Math.round(halfW * (1 - t * 0.78)));
+      for (let x = cx - w; x <= cx + w; x += 1) {
+        if (x < 0 || x >= frameW) {
+          continue;
+        }
+        const dist = Math.abs(x - cx) / Math.max(1, w);
+        let color: PaletteHex = PALETTE.flameCrimson;
+        if (t < 0.16 && dist > 0.65) {
+          color = PALETTE.brandonSneakerLeftShadow;
+        } else if (dist < 0.25 && t < 0.52) {
+          color = PALETTE.flameCore;
+        } else if (dist < 0.5 && t < 0.7) {
+          color = PALETTE.flameGold;
+        } else if (dist < 0.74 && t < 0.85) {
+          color = PALETTE.flameOrange;
+        } else if (t < 0.9) {
+          color = PALETTE.flameRedOrange;
+        }
+        drawPx(x, y, 1, 1, color);
+      }
+    }
+  };
+
+  return { px: drawPx, box: drawBox, flame: drawFlame };
 }
 
 function drawForegroundFlameTongue(
@@ -209,28 +292,492 @@ function drawSamCameoFrame(
   }
 }
 
-/**
- * Generates crisp procedural spritesheets and animations for easter-egg cameo characters (#113).
- */
-export function generateCameoTextures(scene: Phaser.Scene): void {
-  createPixelSpritesheet(scene, SPRITE_KEYS.cameoSam, 64, 64, 4, 1, drawSamCameoFrame);
+const SKIN_PRESET_RAMPS: Readonly<Record<CameoSkinPreset, CameoColorRamp>> = {
+  light: {
+    highlight: PALETTE.paperWhite,
+    base: PALETTE.brandonHenleyHighlight,
+    shadow: PALETTE.brandonHenleyBase,
+  },
+  warm: {
+    highlight: PALETTE.brandonSkinHighlight,
+    base: PALETTE.cardboardWarm,
+    shadow: PALETTE.brandonSkinBase,
+  },
+  medium: {
+    highlight: PALETTE.brandonSkinHighlight,
+    base: PALETTE.brandonSkinBase,
+    shadow: PALETTE.brandonSkinShadow,
+  },
+  deep: {
+    highlight: PALETTE.brandonSkinBase,
+    base: PALETTE.brandonSkinShadow,
+    shadow: PALETTE.brandonJoggersShadow,
+  },
+};
 
-  if (scene.anims) {
-    if (!scene.anims.exists(ANIM_KEYS.cameoSamCalm) && scene.textures.exists(SPRITE_KEYS.cameoSam)) {
-      scene.anims.create({
-        key: ANIM_KEYS.cameoSamCalm,
-        frames: scene.anims.generateFrameNumbers(SPRITE_KEYS.cameoSam, { start: 0, end: 1 }),
-        frameRate: 3,
-        repeat: -1,
+function resolveSkinRamp(skin: CameoSkinPreset | CameoColorRamp): CameoColorRamp {
+  return typeof skin === 'string' ? SKIN_PRESET_RAMPS[skin] : skin;
+}
+
+function resolveHairRamp(hairColor: PaletteHex | CameoColorRamp): CameoColorRamp {
+  if (typeof hairColor !== 'string') {
+    return hairColor;
+  }
+  return {
+    highlight: hairColor,
+    base: hairColor,
+    shadow: PALETTE.outline,
+  };
+}
+
+function drawHair(
+  p: FramePainter,
+  style: CameoProceduralAppearance['hairStyle'],
+  ramp: CameoColorRamp,
+  hx: number,
+  hy: number,
+  hw: number,
+  hh: number,
+): void {
+  if (style === 'bald') {
+    return;
+  }
+  const topH = Math.max(4, Math.floor(hh * 0.36));
+  if (style === 'short') {
+    p.box(hx, hy - 1, hw, topH, ramp.base);
+    p.px(hx + 2, hy, Math.max(2, hw - 4), 1, ramp.highlight);
+    return;
+  }
+  if (style === 'parted') {
+    p.box(hx, hy - 1, hw, topH + 1, ramp.base);
+    p.px(hx + 2, hy, Math.max(2, hw - 6), 2, ramp.highlight);
+    p.px(hx + 1, hy + topH - 1, 3, 2, ramp.base);
+    p.px(hx + hw - 4, hy + topH - 1, 3, 2, ramp.base);
+    return;
+  }
+  if (style === 'curly') {
+    p.box(hx - 1, hy - 2, hw + 2, topH + 2, ramp.base);
+    p.px(hx + 1, hy - 1, 2, 2, ramp.highlight);
+    p.px(hx + Math.floor(hw / 2), hy - 1, 2, 2, ramp.highlight);
+    p.px(hx + hw - 3, hy, 2, 2, ramp.highlight);
+    p.box(hx - 2, hy + 2, 3, 6, ramp.base);
+    p.box(hx + hw - 1, hy + 2, 3, 6, ramp.base);
+    return;
+  }
+  if (style === 'bun') {
+    p.box(hx + Math.floor(hw / 2) - 3, hy - 5, 6, 5, ramp.base);
+    p.px(hx + Math.floor(hw / 2) - 1, hy - 4, 2, 2, ramp.highlight);
+    p.box(hx, hy - 1, hw, topH, ramp.base);
+    p.px(hx + 2, hy, Math.max(2, hw - 4), 1, ramp.highlight);
+    return;
+  }
+  // Long hair frames both sides of the face and drapes behind the shoulders.
+  p.box(hx - 1, hy - 1, hw + 2, topH + 1, ramp.base);
+  p.box(hx - 2, hy + 2, 4, hh + 3, ramp.base);
+  p.box(hx + hw - 2, hy + 2, 4, hh + 3, ramp.base);
+  p.px(hx + 2, hy, Math.max(2, hw - 4), 2, ramp.highlight);
+}
+
+function drawHat(
+  p: FramePainter,
+  style: NonNullable<CameoProceduralAppearance['hat']>,
+  hatColor: PaletteHex,
+  hx: number,
+  hy: number,
+  hw: number,
+): void {
+  if (style === 'none') {
+    return;
+  }
+  if (style === 'cap') {
+    p.box(hx - 1, hy - 3, hw + 2, 6, hatColor);
+    p.box(hx + 1, hy + 2, hw + 1, 3, hatColor);
+    p.px(hx + 2, hy - 2, Math.max(2, hw - 4), 1, PALETTE.paperWhite);
+    return;
+  }
+  if (style === 'beanie') {
+    p.box(hx - 1, hy - 4, hw + 2, 7, hatColor);
+    p.px(hx, hy + 1, hw, 2, PALETTE.outline);
+    p.px(hx + 2, hy - 3, Math.max(2, hw - 4), 1, PALETTE.paperWhite);
+    return;
+  }
+  if (style === 'headband') {
+    p.box(hx, hy + 1, hw, 3, hatColor);
+    p.px(hx + 2, hy + 2, Math.max(2, hw - 4), 1, PALETTE.paperWhite);
+    return;
+  }
+  // Chef toque.
+  p.box(hx - 1, hy - 6, hw + 2, 7, PALETTE.paperWhite);
+  p.box(hx, hy - 1, hw, 3, hatColor);
+}
+
+function drawEyesAndGlasses(
+  p: FramePainter,
+  style: NonNullable<CameoProceduralAppearance['glasses']>,
+  hx: number,
+  ey: number,
+  hw: number,
+  engulfed: boolean,
+  alt: boolean,
+): void {
+  const leftEyeX = hx + 2;
+  const rightEyeX = hx + hw - 6;
+  const glint = engulfed ? (alt ? PALETTE.flameCore : PALETTE.flameGold) : PALETTE.paperWhite;
+
+  if (style === 'none') {
+    p.px(leftEyeX + 1, ey, 2, 2, PALETTE.outline);
+    p.px(rightEyeX + 1, ey, 2, 2, PALETTE.outline);
+    p.px(leftEyeX + 1, ey, 1, 1, glint);
+    p.px(rightEyeX + 1, ey, 1, 1, glint);
+    return;
+  }
+
+  const lensFill = engulfed
+    ? PALETTE.flameCrimson
+    : style === 'shades'
+      ? PALETTE.voidBlack
+      : PALETTE.deepNavy;
+  const rimH = style === 'round' ? 4 : 5;
+  p.px(leftEyeX - 1, ey - 1, 5, rimH, PALETTE.outline);
+  p.px(rightEyeX - 1, ey - 1, 5, rimH, PALETTE.outline);
+  p.px(leftEyeX + 4, ey, Math.max(1, rightEyeX - leftEyeX - 5), 1, PALETTE.outline);
+  p.px(leftEyeX, ey, 3, rimH - 2, lensFill);
+  p.px(rightEyeX, ey, 3, rimH - 2, lensFill);
+  p.px(leftEyeX, ey, style === 'thick' ? 2 : 1, 1, engulfed ? glint : PALETTE.brandonSneakerRightHighlight);
+  p.px(rightEyeX, ey, style === 'thick' ? 2 : 1, 1, engulfed ? glint : PALETTE.brandonSneakerRightHighlight);
+}
+
+function drawFacialHair(
+  p: FramePainter,
+  style: NonNullable<CameoProceduralAppearance['facialHair']>,
+  hairRamp: CameoColorRamp,
+  hx: number,
+  hy: number,
+  hw: number,
+  hh: number,
+): void {
+  if (style === 'none') {
+    return;
+  }
+  const mouthY = hy + hh - 5;
+  if (style === 'mustache') {
+    p.px(hx + 3, mouthY, Math.max(4, hw - 6), 2, hairRamp.base);
+    return;
+  }
+  if (style === 'stubble') {
+    p.px(hx + 2, mouthY + 1, hw - 4, 3, hairRamp.shadow);
+    p.px(hx + 3, mouthY + 2, hw - 6, 1, hairRamp.base);
+    return;
+  }
+  // Full beard.
+  p.box(hx + 1, mouthY, hw - 2, 6, hairRamp.base);
+  p.px(hx + 3, mouthY + 2, Math.max(2, hw - 6), 2, hairRamp.shadow);
+}
+
+function drawProp(
+  p: FramePainter,
+  prop: NonNullable<CameoProceduralAppearance['prop']>,
+  px0: number,
+  py0: number,
+  engulfed: boolean,
+  alt: boolean,
+): void {
+  if (prop === 'none') {
+    return;
+  }
+  const bob = alt ? -1 : 0;
+  const y = py0 + bob;
+  switch (prop) {
+    case 'coffee': {
+      p.box(px0, y, 5, 6, PALETTE.paperWhite);
+      p.px(px0 + 1, y + 1, 3, 2, PALETTE.brandonSkinShadow);
+      if (!engulfed) {
+        p.px(px0 + (alt ? 2 : 1), y - 2, 1, 2, PALETTE.steelLight);
+      }
+      return;
+    }
+    case 'clipboard': {
+      p.box(px0, y - 1, 6, 8, PALETTE.cardboardWarm);
+      p.px(px0 + 1, y + 1, 4, 5, PALETTE.paperWhite);
+      p.px(px0 + 2, y - 1, 2, 1, PALETTE.steelMid);
+      p.px(px0 + 2, y + 2, 2, 1, PALETTE.rackShadow);
+      return;
+    }
+    case 'synth': {
+      p.box(px0 - 2, y + 1, 12, 6, PALETTE.rackDeep);
+      p.px(px0 - 1, y + 3, 10, 3, PALETTE.paperWhite);
+      p.px(px0, y + 3, 2, 2, PALETTE.outline);
+      p.px(px0 + 4, y + 3, 2, 2, PALETTE.outline);
+      p.px(px0 + 7, y + 2, 2, 1, engulfed ? PALETTE.flameGold : PALETTE.crtBrightGreen);
+      return;
+    }
+    case 'guitar': {
+      p.box(px0 - 1, y + 2, 7, 6, PALETTE.amberDeep);
+      p.px(px0 + 1, y + 4, 3, 2, PALETTE.outline);
+      p.box(px0 + 4, y - 3, 2, 7, PALETTE.brandonSkinShadow);
+      return;
+    }
+    case 'cat_plush': {
+      p.box(px0, y + 1, 6, 5, PALETTE.gingerCat);
+      p.px(px0, y, 2, 2, PALETTE.gingerCat);
+      p.px(px0 + 4, y, 2, 2, PALETTE.gingerCat);
+      p.px(px0 + 1, y + 3, 1, 1, PALETTE.outline);
+      p.px(px0 + 4, y + 3, 1, 1, PALETTE.outline);
+      return;
+    }
+    case 'wine': {
+      p.box(px0 + 1, y - 2, 4, 4, PALETTE.paperWhite);
+      p.px(px0 + 2, y - 1, 2, 2, PALETTE.flameCrimson);
+      p.px(px0 + 2, y + 2, 2, 3, PALETTE.steelLight);
+      p.px(px0 + 1, y + 5, 4, 1, PALETTE.steelLight);
+      return;
+    }
+    case 'camera': {
+      p.box(px0, y + 1, 7, 5, PALETTE.rackShadow);
+      p.box(px0 + 2, y + 2, 3, 3, PALETTE.brandonSneakerRightBase);
+      p.px(px0 + 5, y, 2, 1, PALETTE.paperWhite);
+      return;
+    }
+    case 'book': {
+      p.box(px0, y, 6, 7, PALETTE.crtTeal);
+      p.px(px0 + 1, y + 1, 1, 5, PALETTE.paperWhite);
+      p.px(px0 + 3, y + 2, 2, 1, PALETTE.amberGold);
+      return;
+    }
+  }
+}
+
+function drawStand(
+  p: FramePainter,
+  style: NonNullable<CameoProceduralAppearance['stand']>,
+  standColor: PaletteHex,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  engulfed: boolean,
+  alt: boolean,
+): void {
+  if (style === 'none') {
+    return;
+  }
+  p.box(x, y, w, h, standColor);
+  p.px(x + 1, y + 1, w - 2, 2, PALETTE.steelLight);
+  if (style === 'desk') {
+    p.px(x + 1, y + 3, w - 2, Math.max(2, h - 10), PALETTE.rackShadow);
+    p.px(x + 3, y + h - 5, Math.floor(w * 0.35), 3, PALETTE.deepNavy);
+    p.px(x + w - Math.floor(w * 0.35) - 3, y + h - 5, Math.floor(w * 0.35), 3, PALETTE.deepNavy);
+    return;
+  }
+  if (style === 'booth') {
+    p.px(x + 2, y + 4, w - 4, Math.max(2, h - 6), PALETTE.deepNavy);
+    p.px(x + 4, y + 6, w - 8, 2, engulfed ? PALETTE.flameOrange : alt ? PALETTE.crtMint : PALETTE.crtTeal);
+    return;
+  }
+  // Table.
+  p.px(x + 2, y + 3, w - 4, Math.max(2, h - 5), PALETTE.rackShadow);
+}
+
+/**
+ * Shared procedural trait-composer rendering a crisp 4-frame spritesheet cell:
+ * frames 0..1 = calm idle with subtle bob; frames 2..3 = engulfed with flickering foreground flames.
+ */
+function drawProceduralCameoFrame(
+  ctx: CanvasRenderingContext2D,
+  appearance: CameoProceduralAppearance,
+  frameW: number,
+  frameH: number,
+  frameIndex: number,
+  originX: number,
+  originY: number,
+): void {
+  const p = makeClippedPainter(ctx, originX, originY, frameW, frameH);
+  const engulfed = frameIndex >= 2;
+  const alt = frameIndex % 2 === 1;
+  const bob = alt ? 1 : 0;
+  const isLarge = frameW >= 64;
+
+  const skin = resolveSkinRamp(appearance.skin);
+  const hair = resolveHairRamp(appearance.hairColor);
+  const stand = appearance.stand ?? (isLarge ? 'table' : 'none');
+  const standColor = appearance.standColor ?? PALETTE.rackDeep;
+  const hatColor = appearance.hatColor ?? appearance.topAccentColor ?? PALETTE.amberGold;
+  const shoeColor = appearance.shoeColor ?? PALETTE.rackDeep;
+  const accent = appearance.topAccentColor ?? PALETTE.crtMint;
+
+  // Ground shadow.
+  if (isLarge) {
+    p.px(8, 46, 48, 13, PALETTE.outline);
+    p.px(10, 48, 44, 9, PALETTE.voidBlack);
+  } else {
+    p.px(6, 42, 20, 4, PALETTE.outline);
+    p.px(8, 43, 16, 2, PALETTE.voidBlack);
+  }
+
+  const headW = isLarge ? 16 : 14;
+  const headH = isLarge ? 16 : 14;
+  const headX = Math.floor((frameW - headW) / 2);
+  const headY = (isLarge ? 10 : 8) + bob;
+
+  // Torso, legs, shoes.
+  const torsoW = isLarge ? 22 : 16;
+  const torsoH = isLarge ? 14 : 11;
+  const torsoX = Math.floor((frameW - torsoW) / 2);
+  const torsoY = headY + headH - 1;
+
+  p.box(torsoX, torsoY, torsoW, torsoH, appearance.topColor);
+  p.px(torsoX + 2, torsoY + 1, torsoW - 4, 3, accent);
+
+  if (stand === 'none' || !isLarge) {
+    const legsY = torsoY + torsoH - 1;
+    const legW = isLarge ? 7 : 5;
+    const legH = isLarge ? 14 : 11;
+    p.box(torsoX + 2, legsY, legW, legH, appearance.bottomColor);
+    p.box(torsoX + torsoW - 2 - legW, legsY, legW, legH, appearance.bottomColor);
+    p.box(torsoX + 1, legsY + legH - 2, legW + 1, 4, shoeColor);
+    p.box(torsoX + torsoW - 2 - legW, legsY + legH - 2, legW + 1, 4, shoeColor);
+  }
+
+  // Arms & hands.
+  p.box(torsoX - 3, torsoY + 2, 4, isLarge ? 10 : 8, appearance.topColor);
+  p.box(torsoX + torsoW - 1, torsoY + 2, 4, isLarge ? 10 : 8, appearance.topColor);
+  p.box(torsoX - 3, torsoY + (isLarge ? 10 : 8), 4, 3, skin.base);
+  p.box(torsoX + torsoW - 1, torsoY + (isLarge ? 10 : 8), 4, 3, skin.base);
+
+  // Head + ears + hair + hat + face features.
+  p.box(headX - 2, headY + 6, 3, 4, skin.shadow);
+  p.box(headX + headW - 1, headY + 6, 3, 4, skin.shadow);
+  p.box(headX, headY, headW, headH, skin.highlight);
+  p.px(headX + 1, headY + 2, headW - 2, headH - 5, skin.base);
+  p.px(headX + 1, headY + headH - 3, headW - 2, 2, skin.shadow);
+
+  drawHair(p, appearance.hairStyle, hair, headX, headY, headW, headH);
+  if (appearance.hat && appearance.hat !== 'none') {
+    drawHat(p, appearance.hat, hatColor, headX, headY, headW);
+  }
+  drawEyesAndGlasses(p, appearance.glasses ?? 'none', headX, headY + 7, headW, engulfed, alt);
+  if (appearance.facialHair && appearance.facialHair !== 'none') {
+    drawFacialHair(p, appearance.facialHair, hair, headX, headY, headW, headH);
+  } else {
+    p.px(headX + Math.floor(headW / 2) - 2, headY + headH - 3, 4, 1, skin.shadow);
+  }
+
+  // Optional stand/table/booth/desk in front.
+  if (stand !== 'none') {
+    if (isLarge) {
+      drawStand(p, stand, standColor, 8, 36, 48, 20, engulfed, alt);
+    } else {
+      drawStand(p, stand, standColor, 2, 31, 28, 13, engulfed, alt);
+    }
+  }
+
+  // Held or desk-mounted prop.
+  if (appearance.prop && appearance.prop !== 'none') {
+    if (isLarge) {
+      drawProp(p, appearance.prop, stand !== 'none' ? 38 : torsoX + torsoW - 2, 32, engulfed, alt);
+    } else {
+      drawProp(p, appearance.prop, stand !== 'none' ? 18 : torsoX + torsoW - 4, 28, engulfed, alt);
+    }
+  }
+
+  // Engulfed frames (2 & 3): flickering foreground flame tongues + rising embers.
+  if (engulfed) {
+    const sway = alt ? 2 : -2;
+    if (isLarge) {
+      p.flame(12, 59, alt ? 20 : 17, 5, sway);
+      p.flame(23, 60, alt ? 16 : 21, 5, -sway);
+      p.flame(33, 61, alt ? 21 : 17, 6, sway);
+      p.flame(44, 60, alt ? 17 : 20, 5, -sway);
+      p.flame(54, 59, alt ? 20 : 16, 5, sway);
+      p.flame(6, 44, alt ? 14 : 11, 3, -1);
+      p.flame(58, 44, alt ? 11 : 14, 3, 1);
+      p.px(alt ? 15 : 13, alt ? 13 : 16, 2, 2, PALETTE.flameCore);
+      p.px(alt ? 49 : 51, alt ? 15 : 12, 2, 2, PALETTE.flameGold);
+    } else {
+      p.flame(7, 45, alt ? 14 : 11, 3, sway > 0 ? 1 : -1);
+      p.flame(16, 46, alt ? 13 : 16, 4, sway > 0 ? -1 : 1);
+      p.flame(25, 45, alt ? 15 : 12, 3, sway > 0 ? 1 : -1);
+      p.px(alt ? 9 : 7, alt ? 11 : 14, 1, 2, PALETTE.flameCore);
+      p.px(alt ? 23 : 24, alt ? 13 : 10, 1, 2, PALETTE.flameGold);
+    }
+  }
+}
+
+interface BespokeCameoDrawer {
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+  readonly drawFrame: (
+    ctx: CanvasRenderingContext2D,
+    frameIndex: number,
+    originX: number,
+    originY: number,
+  ) => void;
+}
+
+const BESPOKE_CAMEO_DRAWERS: Readonly<Record<string, BespokeCameoDrawer>> = {
+  sam_reeves: {
+    frameWidth: 64,
+    frameHeight: 64,
+    drawFrame: drawSamCameoFrame,
+  },
+};
+
+function registerCameoAnimations(
+  scene: Phaser.Scene,
+  textureKey: string,
+  calmAnimKey: string,
+  engulfedAnimKey: string,
+): void {
+  if (!scene.anims || !scene.textures.exists(textureKey)) {
+    return;
+  }
+  if (!scene.anims.exists(calmAnimKey)) {
+    scene.anims.create({
+      key: calmAnimKey,
+      frames: scene.anims.generateFrameNumbers(textureKey, { start: 0, end: 1 }),
+      frameRate: 3,
+      repeat: -1,
+    });
+  }
+  if (!scene.anims.exists(engulfedAnimKey)) {
+    scene.anims.create({
+      key: engulfedAnimKey,
+      frames: scene.anims.generateFrameNumbers(textureKey, { start: 2, end: 3 }),
+      frameRate: 8,
+      repeat: -1,
+    });
+  }
+}
+
+/**
+ * Generates procedural spritesheets and registers calm/engulfed animations for every cameo spec.
+ * Dispatches bespoke drawers (e.g., `sam_reeves`) first, then `proceduralAppearance` recipes.
+ */
+export function generateCameoTextures(scene: Phaser.Scene, specs: readonly CameoSpec[] = CAMEO_SPECS): void {
+  for (const spec of specs) {
+    const textureKey = resolveCameoTextureKey(spec);
+    const calmAnimKey = resolveCameoCalmAnimKey(spec);
+    const engulfedAnimKey = resolveCameoEngulfedAnimKey(spec);
+
+    const bespoke = BESPOKE_CAMEO_DRAWERS[spec.id];
+    if (bespoke) {
+      createPixelSpritesheet(
+        scene,
+        textureKey,
+        bespoke.frameWidth,
+        bespoke.frameHeight,
+        4,
+        1,
+        bespoke.drawFrame,
+      );
+    } else if (spec.proceduralAppearance) {
+      const appearance = spec.proceduralAppearance;
+      const { width, height } = getCameoFrameDimensions(spec);
+      createPixelSpritesheet(scene, textureKey, width, height, 4, 1, (ctx, frameIndex, ox, oy) => {
+        drawProceduralCameoFrame(ctx, appearance, width, height, frameIndex, ox, oy);
       });
     }
-    if (!scene.anims.exists(ANIM_KEYS.cameoSamEngulfed) && scene.textures.exists(SPRITE_KEYS.cameoSam)) {
-      scene.anims.create({
-        key: ANIM_KEYS.cameoSamEngulfed,
-        frames: scene.anims.generateFrameNumbers(SPRITE_KEYS.cameoSam, { start: 2, end: 3 }),
-        frameRate: 8,
-        repeat: -1,
-      });
-    }
+
+    registerCameoAnimations(scene, textureKey, calmAnimKey, engulfedAnimKey);
   }
 }

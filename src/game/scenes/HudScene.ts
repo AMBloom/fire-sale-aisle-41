@@ -6,7 +6,8 @@ import { store, type ActiveSampleModifier } from '../../state/store.ts';
 import { SPRITE_KEYS } from '../art/assetKeys.ts';
 import { PALETTE, toColorNumber } from '../art/palette.ts';
 import type { HudShoppingTargetView, MinimapSnapshot } from '../data/types.ts';
-import { POWER_UPS } from '../data/powerUps.ts';
+import { POWER_UPS, type PowerUpId } from '../data/powerUps.ts';
+import { drawPowerUpIcon } from '../entities/PowerUpPickup.ts';
 import { FIRE_CODE, TILE_CODE, type PlayerActionSnapshot } from '../world/types.ts';
 import {
   AUDIO_PILL_DEBUG_Y,
@@ -45,6 +46,21 @@ const STRIKE_DURATION_SEC = 0.3;
 const MINIMAP_PULSE_INTERVAL_SEC = 0.2;
 const SAMPLE_PILL_UPDATE_INTERVAL_SEC = 0.1;
 const MAX_SAMPLE_PILLS = 6;
+
+// Region 1 extras: compact Slot 3 power-up icon inside the existing MEMBER_W × MEMBER_H bounds
+const POWERUP_SLOT_W = 34;
+const POWERUP_SLOT_H = 30;
+const POWERUP_SLOT_X = MEMBER_X + MEMBER_W - 42;
+const POWERUP_SLOT_Y = MEMBER_Y + 36;
+const POWERUP_SLOT_ICON_CX = POWERUP_SLOT_X + Math.floor(POWERUP_SLOT_W / 2);
+const POWERUP_SLOT_ICON_CY = POWERUP_SLOT_Y + Math.floor(POWERUP_SLOT_H / 2) + 1;
+const POWERUP_SLOT_FLASH_SEC = 0.18;
+
+const POWERUP_ACCENT_HEX: Readonly<Record<PowerUpId, string>> = {
+  rotisserie_decoy: PALETTE.amberGold,
+  mini_foam_spritz: PALETTE.crtMint,
+  palette_invert: PALETTE.paperWhite,
+};
 
 // Region 2 extras: Active Sample Pills under the notepad
 const SAMPLE_AREA_MIN_X = 294;
@@ -139,6 +155,9 @@ export class HudScene extends Phaser.Scene {
   private lastLevelDeptLabel = '';
   private lastScore = -1;
   private lastDrawnCats = -1;
+  private lastDrawnSlotTool: PowerUpId | null | undefined = undefined;
+  private lastDrawnSlotReady = false;
+  private slotFlashRemainingSec = 0;
 
   // Cached static minimap geometry
   private cachedStaticTiles: Uint8Array | null = null;
@@ -151,6 +170,9 @@ export class HudScene extends Phaser.Scene {
   private levelDeptText: Phaser.GameObjects.Text | null = null;
   private scoreText: Phaser.GameObjects.Text | null = null;
   private catIconsGfx: Phaser.GameObjects.Graphics | null = null;
+  private powerUpSlotFrameGfx: Phaser.GameObjects.Graphics | null = null;
+  private powerUpSlotIconGfx: Phaser.GameObjects.Graphics | null = null;
+  private powerUpSlotBadgeText: Phaser.GameObjects.Text | null = null;
 
   // Top-Center Notepad & Sample Pills objects
   private notepadStrikeGfx: Phaser.GameObjects.Graphics | null = null;
@@ -197,6 +219,9 @@ export class HudScene extends Phaser.Scene {
     this.lastLevelDeptLabel = '';
     this.lastScore = -1;
     this.lastDrawnCats = -1;
+    this.lastDrawnSlotTool = undefined;
+    this.lastDrawnSlotReady = false;
+    this.slotFlashRemainingSec = 0;
     this.cachedStaticTiles = null;
     this.cachedStaticCols = -1;
     this.cachedStaticRows = -1;
@@ -261,6 +286,14 @@ export class HudScene extends Phaser.Scene {
         this.redrawMinimapDynamic(this.latestSnapshot);
       }
     }
+
+    // Clear the brief bright border flash after equipping or completing cooldown on Slot 3.
+    if (this.slotFlashRemainingSec > 0) {
+      this.slotFlashRemainingSec = Math.max(0, this.slotFlashRemainingSec - dtSec);
+      if (this.slotFlashRemainingSec === 0) {
+        this.redrawPowerUpSlot(this.lastDrawnSlotTool ?? null, this.lastDrawnSlotReady);
+      }
+    }
   }
 
   private buildMemberPanel(): void {
@@ -304,6 +337,23 @@ export class HudScene extends Phaser.Scene {
       .setDepth(51);
 
     this.catIconsGfx = this.add.graphics().setDepth(51);
+
+    this.powerUpSlotFrameGfx = this.add.graphics().setDepth(51);
+    this.powerUpSlotIconGfx = this.add.graphics().setDepth(52);
+    this.powerUpSlotBadgeText = this.add
+      .text(
+        POWERUP_SLOT_X + Math.floor(POWERUP_SLOT_W / 2),
+        POWERUP_SLOT_Y + Math.floor(POWERUP_SLOT_H / 2),
+        'E',
+        {
+          fontFamily: MONO_FONT,
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: PALETTE.steelMid,
+        },
+      )
+      .setOrigin(0.5, 0.5)
+      .setDepth(53);
   }
 
   private buildNotepadAndSamples(): void {
@@ -559,6 +609,11 @@ export class HudScene extends Phaser.Scene {
       this.departmentName =
         department.trim().length > 0 ? department.trim() : (DEFAULT_DEPARTMENTS[level] ?? `Sector ${level}`);
       this.strikeProgressById.clear();
+      this.latestActionSnapshot = DEFAULT_ACTION_SNAPSHOT;
+      this.lastDrawnSlotTool = undefined;
+      this.lastDrawnSlotReady = false;
+      this.slotFlashRemainingSec = 0;
+      this.redrawCooldownBars(DEFAULT_ACTION_SNAPSHOT);
       this.resetStaticMinimapCache();
       this.syncFromStore();
     });
@@ -1086,6 +1141,76 @@ export class HudScene extends Phaser.Scene {
       slotReady,
     );
     this.slotLabelText?.setColor(slotReady ? PALETTE.paperWhite : PALETTE.steelMid);
+    this.syncPowerUpSlot(tool, slotReady);
+  }
+
+  private syncPowerUpSlot(tool: PowerUpId | null, isReady: boolean): void {
+    const prevTool = this.lastDrawnSlotTool;
+    const prevReady = this.lastDrawnSlotReady;
+    if (tool === prevTool && isReady === prevReady) {
+      return;
+    }
+
+    const becameActiveOrSwapped =
+      tool !== null && (tool !== prevTool || (isReady && !prevReady)) && prevTool !== undefined;
+    if (becameActiveOrSwapped && !this.flags.reducedMotion) {
+      this.slotFlashRemainingSec = POWERUP_SLOT_FLASH_SEC;
+    } else if (tool === null) {
+      this.slotFlashRemainingSec = 0;
+    }
+
+    this.lastDrawnSlotTool = tool;
+    this.lastDrawnSlotReady = isReady;
+    this.redrawPowerUpSlot(tool, isReady);
+  }
+
+  private redrawPowerUpSlot(tool: PowerUpId | null, isReady: boolean): void {
+    const frameGfx = this.powerUpSlotFrameGfx;
+    const iconGfx = this.powerUpSlotIconGfx;
+    const badge = this.powerUpSlotBadgeText;
+    if (!frameGfx || !iconGfx) {
+      return;
+    }
+
+    frameGfx.clear();
+    iconGfx.clear();
+
+    const isFlashing = this.slotFlashRemainingSec > 0 && tool !== null;
+    const borderHex =
+      tool === null
+        ? PALETTE.concreteShadow
+        : isFlashing
+          ? PALETTE.paperWhite
+          : isReady
+            ? POWERUP_ACCENT_HEX[tool]
+            : PALETTE.rackHighlight;
+    const fillHex = tool !== null && isReady ? PALETTE.rackDeep : PALETTE.voidBlack;
+
+    frameGfx.fillStyle(toColorNumber(PALETTE.outline), 1);
+    frameGfx.fillRect(POWERUP_SLOT_X, POWERUP_SLOT_Y, POWERUP_SLOT_W, POWERUP_SLOT_H);
+    frameGfx.fillStyle(toColorNumber(borderHex), 1);
+    frameGfx.fillRect(POWERUP_SLOT_X + 1, POWERUP_SLOT_Y + 1, POWERUP_SLOT_W - 2, POWERUP_SLOT_H - 2);
+    frameGfx.fillStyle(toColorNumber(fillHex), 1);
+    frameGfx.fillRect(POWERUP_SLOT_X + 2, POWERUP_SLOT_Y + 2, POWERUP_SLOT_W - 4, POWERUP_SLOT_H - 4);
+
+    if (tool === null) {
+      iconGfx.setAlpha(1);
+      badge?.setText('E');
+      badge?.setColor(PALETTE.steelMid);
+      badge?.setOrigin(0.5, 0.5);
+      badge?.setPosition(
+        POWERUP_SLOT_X + Math.floor(POWERUP_SLOT_W / 2),
+        POWERUP_SLOT_Y + Math.floor(POWERUP_SLOT_H / 2),
+      );
+      return;
+    }
+
+    drawPowerUpIcon(iconGfx, tool, POWERUP_SLOT_ICON_CX, POWERUP_SLOT_ICON_CY);
+    iconGfx.setAlpha(isReady ? 1 : 0.45);
+    badge?.setText('[E]');
+    badge?.setColor(isReady ? POWERUP_ACCENT_HEX[tool] : PALETTE.steelMid);
+    badge?.setOrigin(1, 1);
+    badge?.setPosition(POWERUP_SLOT_X - 4, POWERUP_SLOT_Y + POWERUP_SLOT_H - 1);
   }
 
   private drawSingleCooldownBar(
@@ -1130,6 +1255,12 @@ export class HudScene extends Phaser.Scene {
     this.levelDeptText = null;
     this.scoreText = null;
     this.catIconsGfx = null;
+    this.powerUpSlotFrameGfx = null;
+    this.powerUpSlotIconGfx = null;
+    this.powerUpSlotBadgeText = null;
+    this.lastDrawnSlotTool = undefined;
+    this.lastDrawnSlotReady = false;
+    this.slotFlashRemainingSec = 0;
 
     this.notepadStrikeGfx = null;
     this.notepadLineTexts.length = 0;

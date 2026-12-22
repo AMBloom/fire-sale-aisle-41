@@ -145,6 +145,7 @@ export class TitleScene extends Phaser.Scene {
     this.buildSpotlightHero();
     this.buildMarqueeAndMenu();
     this.buildAudioStatusBadge();
+    this.buildGitHubLink();
     this.buildHowToPlayOverlay();
     this.refreshMenuVisuals();
     this.bindInputs();
@@ -462,6 +463,33 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(6);
+  }
+
+  private buildGitHubLink(): void {
+    const link = this.add
+      .text(GAME_WIDTH - 14, GAME_HEIGHT - 44, 'GITHUB // AMBLOOM', {
+        fontFamily: MONO_FONT,
+        fontSize: '11px',
+        color: PALETTE.steelMid,
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(7)
+      .setInteractive({ useHandCursor: true });
+
+    link.on('pointerover', () => {
+      if (!this.isHowToPlayOpen) {
+        link.setColor(PALETTE.crtMint);
+      }
+    });
+    link.on('pointerout', () => {
+      link.setColor(PALETTE.steelMid);
+    });
+    link.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      pointer.event.stopPropagation();
+      if (!this.isHowToPlayOpen) {
+        window.open('https://github.com/AMBloom/fire-sale-aisle-41', '_blank', 'noopener,noreferrer');
+      }
+    });
   }
 
   private buildHowToPlayOverlay(): void {

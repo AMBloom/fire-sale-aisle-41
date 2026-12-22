@@ -31,6 +31,7 @@ function makeStubbedDirector(engine: AudioEngine): AudioDirector {
     setStemActive: vi.fn(),
     setMusicFilterCutoff: vi.fn(),
     setMusicDucking: vi.fn(),
+    setLobbyMode: vi.fn(),
     getControlState: vi.fn(() => ({
       masterMuted: false,
       musicMuted: false,
@@ -264,5 +265,42 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
     eventBus.emit('POWERUP_USED', { id: 'rotisserie_decoy', x: 64, y: 64 });
     expect(internals.sfx.playDecoyDrop).toHaveBeenCalledTimes(1);
     expect(internals.sfx.playFoamSpritz).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the mellow Title lobby groove and hands off cleanly to LEVEL_START (#127)', () => {
+    const engine = {
+      state: 'running',
+      setBpm: vi.fn(),
+      stopTransport: vi.fn(),
+      startTransport: vi.fn(() => true),
+      pauseTransport: vi.fn(),
+    } as unknown as AudioEngine;
+
+    director = makeStubbedDirector(engine);
+    const mixerSpy = (
+      director as unknown as {
+        mixer: {
+          setLobbyMode: ReturnType<typeof vi.fn>;
+          setMusicFilterCutoff: ReturnType<typeof vi.fn>;
+        };
+      }
+    ).mixer;
+    director.init();
+
+    director.startTitleGroove();
+    expect(mixerSpy.setLobbyMode).toHaveBeenCalledWith(true);
+    expect(mixerSpy.setMusicFilterCutoff).toHaveBeenCalledWith(1400, 0.08);
+    expect(director.getSnapshot().activeStems).toEqual(['drums', 'bass', 'keys']);
+
+    eventBus.emit('LEVEL_START', { level: 1, department: 'Produce & Entry', seed: 41 });
+    expect(mixerSpy.setLobbyMode).toHaveBeenLastCalledWith(false);
+    expect(mixerSpy.setMusicFilterCutoff).toHaveBeenLastCalledWith(1800, 0.05);
+    expect(director.getSnapshot().activeStems).toEqual(['drums', 'bass']);
+
+    // Late AUDIO_UNLOCKED calling startTitleGroove(false) must not override an active level.
+    vi.clearAllMocks();
+    director.startTitleGroove(false);
+    expect(mixerSpy.setLobbyMode).not.toHaveBeenCalled();
+    expect(director.getSnapshot().activeStems).toEqual(['drums', 'bass']);
   });
 });

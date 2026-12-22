@@ -88,6 +88,7 @@ export class TitleScene extends Phaser.Scene {
   ];
 
   private unsubscribeAudio: (() => void) | null = null;
+  private unsubscribeMute: (() => void) | null = null;
 
   private readonly onAnyKeyUnlock = (): void => {
     void this.audioBridge?.unlock();
@@ -152,9 +153,21 @@ export class TitleScene extends Phaser.Scene {
 
     this.unsubscribeAudio = eventBus.on('AUDIO_UNLOCKED', ({ state }) => {
       if (state === 'running' || (this.audioBridge?.isUnlocked() ?? false)) {
-        this.setAudioUnlockedVisual();
+        if (!this.startedWarehouse && this.scene.isActive(SCENE_KEYS.TITLE)) {
+          this.audioBridge?.director.startTitleGroove(false);
+        }
+        this.refreshAudioBadge();
       }
     });
+
+    this.unsubscribeMute = eventBus.on('AUDIO_MUTE_CHANGED', () => {
+      this.refreshAudioBadge();
+    });
+
+    if (this.audioBridge?.isUnlocked()) {
+      this.audioBridge.director.startTitleGroove(true);
+    }
+    this.refreshAudioBadge();
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.teardownScene();
@@ -451,16 +464,25 @@ export class TitleScene extends Phaser.Scene {
 
     this.audioBadgeBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       pointer.event.stopPropagation();
-      void this.audioBridge?.unlock();
+      if (!(this.audioBridge?.isUnlocked() ?? false)) {
+        void this.audioBridge?.unlock();
+      } else {
+        this.audioBridge?.toggleMasterMute();
+      }
     });
 
     this.audioStatusText = this.add
-      .text(badgeX, badgeY, alreadyUnlocked ? 'AUDIO UNLOCKED' : 'PRESS ANY KEY TO UNLOCK AUDIO', {
-        fontFamily: MONO_FONT,
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: alreadyUnlocked ? PALETTE.crtBrightGreen : PALETTE.amberGold,
-      })
+      .text(
+        badgeX,
+        badgeY,
+        alreadyUnlocked ? 'AUDIO ON // LOBBY GROOVE  [M] MUTE' : 'PRESS ANY KEY TO UNLOCK AUDIO',
+        {
+          fontFamily: MONO_FONT,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: alreadyUnlocked ? PALETTE.crtBrightGreen : PALETTE.amberGold,
+        },
+      )
       .setOrigin(0.5)
       .setDepth(6);
   }
@@ -623,13 +645,29 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     this.startedWarehouse = true;
+    this.audioBridge?.director.stopTitleGroove();
     void this.audioBridge?.unlock();
     store.startRun(this.selectedLevel, this.flags.seed ?? 41);
     this.scene.start(SCENE_KEYS.WAREHOUSE);
   }
 
-  private setAudioUnlockedVisual(): void {
-    this.audioStatusText?.setText('AUDIO UNLOCKED');
+  private refreshAudioBadge(): void {
+    const unlocked = this.audioBridge?.isUnlocked() ?? false;
+    if (!unlocked) {
+      this.audioStatusText?.setText('PRESS ANY KEY TO UNLOCK AUDIO');
+      this.audioStatusText?.setColor(PALETTE.amberGold);
+      this.audioBadgeBg?.setStrokeStyle(2, toColorNumber(PALETTE.amberGold), 1);
+      return;
+    }
+    const controls = this.audioBridge?.getControlState();
+    const muted = Boolean(controls?.masterMuted || controls?.musicMuted);
+    if (muted) {
+      this.audioStatusText?.setText('AUDIO MUTED  [M] UNMUTE');
+      this.audioStatusText?.setColor(PALETTE.amberGold);
+      this.audioBadgeBg?.setStrokeStyle(2, toColorNumber(PALETTE.amberGold), 1);
+      return;
+    }
+    this.audioStatusText?.setText('AUDIO ON // LOBBY GROOVE  [M] MUTE');
     this.audioStatusText?.setColor(PALETTE.crtBrightGreen);
     this.audioBadgeBg?.setStrokeStyle(2, toColorNumber(PALETTE.crtGreen), 1);
   }
@@ -654,6 +692,8 @@ export class TitleScene extends Phaser.Scene {
 
     this.unsubscribeAudio?.();
     this.unsubscribeAudio = null;
+    this.unsubscribeMute?.();
+    this.unsubscribeMute = null;
 
     this.audioStatusText = null;
     this.audioBadgeBg = null;

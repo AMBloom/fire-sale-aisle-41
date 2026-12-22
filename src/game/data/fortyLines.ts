@@ -5,7 +5,7 @@
 
 const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
   1: [
-    'Aisle check, Vallejo style! Brandon, my LEGAL-ADJACENT brother, grab that cart and dodge the sparks in Produce & Entry!',
+    'Aisle check, Vallejo style! Brandon, my ASPIRING CAT FARMER brother, grab that cart and dodge the sparks in Produce & Entry!',
     'Scoop stray cats with [SPACE] pspsps, watch those mystery free samples, and roll straight for the birthday cake!',
   ],
   2: [
@@ -13,7 +13,7 @@ const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
     'Save the warehouse kitties, dodge any sketchy sample trays, and claim that frosted birthday cake before it melts!',
   ],
   3: [
-    'Yee! Big screens sparking in Tech & TV Wall—good thing your LEGAL-ADJACENT hustle comes with zero warranty!',
+    'Yee! Big screens sparking in Tech & TV Wall—good thing your cat-farming hustle comes with zero warranty!',
     'Check your aisle directory, snag your list items, round up the strays, and coast straight to the cake!',
   ],
   4: [
@@ -22,7 +22,7 @@ const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
   ],
   5: [
     'Paper towers and kibble bags popping off in Pet Supplies & Paper! Every stray cat in here is calling your name!',
-    "Your LEGAL-ADJACENT resume says 'crisis logistics' now—hit [SPACE] pspsps and hustle to the birthday cake!",
+    "Your cat-ranch resume says 'crisis logistics' now—hit [SPACE] pspsps and hustle to the birthday cake!",
   ],
   6: [
     'Frosty meat lockers vs. grease-wave flames in Butcher & Cold Storage—this warehouse is straight upside down!',
@@ -30,7 +30,7 @@ const LEVEL_INTRO_LINES: Readonly<Record<number, readonly [string, string]>> = {
   ],
   7: [
     'AISLE 41 RED ALERT! Full complex meltdown—every alarm, every stray cat, and the big birthday cake on the line!',
-    'Channel pure Bay Area horsepower, my LEGAL-ADJACENT legend! All cats aboard, zero waivers, straight to the cake!',
+    'Channel pure Bay Area horsepower, my ASPIRING CAT FARMER legend! All cats aboard, zero fences, straight to the cake!',
   ],
 };
 
@@ -46,7 +46,7 @@ export function getFortyLevelIntroLines(level: number, department: string): read
 
   const deptLabel = department.trim().length > 0 ? department.trim() : `Sector ${normalizedLevel}`;
   return [
-    `Warehouse PA live in ${deptLabel}! Brandon, keep that LEGAL-ADJACENT cart rolling past the smoke!`,
+    `Warehouse PA live in ${deptLabel}! Brandon, keep that ASPIRING CAT FARMER cart rolling past the smoke!`,
     'Call the stray cats with [SPACE], dodge the wild free samples, and secure that birthday cake!',
   ];
 }
@@ -67,16 +67,16 @@ export const FORTY_FULL_CART_QUIPS: readonly string[] = [
 
 export const FORTY_RETRY_PEP_TALKS: readonly string[] = [
   'Run it back! Even a Bay Area legend needs a fresh cart and clean bearings!',
-  "Shake off the soot, my LEGAL-ADJACENT friend—that cake isn't gonna rescue itself!",
+  "Shake off the soot, my ASPIRING CAT FARMER friend—that cake isn't gonna rescue itself!",
   'New aisle layout, same iron will! Hit [SHIFT] to drift early and scoop them cats!',
   'PA system still hot, sneakers still mismatched—clock back in and beat the blaze!',
 ];
 
-export const FORTY_PARALEGAL_JOKES: readonly string[] = [
-  "HR asked what 'LEGAL-ADJACENT' means; I told 'em it means Brandon can drift around any clause!",
-  "Technically it's not fire liability if you outrun the smoke before the receipt prints!",
-  'Brandon once drafted a cat-rescue NDA on a sample napkin—binding in all forty-one aisles!',
-  'No billable hours on warehouse fire drills, just pure overtime in mismatched kicks!',
+export const FORTY_CAT_FARMER_JOKES: readonly string[] = [
+  "HR asked what 'ASPIRING CAT FARMER' means; I told 'em free-range tabbies in aisle 41!",
+  'You cannot herd cats unless you push a bulk cart sideways at full drift!',
+  'Brandon once sketched a feline pasture map on a sample napkin—binding in all forty-one aisles!',
+  'No crop insurance on warehouse fire drills, just pure overtime in mismatched kicks!',
 ];
 
 /**

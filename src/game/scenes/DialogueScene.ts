@@ -37,7 +37,7 @@ function defaultSpeakerName(speaker: DialogueSpeaker): string {
     case 'elder':
       return 'SAMPLE ELDER GLADYS';
     case 'brandon':
-      return 'BRANDON // LEGAL-ADJACENT';
+      return 'BRANDON // ASPIRING CAT FARMER';
   }
 }
 

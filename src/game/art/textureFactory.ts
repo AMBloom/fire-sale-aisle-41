@@ -563,7 +563,7 @@ export function generateWarehouseTextures(scene: Phaser.Scene): void {
     px(16, 11, 2, 2, PALETTE.flameCore);
   });
 
-  // 48x48 Brandon Member Badge portrait (TITLE: LEGAL-ADJACENT).
+  // 48x48 Brandon Member Badge portrait (TITLE: ASPIRING CAT FARMER).
   createPixelTexture(scene, GREYBOX_TEXTURES.portraitBrandon, 48, 48, (ctx) => {
     const px = (x: number, y: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;

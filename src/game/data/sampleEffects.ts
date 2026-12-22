@@ -9,7 +9,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'buff',
     durationSec: 7,
     shortTag: 'ESPRESSO +30%',
-    quip: 'Third-degree roast! Totally legal energy!',
+    quip: 'Third-degree roast! Peak ranch-hand energy!',
   },
   aloe_shield: {
     id: 'aloe_shield',
@@ -57,7 +57,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'nerf',
     durationSec: 6,
     shortTag: 'COUPON CHASE',
-    quip: 'Excuse me sir, sign this wholesale waiver while running!',
+    quip: 'Excuse me sir, grab this organic cat-ranch freebie while running!',
   },
   reversed_aisles: {
     id: 'reversed_aisles',

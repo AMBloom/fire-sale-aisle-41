@@ -298,7 +298,7 @@ export class TitleScene extends Phaser.Scene {
       .setDepth(5);
 
     this.add
-      .text(spotX, spotY + 114, 'TITLE: PROBABLY PARALEGAL', {
+      .text(spotX, spotY + 114, 'TITLE: ASPIRING CAT FARMER', {
         fontFamily: MONO_FONT,
         fontSize: '11px',
         color: PALETTE.crtMint,

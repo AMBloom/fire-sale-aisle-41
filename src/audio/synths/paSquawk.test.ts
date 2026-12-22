@@ -93,15 +93,15 @@ describe('PA speaker squawk & staggered intro scratch (#81)', () => {
     const [noiseHit, squawkHit] = triggerCalls;
     expect(noiseHit?.kind).toBe('noise');
     expect(noiseHit?.time).toBe(10);
-    expect(noiseHit?.duration).toBeCloseTo(0.036, 5);
+    expect(noiseHit?.duration).toBeCloseTo(0.065, 5);
 
     expect(squawkHit?.kind).toBe('mono');
-    expect(squawkHit?.arg).toBe(1280);
-    expect(squawkHit?.time).toBeCloseTo(10.034, 5);
-    expect(squawkHit?.duration).toBeCloseTo(0.072, 5);
+    expect(squawkHit?.arg).toBe(1320);
+    expect(squawkHit?.time).toBeCloseTo(10.055, 5);
+    expect(squawkHit?.duration).toBeCloseTo(0.15, 5);
 
     const squawkEnd = (squawkHit?.time ?? 0) + (squawkHit?.duration ?? 0);
-    expect(squawkEnd).toBeLessThan(10.12);
+    expect(squawkEnd).toBeLessThan(10.22);
 
     expect(() => sfx.dispose()).not.toThrow();
   });
@@ -113,15 +113,15 @@ describe('PA speaker squawk & staggered intro scratch (#81)', () => {
     const vinyl = new VinylFx();
     const fakeBus = {} as Tone.ToneAudioNode;
     vinyl.init(fakeBus);
-    vinyl.playScratch('intro', 0.12);
+    vinyl.playScratch('intro', 0.22);
 
     const noiseTimes = triggerCalls.filter((c) => c.kind === 'noise').map((c) => c.time);
     const toneTimes = triggerCalls.filter((c) => c.kind === 'mono').map((c) => c.time);
     expect(noiseTimes).toHaveLength(2);
-    expect(noiseTimes[0]).toBeCloseTo(10.12, 5);
-    expect(noiseTimes[1]).toBeCloseTo(10.195, 5);
-    expect(toneTimes[0]).toBeCloseTo(10.12, 5);
-    expect(toneTimes[1]).toBeCloseTo(10.195, 5);
+    expect(noiseTimes[0]).toBeCloseTo(10.22, 5);
+    expect(noiseTimes[1]).toBeCloseTo(10.295, 5);
+    expect(toneTimes[0]).toBeCloseTo(10.22, 5);
+    expect(toneTimes[1]).toBeCloseTo(10.295, 5);
 
     expect(() => vinyl.dispose()).not.toThrow();
   });

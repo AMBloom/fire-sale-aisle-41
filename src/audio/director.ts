@@ -21,7 +21,7 @@ import { STEM_IDS, type MusicDirectorSnapshot, type StemId } from './types.ts';
 const CALM_FILTER_CUTOFF_HZ = 1800;
 const TITLE_LOBBY_FILTER_CUTOFF_HZ = 1400;
 const TITLE_LOBBY_STEMS: readonly StemId[] = ['drums', 'bass', 'keys'];
-export const FORTY_PA_SCRATCH_DELAY_SEC = 0.12;
+export const FORTY_PA_SCRATCH_DELAY_SEC = 0.22;
 
 function countHeldSteps<T>(pattern: readonly (T | null)[], startIndex: number, maxSteps: number): number {
   const len = pattern.length;

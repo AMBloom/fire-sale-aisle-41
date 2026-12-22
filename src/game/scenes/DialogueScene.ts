@@ -9,6 +9,16 @@ import { SCENE_KEYS } from './keys.ts';
 
 const MONO_FONT = '"Courier New", Courier, monospace';
 const CHARS_PER_SEC = 65;
+const FORTY_TYPEWRITER_DELAY_SEC = 0.16;
+const FORTY_JIGGLE_DURATION_SEC = 0.18;
+const FORTY_JIGGLE_OFFSETS: readonly (readonly [number, number])[] = [
+  [2, -1],
+  [-2, 1],
+  [1, -1],
+  [-1, 1],
+  [1, 0],
+  [0, 0],
+];
 
 const BOX_CX = 480;
 const BOX_CY = 446;
@@ -90,7 +100,10 @@ export class DialogueScene extends Phaser.Scene {
   private canAcceptInput = false;
   private elapsedSec = 0;
   private blinkElapsedSec = 0;
+  private typewriterDelayRemainingSec = 0;
+  private jiggleElapsedSec = FORTY_JIGGLE_DURATION_SEC;
 
+  private dialogueContainer: Phaser.GameObjects.Container | null = null;
   private scanlineGraphics: Phaser.GameObjects.Graphics | null = null;
   private bodyText: Phaser.GameObjects.Text | null = null;
   private promptText: Phaser.GameObjects.Text | null = null;
@@ -155,6 +168,9 @@ export class DialogueScene extends Phaser.Scene {
 
     this.buildDialogueUi(incoming);
     this.bindInputListeners();
+    if (incoming.speaker === 'forty' && !this.flags.reducedMotion) {
+      this.jiggleElapsedSec = 0;
+    }
     this.beginLine(0);
 
     this.events.once(Phaser.Scenes.Events.POST_UPDATE, this.onPostUpdate);
@@ -175,6 +191,22 @@ export class DialogueScene extends Phaser.Scene {
     if (this.scanlineGraphics && !this.flags.reducedMotion) {
       const pulseAlpha = 0.65 + 0.35 * Math.sin(this.elapsedSec * 4.5);
       this.scanlineGraphics.setAlpha(pulseAlpha);
+    }
+
+    // Damped integer-pixel PA speaker jiggle synced to Forty's squawk.
+    if (this.dialogueContainer && this.jiggleElapsedSec < FORTY_JIGGLE_DURATION_SEC) {
+      this.jiggleElapsedSec += dtSec;
+      const progress = Math.min(1, this.jiggleElapsedSec / FORTY_JIGGLE_DURATION_SEC);
+      const stepIndex = Math.min(
+        FORTY_JIGGLE_OFFSETS.length - 1,
+        Math.floor(progress * FORTY_JIGGLE_OFFSETS.length),
+      );
+      const [ox, oy] = FORTY_JIGGLE_OFFSETS[stepIndex] ?? [0, 0];
+      if (this.jiggleElapsedSec >= FORTY_JIGGLE_DURATION_SEC) {
+        this.dialogueContainer.setPosition(0, 0);
+      } else {
+        this.dialogueContainer.setPosition(ox, oy);
+      }
     }
 
     // Consume keyboard/pointer inputs with strict held-key edge guarding.
@@ -204,11 +236,13 @@ export class DialogueScene extends Phaser.Scene {
       }
     }
 
-    // Advance typewriter reveal.
+    // Advance typewriter reveal (briefly delayed on Forty's line 0 so the PA squawk lands cleanly).
     const currentLine = this.lines[this.currentLineIndex] ?? '';
     if (!this.isLineComplete) {
       if (this.flags.reducedMotion) {
         this.completeCurrentLine();
+      } else if (this.typewriterDelayRemainingSec > 0) {
+        this.typewriterDelayRemainingSec = Math.max(0, this.typewriterDelayRemainingSec - dtSec);
       } else {
         this.charAccumulator += dtSec * CHARS_PER_SEC;
         const nextChars = Math.min(currentLine.length, Math.floor(this.charAccumulator));
@@ -250,6 +284,8 @@ export class DialogueScene extends Phaser.Scene {
     this.canAcceptInput = false;
     this.elapsedSec = 0;
     this.blinkElapsedSec = 0;
+    this.typewriterDelayRemainingSec = 0;
+    this.jiggleElapsedSec = FORTY_JIGGLE_DURATION_SEC;
     this.prevEnterDown = false;
     this.prevSpaceDown = false;
     this.pendingEnterPress = false;
@@ -293,13 +329,15 @@ export class DialogueScene extends Phaser.Scene {
     const portraitKey =
       requestedKey && this.textures.exists(requestedKey) ? requestedKey : defaultPortraitKey(req.speaker);
 
+    const containerChildren: Phaser.GameObjects.GameObject[] = [boxGfx];
+
     if (this.textures.exists(portraitKey)) {
-      this.add.image(PORTRAIT_CX, PORTRAIT_CY, portraitKey).setScale(2).setDepth(101);
+      containerChildren.push(this.add.image(PORTRAIT_CX, PORTRAIT_CY, portraitKey).setScale(2));
     }
 
     // Subtle green CRT scanlines over Forty's intercom portrait.
     if (req.speaker === 'forty') {
-      const scanGfx = this.add.graphics().setDepth(102);
+      const scanGfx = this.add.graphics();
       this.scanlineGraphics = scanGfx;
       scanGfx.fillStyle(toColorNumber(PALETTE.crtBrightGreen), 0.16);
       for (let y = PORTRAIT_TOP; y < PORTRAIT_TOP + PORTRAIT_INNER_SIZE; y += 4) {
@@ -307,6 +345,7 @@ export class DialogueScene extends Phaser.Scene {
       }
       scanGfx.lineStyle(2, toColorNumber(PALETTE.crtGreen), 0.45);
       scanGfx.strokeRect(PORTRAIT_LEFT, PORTRAIT_TOP, PORTRAIT_INNER_SIZE, PORTRAIT_INNER_SIZE);
+      containerChildren.push(scanGfx);
     }
 
     // Speaker nameplate pill straddling the top bezel.
@@ -318,8 +357,8 @@ export class DialogueScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: req.speaker === 'elder' ? PALETTE.amberGold : PALETTE.crtBrightGreen,
       })
-      .setOrigin(0, 0.5)
-      .setDepth(103);
+      .setOrigin(0, 0.5);
+    containerChildren.push(nameText);
 
     const pillW = Math.max(180, Math.round(nameText.width) + 20);
     const pillH = 24;
@@ -342,8 +381,8 @@ export class DialogueScene extends Phaser.Scene {
         wordWrap: { width: TEXT_WRAP_WIDTH },
         lineSpacing: 6,
       })
-      .setOrigin(0, 0)
-      .setDepth(102);
+      .setOrigin(0, 0);
+    containerChildren.push(this.bodyText);
 
     // Bottom-right advance prompt.
     this.promptText = this.add
@@ -354,8 +393,10 @@ export class DialogueScene extends Phaser.Scene {
         color: req.speaker === 'elder' ? PALETTE.flameGold : PALETTE.crtMint,
       })
       .setOrigin(1, 1)
-      .setDepth(102)
       .setVisible(false);
+    containerChildren.push(this.promptText);
+
+    this.dialogueContainer = this.add.container(0, 0, containerChildren).setDepth(100);
   }
 
   private bindInputListeners(): void {
@@ -384,6 +425,8 @@ export class DialogueScene extends Phaser.Scene {
     }
 
     this.revealedChars = 0;
+    this.typewriterDelayRemainingSec =
+      index === 0 && this.request?.speaker === 'forty' ? FORTY_TYPEWRITER_DELAY_SEC : 0;
     this.isLineComplete = false;
     this.bodyText?.setText('');
     this.promptText?.setVisible(false);
@@ -393,6 +436,7 @@ export class DialogueScene extends Phaser.Scene {
     const line = this.lines[this.currentLineIndex] ?? '';
     this.revealedChars = line.length;
     this.charAccumulator = line.length;
+    this.typewriterDelayRemainingSec = 0;
     this.isLineComplete = true;
     this.blinkElapsedSec = 0;
     this.bodyText?.setText(line);
@@ -442,6 +486,8 @@ export class DialogueScene extends Phaser.Scene {
       store.setDialoguePaused(false);
     }
 
+    this.dialogueContainer?.setPosition(0, 0);
+    this.dialogueContainer = null;
     this.scanlineGraphics = null;
     this.bodyText = null;
     this.promptText = null;

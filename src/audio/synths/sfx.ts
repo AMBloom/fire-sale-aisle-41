@@ -260,26 +260,26 @@ export class SfxEngine {
     const paFilter = new (tone().Filter)({
       type: 'bandpass',
       frequency: 1950,
-      Q: 3.2,
+      Q: 2.6,
     }).connect(sfxBus);
     const paNoise = new (tone().NoiseSynth)({
       noise: { type: 'white' },
-      envelope: { attack: 0.001, decay: 0.036, sustain: 0, release: 0.012 },
-      volume: -13,
+      envelope: { attack: 0.001, decay: 0.065, sustain: 0, release: 0.015 },
+      volume: -9,
     }).connect(paFilter);
     const paSquawkSynth = new (tone().MonoSynth)({
       oscillator: { type: 'square' },
-      filter: { Q: 3.0, type: 'bandpass', rolloff: -12 },
-      envelope: { attack: 0.003, decay: 0.072, sustain: 0.08, release: 0.024 },
+      filter: { Q: 4.0, type: 'bandpass', rolloff: -12 },
+      envelope: { attack: 0.003, decay: 0.145, sustain: 0.12, release: 0.03 },
       filterEnvelope: {
         attack: 0.003,
-        decay: 0.068,
-        sustain: 0.15,
-        release: 0.02,
-        baseFrequency: 1250,
+        decay: 0.14,
+        sustain: 0.2,
+        release: 0.025,
+        baseFrequency: 1320,
         octaves: 1.2,
       },
-      volume: -12,
+      volume: -8,
     }).connect(paFilter);
 
     const foamFilter = new (tone().Filter)({
@@ -497,7 +497,7 @@ export class SfxEngine {
   }
 
   /**
-   * Retro warehouse PA mic-key static burst (~36ms) + nasal feedback squawk (~72ms).
+   * Retro warehouse PA mic-key static burst (~65ms) + resonant feedback squawk (~150ms).
    */
   playPaSquawk(): void {
     if (!this.initialized) {
@@ -507,16 +507,16 @@ export class SfxEngine {
 
     if (this.paNoise) {
       const nt = this.paNoiseGuard.nextSafeTime(now);
-      this.paNoise.triggerAttackRelease(0.036, nt, 0.68);
+      this.paNoise.triggerAttackRelease(0.065, nt, 0.85);
     }
 
     if (this.paSquawkSynth) {
-      const st = this.paSquawkGuard.nextSafeTime(now + 0.034);
+      const st = this.paSquawkGuard.nextSafeTime(now + 0.055);
       this.paSquawkSynth.frequency.cancelScheduledValues(st);
-      this.paSquawkSynth.triggerAttackRelease(1280, 0.072, st, 0.72);
-      this.paSquawkSynth.frequency.setValueAtTime(1280, st);
-      this.paSquawkSynth.frequency.exponentialRampToValueAtTime(1780, st + 0.034);
-      this.paSquawkSynth.frequency.exponentialRampToValueAtTime(1420, st + 0.064);
+      this.paSquawkSynth.triggerAttackRelease(1320, 0.15, st, 0.88);
+      this.paSquawkSynth.frequency.setValueAtTime(1320, st);
+      this.paSquawkSynth.frequency.exponentialRampToValueAtTime(1920, st + 0.065);
+      this.paSquawkSynth.frequency.exponentialRampToValueAtTime(1460, st + 0.14);
     }
   }
 

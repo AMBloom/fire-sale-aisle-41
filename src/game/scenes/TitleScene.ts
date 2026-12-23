@@ -372,6 +372,7 @@ export class TitleScene extends Phaser.Scene {
       schedule(120, () => {
         sprite.setY(baseY);
         this.isSpinningBrandon = false;
+        this.spinTimers.length = 0;
       });
       return;
     }
@@ -401,6 +402,7 @@ export class TitleScene extends Phaser.Scene {
     schedule(hopAtMs + 100, () => {
       sprite.setY(baseY);
       this.isSpinningBrandon = false;
+      this.spinTimers.length = 0;
     });
   }
 
@@ -548,10 +550,16 @@ export class TitleScene extends Phaser.Scene {
 
     this.audioBadgeBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       pointer.event.stopPropagation();
-      if (!(this.audioBridge?.isUnlocked() ?? false)) {
-        void this.audioBridge?.unlock();
+      const bridge = this.audioBridge;
+      if (!bridge?.isUnlocked()) {
+        void bridge?.unlock();
+        return;
+      }
+      const controls = bridge.getControlState();
+      if (!controls.masterMuted && controls.musicMuted) {
+        bridge.setMusicMute(false);
       } else {
-        this.audioBridge?.toggleMasterMute();
+        bridge.toggleMasterMute();
       }
     });
 

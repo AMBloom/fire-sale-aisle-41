@@ -24,6 +24,7 @@ export interface GameEventMap {
   SHOPPING_ITEM_COLLECTED: { itemId: string; label: string; totalCollected: number };
   POWERUP_PICKED_UP: { id: PowerUpId };
   POWERUP_USED: { id: PowerUpId; x: number; y: number };
+  CAMEO_RESCUED: { cameoId: string };
   FIRE_PROXIMITY: { minTileDistance: number; urgency: number };
   CART_DRIFT: { x: number; y: number; dirX: number; dirY: number };
   PSPSPS_PULSE: { x: number; y: number; radiusPx: number };

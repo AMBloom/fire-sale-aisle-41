@@ -288,7 +288,7 @@ export class CameoEntity {
       eventBus.emit('FLOATING_QUIP', {
         x: this.quipX,
         y: this.quipY,
-        text: res.emittedQuip,
+        text: res.enteredRescued ? `+500 CAMEO RESCUED!\n${res.emittedQuip}` : res.emittedQuip,
         accentHex: res.accentHex,
       });
     }

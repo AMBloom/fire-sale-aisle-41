@@ -128,6 +128,9 @@ export class AudioDirector {
       eventBus.on('POWERUP_PICKED_UP', () => {
         this.sfx.playShoppingPickup();
       }),
+      eventBus.on('CAMEO_RESCUED', () => {
+        this.sfx.playShoppingPickup();
+      }),
       eventBus.on('POWERUP_USED', ({ id }) => {
         if (id === 'mini_foam_spritz') {
           this.sfx.playFoamSpritz();
@@ -302,6 +305,7 @@ export class AudioDirector {
     this.queuedStems = null;
     this.applyActiveStems(TITLE_LOBBY_STEMS);
     this.mixer.setLobbyMode(true);
+    this.mixer.setMusicDucking(false);
     this.mixer.setMusicFilterCutoff(TITLE_LOBBY_FILTER_CUTOFF_HZ, 0.08);
     this.sfx.silenceAmbience();
     this.engine.setBpm(groove.bpm);
@@ -342,6 +346,7 @@ export class AudioDirector {
     this.beatPulse = false;
     this.levelEnded = false;
     this.isGamePaused = false;
+    this.isDialoguePaused = false;
     this.pendingFortyPaCue = false;
     this.pendingStart = true;
 
@@ -349,6 +354,7 @@ export class AudioDirector {
     this.queuedStems = null;
     this.applyActiveStems(getActiveStemsForCats(0));
     this.mixer.setLobbyMode(false);
+    this.mixer.setMusicDucking(false);
     this.mixer.setMusicFilterCutoff(CALM_FILTER_CUTOFF_HZ, 0.05);
     this.sfx.silenceAmbience();
     this.engine.setBpm(groove.bpm);

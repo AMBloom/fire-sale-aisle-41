@@ -64,7 +64,7 @@ import { coneCells, douseArea } from '../systems/foam.ts';
 import { LANDMARK_QUIPS } from '../data/landmarkQuips.ts';
 import { FireEngine } from '../world/FireEngine.ts';
 import { FireRenderer } from '../world/FireRenderer.ts';
-import { getLevelBlueprint, isFinalLevel } from '../world/LevelBlueprints.ts';
+import { FINAL_LEVEL, getLevelBlueprint, isFinalLevel } from '../world/LevelBlueprints.ts';
 import { generateMaze } from '../world/MazeGenerator.ts';
 import { TrackCanvas } from '../world/TrackCanvas.ts';
 import { cameoAt, selectCameoPlacements } from '../world/cameoPlacement.ts';
@@ -410,13 +410,7 @@ export class WarehouseScene extends Phaser.Scene {
           }
         }
         store.addScore(500);
-        eventBus.emit('POWERUP_PICKED_UP', { id: 'rotisserie_decoy' });
-        eventBus.emit('FLOATING_QUIP', {
-          x: Math.round((p.col + p.widthTiles / 2) * TILE_SIZE),
-          y: Math.max(18, Math.round(p.row * TILE_SIZE - 26)),
-          text: '+500 CAMEO RESCUED!',
-          accentHex: PALETTE.crtBrightGreen,
-        });
+        eventBus.emit('CAMEO_RESCUED', { cameoId: cameo.id });
       }
       if (res.grantedPowerUp) {
         this.run.powerUpSlot = { tool: res.grantedPowerUp, cooldownSec: 0 };
@@ -1627,7 +1621,7 @@ export class WarehouseScene extends Phaser.Scene {
   }
 
   private handleNextLevel(): void {
-    const nextLevel = this.run.level < 7 ? this.run.level + 1 : 1;
+    const nextLevel = this.run.level < FINAL_LEVEL ? this.run.level + 1 : 1;
     store.startLevel(nextLevel, this.run.seed);
     this.buildLevel(nextLevel, this.run.seed);
   }

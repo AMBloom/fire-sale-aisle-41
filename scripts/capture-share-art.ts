@@ -54,7 +54,7 @@ async function main(): Promise<void> {
         await image.decode();
         const sx = Math.round((image.naturalWidth - cropWidth) / 2);
         // y: 8..428 keeps top margin above the y = 10 header while clearing
-        // TITLE: PROBABLY PARALEGAL and the bottom menu border at y = 426.
+        // TITLE: ASPIRING CAT FARMER and the bottom menu border at y = 426.
         const sy = 8;
         const draw = (factor: number, type: string, quality?: number): string => {
           const canvas = document.createElement('canvas');

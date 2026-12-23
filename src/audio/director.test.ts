@@ -303,4 +303,44 @@ describe('AudioDirector (Node-safe pre-unlock lifecycle)', () => {
     expect(mixerSpy.setLobbyMode).not.toHaveBeenCalled();
     expect(director.getSnapshot().activeStems).toEqual(['drums', 'bass']);
   });
+
+  it('clears dialogue ducking and isDialoguePaused on LEVEL_START and startTitleGroove(true)', () => {
+    const engine = {
+      state: 'running',
+      setBpm: vi.fn(),
+      stopTransport: vi.fn(),
+      startTransport: vi.fn(() => true),
+      pauseTransport: vi.fn(),
+    } as unknown as AudioEngine;
+
+    director = makeStubbedDirector(engine);
+    const internals = director as unknown as {
+      isDialoguePaused: boolean;
+      mixer: { setMusicDucking: ReturnType<typeof vi.fn> };
+      sfx: { playShoppingPickup: ReturnType<typeof vi.fn> };
+    };
+    director.init();
+
+    // DIALOGUE_PAUSE -> LEVEL_START clears ducking and isDialoguePaused.
+    eventBus.emit('DIALOGUE_PAUSE', { speaker: 'forty' });
+    expect(internals.isDialoguePaused).toBe(true);
+    expect(internals.mixer.setMusicDucking).toHaveBeenLastCalledWith(true);
+
+    eventBus.emit('LEVEL_START', { level: 2, department: 'Bakery & Rotisserie', seed: 42 });
+    expect(internals.isDialoguePaused).toBe(false);
+    expect(internals.mixer.setMusicDucking).toHaveBeenLastCalledWith(false);
+
+    // DIALOGUE_PAUSE -> startTitleGroove(true) clears ducking and isDialoguePaused.
+    eventBus.emit('DIALOGUE_PAUSE', { speaker: 'elder' });
+    expect(internals.isDialoguePaused).toBe(true);
+    expect(internals.mixer.setMusicDucking).toHaveBeenLastCalledWith(true);
+
+    director.startTitleGroove(true);
+    expect(internals.isDialoguePaused).toBe(false);
+    expect(internals.mixer.setMusicDucking).toHaveBeenLastCalledWith(false);
+
+    // Dedicated CAMEO_RESCUED event routes to shopping pickup SFX.
+    eventBus.emit('CAMEO_RESCUED', { cameoId: 'melinda' });
+    expect(internals.sfx.playShoppingPickup).toHaveBeenCalledTimes(1);
+  });
 });

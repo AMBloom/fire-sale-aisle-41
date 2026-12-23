@@ -17,7 +17,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'buff',
     durationSec: 6,
     shortTag: 'ALOE FIREPROOF',
-    quip: 'Flame-retardant and moisturizer-compliant!',
+    quip: '40 Water cool! Flame-retardant and smooth!',
   },
   catnip_gouda: {
     id: 'catnip_gouda',
@@ -33,7 +33,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'buff',
     durationSec: 0,
     shortTag: 'FOAM BLAST',
-    quip: 'Minty chemical foam! Blasts a safe lane through flames!',
+    quip: 'Sprinkle Me foam! Blasts a lane through flames!',
   },
   wobbly_wheel: {
     id: 'wobbly_wheel',
@@ -49,7 +49,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'nerf',
     durationSec: 5,
     shortTag: 'SAMPLE COMA',
-    quip: 'Too many mini-quiches... hit SHIFT Drift to shake it off!',
+    quip: 'Too many bites at the function—hit SHIFT to shake it!',
   },
   coupon_pursuit: {
     id: 'coupon_pursuit',
@@ -65,7 +65,7 @@ export const SAMPLE_EFFECT_SPECS: Readonly<Record<SampleEffectId, SampleEffectSp
     kind: 'nerf',
     durationSec: 4.5,
     shortTag: 'REVERSED!',
-    quip: 'Wait—where is the exit?! Controls flipped!',
+    quip: 'Sideways in the aisles! Controls flipped—Nope!',
   },
 } as const;
 

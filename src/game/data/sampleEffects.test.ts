@@ -46,7 +46,7 @@ describe('sampleEffects', () => {
       kind: 'buff',
       durationSec: 6,
       shortTag: 'ALOE FIREPROOF',
-      quip: 'Flame-retardant and moisturizer-compliant!',
+      quip: '40 Water cool! Flame-retardant and smooth!',
     });
     expect(SAMPLE_EFFECT_SPECS.catnip_gouda).toEqual({
       id: 'catnip_gouda',
@@ -62,7 +62,7 @@ describe('sampleEffects', () => {
       kind: 'buff',
       durationSec: 0,
       shortTag: 'FOAM BLAST',
-      quip: 'Minty chemical foam! Blasts a safe lane through flames!',
+      quip: 'Sprinkle Me foam! Blasts a lane through flames!',
     });
 
     expect(SAMPLE_EFFECT_SPECS.wobbly_wheel).toEqual({
@@ -79,7 +79,7 @@ describe('sampleEffects', () => {
       kind: 'nerf',
       durationSec: 5,
       shortTag: 'SAMPLE COMA',
-      quip: 'Too many mini-quiches... hit SHIFT Drift to shake it off!',
+      quip: 'Too many bites at the function—hit SHIFT to shake it!',
     });
     expect(SAMPLE_EFFECT_SPECS.coupon_pursuit).toEqual({
       id: 'coupon_pursuit',
@@ -95,7 +95,7 @@ describe('sampleEffects', () => {
       kind: 'nerf',
       durationSec: 4.5,
       shortTag: 'REVERSED!',
-      quip: 'Wait—where is the exit?! Controls flipped!',
+      quip: 'Sideways in the aisles! Controls flipped—Nope!',
     });
   });
 

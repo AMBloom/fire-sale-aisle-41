@@ -4,17 +4,17 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 
 ## Summary
 
-> Live status for each entry is on the GitHub issue tracker; the numbers below link each entry to its issue. This log records what was found in the Sprint 5 playtest and is not updated as work progresses.
+> All seven Sprint 5 QA entries (`QA-001`–`QA-007`) are now resolved on `main` ahead of `v1.0.1`. Live issue history remains on the GitHub issue tracker; the numbers below link each entry to its closing issue(s).
 
-| ID       | Severity            | Area                      | Summary                                                                                         | Tracker       |
-| :------- | :------------------ | :------------------------ | :---------------------------------------------------------------------------------------------- | :------------ |
-| `QA-001` | P0 — Major Gameplay | Level Generation / Fire   | Cake spawns too close to initial fire fronts, causing unfairly fast `cake_burned` losses        | #2            |
-| `QA-002` | P1 — High           | Audio                     | Audio silent on initial load until hard refresh (`AudioContext` autoplay/unlock race)           | #3            |
-| `QA-003` | P1 — High           | Viewport & HUD Layout     | Fixed HUD overlays obscure playfield edges while `960×540` canvas leaves unused sidebars        | #20           |
-| `QA-004` | P1 — High           | UI Overlap                | Cat points popup and Forty's cat-rescue flavor quip collide in world space                      | #21           |
-| `QA-005` | P2 — Polish         | Character Art / Animation | Brandon sprite movement frames do not strongly convey pushing the shopping cart                 | #36           |
-| `QA-006` | P2 — Investigation  | Dev Environment           | `npm run dev` (`localhost:3000`) renders blank while `npm run preview` (`localhost:4173`) works | #25           |
-| `QA-007` | P2 — Polish         | UI Polish (Sprint 5 Nits) | Pause double arrows, narrow thermal receipt spacing, and clipboard fallback toast accuracy      | #22, #23, #24 |
+| ID       | Severity            | Area                      | Summary                                                                                         | Status     | Tracker       |
+| :------- | :------------------ | :------------------------ | :---------------------------------------------------------------------------------------------- | :--------- | :------------ |
+| `QA-001` | P0 — Major Gameplay | Level Generation / Fire   | Cake spawns too close to initial fire fronts, causing unfairly fast `cake_burned` losses        | `Resolved` | #2            |
+| `QA-002` | P1 — High           | Audio                     | Audio silent on initial load until hard refresh (`AudioContext` autoplay/unlock race)           | `Resolved` | #3, #127      |
+| `QA-003` | P1 — High           | Viewport & HUD Layout     | Fixed HUD overlays obscure playfield edges while `960×540` canvas leaves unused sidebars        | `Resolved` | #20           |
+| `QA-004` | P1 — High           | UI Overlap                | Cat points popup and Forty's cat-rescue flavor quip collide in world space                      | `Resolved` | #21           |
+| `QA-005` | P2 — Polish         | Character Art / Animation | Brandon sprite movement frames do not strongly convey pushing the shopping cart                 | `Resolved` | #36           |
+| `QA-006` | P2 — Investigation  | Dev Environment           | `npm run dev` (`localhost:3000`) renders blank while `npm run preview` (`localhost:4173`) works | `Resolved` | #25           |
+| `QA-007` | P2 — Polish         | UI Polish (Sprint 5 Nits) | Pause double arrows, narrow thermal receipt spacing, and clipboard fallback toast accuracy      | `Resolved` | #22, #23, #24 |
 
 ---
 
@@ -26,7 +26,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #2
 - **Severity:** P0 — Major Gameplay
 - **Area:** Level Generation / Fire Progression
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #2; cake placement & fair-fire invariants shipped prior to `v1.0.0`).
 - **Observed Issue:**
   On multiple levels, the birthday cake spawns too close to initial flame fronts, causing rapid `cake_burned` losses before the player has reasonable time to rescue cats, collect shopping list items, and reach the cake.
 - **Suspected Root Cause / Target Files:**
@@ -51,7 +51,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #3
 - **Severity:** P1 — High
 - **Area:** Audio / Web Audio Autoplay Unlock
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #3; cold-load synchronous `AudioContext` unlock and ambient Title lobby groove further hardened in #127 / PR #143).
 - **Observed Issue:**
   On `npm run preview` (`localhost:4173`), both music and SFX remained completely silent on initial load even with audio enabled and the browser tab unmuted; audio started working only after a browser hard refresh. Chrome DevTools logged `The AudioContext was not allowed to start` warnings from `tone-*.js` on load.
 - **Suspected Root Cause / Target Files:**
@@ -71,7 +71,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #20
 - **Severity:** P1 — High
 - **Area:** Viewport & HUD Layout
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #20; camera padding keeps outer fire lanes clear of fixed HUD overlays and is covered by `tests/e2e/hudPadding.spec.ts`).
 - **Observed Issue:**
   Fixed HUD overlays (`Member Badge`, `Shopping List`, `Minimap`, `Cooldowns`) obscure critical edge areas of the playfield—especially incoming fire fronts—while the `960×540` `Phaser.Scale.FIT` canvas leaves large unused side bars on wider/16:10 laptop monitors.
 - **Suspected Root Cause / Target Files:**
@@ -88,7 +88,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #21
 - **Severity:** P1 — High
 - **Area:** UI Overlap / World-Space Floating Text
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #21; `WarehouseScene.spawnCatRescueQuip` merges the score line and Forty's quip into one floating callout, now personalized per cat name in #135 / PR #147).
 - **Observed Issue:**
   Rescuing a stray cat displays both the `+350 CAT SAVED!` floating popup and Forty's cat-rescue flavor quip in the same world-space spot simultaneously, causing overlapping text boxes.
 - **Suspected Root Cause / Target Files:**
@@ -107,7 +107,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #36
 - **Severity:** P2 — Polish
 - **Area:** Character Art / Animation
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #36; cardinal push frames shipped showing arms gripping the cart handle in all four directions).
 - **Observed Issue:**
   Brandon's movement frames do not strongly sell the physical posture of gripping and pushing the shopping cart in each cardinal direction.
 - **Suspected Root Cause / Target Files:**
@@ -123,7 +123,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #25
 - **Severity:** P2 — Investigation
 - **Area:** Dev Environment / Vite
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #25; `npm run dev` on `localhost:3000` resolved).
 - **Observed Issue:**
   Running `npm run dev` boots Vite on `http://localhost:3000/` cleanly, but navigating to `localhost:3000` shows nothing, whereas `npm run preview` (`localhost:4173`) loads and runs the game.
 - **Suspected Root Cause / Target Files:**
@@ -139,7 +139,7 @@ Structured log of findings from Andrew's hands-on QA pass on the Sprint 5 build.
 - **Tracker:** #22, #23, #24
 - **Severity:** P2 — Polish
 - **Area:** UI Polish (Pause & End Scenes)
-- **Status:** `Open`
+- **Status:** `Resolved` (closed via #22, #23, and #24; pause mix labels, narrow receipt wrapping/width, and clipboard fallback toast honesty verified in E2E).
 - **Observed Issue:**
   1. `PauseScene.ts` shows clickable `<`/`>` arrows alongside literal `< ... >` characters in `MUSIC MIX` / `SFX MIX` labels.
   2. On `EndScene.ts`, long receipt lines sit very tight against the right margin when the 388px receipt shares space with the Birthday Note.
